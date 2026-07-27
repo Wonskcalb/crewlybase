@@ -18,6 +18,7 @@ class Base(Configuration):
         "corsheaders",
         "ninja",
         "crewlybase.apps.accounts",
+        "crewlybase.apps.festivals",
     ]
 
     MIDDLEWARE = [
