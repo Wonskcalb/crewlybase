@@ -9,11 +9,12 @@ class FestivalAdmin(admin.ModelAdmin):
         "name",
         "organizer",
         "location",
+        "status",
         "start_date",
         "end_date",
         "created_at",
     )
-    list_filter = ("start_date", "end_date")
+    list_filter = ("status", "start_date", "end_date")
     search_fields = ("name", "location", "organizer__email")
     readonly_fields = ("created_at",)
     raw_id_fields = ("organizer",)

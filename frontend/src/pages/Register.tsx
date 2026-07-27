@@ -13,6 +13,16 @@ export default function Register() {
     setError('')
     setLoading(true)
     const form = new FormData(e.currentTarget)
+    const birthDate = form.get('birth_date') as string
+    const bd = new Date(birthDate)
+    const today = new Date()
+    let age = today.getFullYear() - bd.getFullYear()
+    if (today.getMonth() < bd.getMonth() || (today.getMonth() === bd.getMonth() && today.getDate() < bd.getDate())) age--
+    if (age < 18) {
+      setError('You must be at least 18 years old.')
+      setLoading(false)
+      return
+    }
     try {
       await api.register({
         email: form.get('email') as string,

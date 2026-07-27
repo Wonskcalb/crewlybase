@@ -27,6 +27,8 @@ class UserOut(Schema):
     first_name: str
     last_name: str
     is_organizer: bool
+    birth_date: date | None
+    location: str
 
     @staticmethod
     def from_user(user):
@@ -36,4 +38,23 @@ class UserOut(Schema):
             first_name=user.first_name,
             last_name=user.last_name,
             is_organizer=user.account.is_organizer,
+            birth_date=user.account.birth_date,
+            location=user.account.location,
         )
+
+
+class AccountUpdateIn(Schema):
+    first_name: str
+    last_name: str
+    birth_date: date
+    location: str
+
+
+class EmailUpdateIn(Schema):
+    email: str
+    current_password: str
+
+
+class PasswordUpdateIn(Schema):
+    current_password: str
+    new_password: str

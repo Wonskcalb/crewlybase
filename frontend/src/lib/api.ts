@@ -6,6 +6,8 @@ export type User = {
   first_name: string
   last_name: string
   is_organizer: boolean
+  birth_date: string | null
+  location: string
 }
 
 export type Festival = {
@@ -73,6 +75,15 @@ export const api = {
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
   me: () => request<User>('/auth/me'),
+
+  updateMe: (data: { first_name: string; last_name: string; birth_date: string; location: string }) =>
+    request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
+
+  updateEmail: (data: { email: string; current_password: string }) =>
+    request<User>('/auth/me/email', { method: 'PUT', body: JSON.stringify(data) }),
+
+  updatePassword: (data: { current_password: string; new_password: string }) =>
+    request<void>('/auth/me/password', { method: 'PUT', body: JSON.stringify(data) }),
 
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 

@@ -5,6 +5,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import FestivalAdmin from './pages/FestivalAdmin'
+import Account from './pages/Account'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   return isAuthenticated() ? <>{children}</> : <Navigate to="/login" replace />
@@ -24,6 +25,10 @@ export default function App() {
         <Route
           path="/festivals/:id"
           element={<PrivateRoute><FestivalAdmin /></PrivateRoute>}
+        />
+        <Route
+          path="/account"
+          element={<PrivateRoute><Account /></PrivateRoute>}
         />
       </Routes>
     </BrowserRouter>
