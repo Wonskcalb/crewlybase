@@ -30,4 +30,6 @@ addopts = "-p crewlybase.pytest_plugin"
 
 [tool.ruff.lint.per-file-ignores]
 "src/crewlybase/apps/*/migrations/*.py" = [ "RUF012" ]
+"src/crewlybase/apps/*/models.py" = [ "RUF012" ]
+"src/crewlybase/apps/*/models/*.py" = [ "RUF012" ]
 "src/crewlybase/settings.py" = [ "RUF012" ]
