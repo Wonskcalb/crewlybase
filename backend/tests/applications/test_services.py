@@ -134,3 +134,46 @@ def test_list_open_festivals_excludes_closed(make_user):
     ids = [f.pk for f in result]
     assert open_fest.pk in ids
     assert closed_fest.pk not in ids
+
+
+@pytest.mark.django_db
+def test_list_open_festivals_excludes_applied(make_user):
+    """
+    Given a user who already applied to an open festival
+    When list_open_festivals is called
+    Then that festival is not returned
+    """
+    org = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    festival = _make_festival(org, status="OPEN")
+    apply_to_festival(volunteer, festival)
+
+    result = list(list_open_festivals(volunteer))
+
+    assert all(f.pk != festival.pk for f in result)
+
+
+@pytest.mark.django_db
+def test_list_my_applications(make_user):
+    """
+    Given a user who applied to two festivals
+    When list_my_applications is called
+    Then both applications are returned with festival data
+    """
+    from crewlybase.apps.applications.services import list_my_applications
+
+    org = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    f1 = _make_festival(org, status="OPEN")
+    org2 = make_user(email="org2@test.com")
+    f2 = _make_festival(org2, status="OPEN")
+
+    apply_to_festival(volunteer, f1)
+    apply_to_festival(volunteer, f2)
+
+    result = list(list_my_applications(volunteer))
+    festival_ids = {a.festival.pk for a in result}
+
+    assert len(result) == 2
+    assert f1.pk in festival_ids
+    assert f2.pk in festival_ids

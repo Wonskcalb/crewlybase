@@ -2,8 +2,16 @@ from django.core.exceptions import ValidationError
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
-from crewlybase.apps.applications.schemas import ApplicationOut, OpenFestivalOut
-from crewlybase.apps.applications.services import apply_to_festival, list_open_festivals
+from crewlybase.apps.applications.schemas import (
+    ApplicationOut,
+    MyApplicationOut,
+    OpenFestivalOut,
+)
+from crewlybase.apps.applications.services import (
+    apply_to_festival,
+    list_my_applications,
+    list_open_festivals,
+)
 from crewlybase.apps.festivals.models import Festival
 
 router = Router(tags=["applications"], auth=BearerAuth())
@@ -12,6 +20,11 @@ router = Router(tags=["applications"], auth=BearerAuth())
 @router.get("/open-festivals", response={200: list[OpenFestivalOut]})
 def open_festivals(request):
     return 200, list(list_open_festivals(request.auth))
+
+
+@router.get("/mine", response={200: list[MyApplicationOut]})
+def my_applications(request):
+    return 200, list(list_my_applications(request.auth))
 
 
 @router.post(

@@ -10,7 +10,16 @@ def list_open_festivals(user: User):
     return (
         Festival.objects.filter(status=FestivalStatus.OPEN)
         .exclude(organizer=user)
+        .exclude(applications__applicant=user)
         .order_by("start_date")
+    )
+
+
+def list_my_applications(user: User):
+    return (
+        Application.objects.filter(applicant=user)
+        .select_related("festival")
+        .order_by("-applied_at")
     )
 
 

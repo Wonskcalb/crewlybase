@@ -89,6 +89,11 @@ export const api = {
       '/applications/open-festivals',
     ),
 
+  myApplications: () =>
+    request<{ id: number; applied_at: string; festival: { id: number; name: string; description: string; start_date: string; end_date: string; location: string; status: string } }[]>(
+      '/applications/mine',
+    ),
+
   apply: (festivalId: number) =>
     request<{ id: number; festival_id: number; applied_at: string }>(
       `/applications/festivals/${festivalId}/apply`,
