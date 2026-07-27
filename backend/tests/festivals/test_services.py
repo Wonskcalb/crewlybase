@@ -8,6 +8,7 @@ from crewlybase.apps.festivals.services import (
     delete_festival,
     get_festival,
     list_festivals,
+    transition_festival,
     update_festival,
 )
 
@@ -185,3 +186,51 @@ def test_delete_festival(make_user):
     )
     delete_festival(festival)
     assert not Festival.objects.filter(pk=festival.pk).exists()
+
+
+@pytest.mark.django_db
+def test_transition_draft_to_open(make_user):
+    """
+    Given a festival in DRAFT status
+    When transitioned to OPEN
+    Then status becomes OPEN
+    """
+    user = make_user()
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
+    result = transition_festival(festival, "OPEN")
+    assert result.status == "OPEN"
+
+
+@pytest.mark.django_db
+def test_transition_open_to_closed(make_user):
+    """
+    Given a festival in OPEN status
+    When transitioned to CLOSED
+    Then status becomes CLOSED
+    """
+    user = make_user()
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
+    transition_festival(festival, "OPEN")
+    result = transition_festival(festival, "CLOSED")
+    assert result.status == "CLOSED"
+
+
+@pytest.mark.django_db
+def test_transition_invalid_raises(make_user):
+    """
+    Given a festival in CLOSED status
+    When transitioned back to OPEN
+    Then a ValidationError is raised
+    """
+    user = make_user()
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
+    transition_festival(festival, "OPEN")
+    transition_festival(festival, "CLOSED")
+    with pytest.raises(ValidationError, match="Cannot transition"):
+        transition_festival(festival, "OPEN")

@@ -26,4 +26,9 @@ class FestivalOut(Schema):
     start_date: date
     end_date: date
     location: str
+    status: str
     created_at: datetime
+
+
+class FestivalStatusIn(Schema):
+    status: str

@@ -47,4 +47,15 @@ export const api = {
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+
+  openFestivals: () =>
+    request<{ id: number; name: string; description: string; start_date: string; end_date: string; location: string }[]>(
+      '/applications/open-festivals',
+    ),
+
+  apply: (festivalId: number) =>
+    request<{ id: number; festival_id: number; applied_at: string }>(
+      `/applications/festivals/${festivalId}/apply`,
+      { method: 'POST' },
+    ),
 }

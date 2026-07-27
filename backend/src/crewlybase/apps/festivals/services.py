@@ -4,7 +4,13 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from crewlybase.apps.festivals.models import Festival
+from crewlybase.apps.festivals.models import Festival, FestivalStatus
+
+_TRANSITIONS: dict[str, list[str]] = {
+    FestivalStatus.DRAFT: [FestivalStatus.OPEN],
+    FestivalStatus.OPEN: [FestivalStatus.CLOSED],
+    FestivalStatus.CLOSED: [],
+}
 
 
 def _validate_dates(start_date: date, end_date: date) -> None:
@@ -34,6 +40,17 @@ def create_festival(
         if not account.is_organizer:
             account.is_organizer = True
             account.save(update_fields=["is_organizer"])
+    return festival
+
+
+def transition_festival(festival: Festival, new_status: str) -> Festival:
+    allowed = _TRANSITIONS.get(festival.status, [])
+    if new_status not in allowed:
+        raise ValidationError(
+            {"status": f"Cannot transition from {festival.status} to {new_status}."}
+        )
+    festival.status = new_status
+    festival.save(update_fields=["status"])
     return festival
 
 

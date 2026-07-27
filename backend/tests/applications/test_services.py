@@ -1,0 +1,136 @@
+from datetime import date
+
+import pytest
+from django.core.exceptions import ValidationError
+
+from crewlybase.apps.applications.services import apply_to_festival, list_open_festivals
+from crewlybase.apps.festivals.services import create_festival, transition_festival
+
+
+def _make_festival(user, status="DRAFT"):
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
+    if status == "OPEN":
+        transition_festival(festival, "OPEN")
+    elif status == "CLOSED":
+        transition_festival(festival, "OPEN")
+        transition_festival(festival, "CLOSED")
+    return festival
+
+
+@pytest.mark.django_db
+def test_apply_success(make_user):
+    """
+    Given an open festival and a non-organizer user
+    When they apply
+    Then an Application is created
+    """
+    organizer = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+
+    application = apply_to_festival(volunteer, festival)
+
+    assert application.pk is not None
+    assert application.applicant == volunteer
+    assert application.festival == festival
+
+
+@pytest.mark.django_db
+def test_apply_duplicate_raises(make_user):
+    """
+    Given a user who already applied to a festival
+    When they apply again
+    Then a ValidationError is raised
+    """
+    organizer = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+    apply_to_festival(volunteer, festival)
+
+    with pytest.raises(ValidationError, match="already applied"):
+        apply_to_festival(volunteer, festival)
+
+
+@pytest.mark.django_db
+def test_apply_as_organizer_raises(make_user):
+    """
+    Given an organizer
+    When they apply to their own festival
+    Then a ValidationError is raised
+    """
+    organizer = make_user()
+    festival = _make_festival(organizer, status="OPEN")
+
+    with pytest.raises(ValidationError, match="[Oo]rganizer"):
+        apply_to_festival(organizer, festival)
+
+
+@pytest.mark.django_db
+def test_apply_to_draft_festival_raises(make_user):
+    """
+    Given a festival in DRAFT status
+    When a user tries to apply
+    Then a ValidationError is raised
+    """
+    organizer = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    festival = _make_festival(organizer, status="DRAFT")
+
+    with pytest.raises(ValidationError, match="not open"):
+        apply_to_festival(volunteer, festival)
+
+
+@pytest.mark.django_db
+def test_apply_to_closed_festival_raises(make_user):
+    """
+    Given a festival in CLOSED status
+    When a user tries to apply
+    Then a ValidationError is raised
+    """
+    organizer = make_user(email="org@test.com")
+    volunteer = make_user(email="vol@test.com")
+    festival = _make_festival(organizer, status="CLOSED")
+
+    with pytest.raises(ValidationError, match="not open"):
+        apply_to_festival(volunteer, festival)
+
+
+@pytest.mark.django_db
+def test_list_open_festivals_excludes_own(make_user):
+    """
+    Given two open festivals, one belonging to the requesting user
+    When list_open_festivals is called
+    Then only the other festival is returned
+    """
+    organizer = make_user(email="org@test.com")
+    other = make_user(email="other@test.com")
+    own_festival = _make_festival(organizer, status="OPEN")
+    other_festival = _make_festival(other, status="OPEN")
+
+    result = list(list_open_festivals(organizer))
+
+    ids = [f.pk for f in result]
+    assert own_festival.pk not in ids
+    assert other_festival.pk in ids
+
+
+@pytest.mark.django_db
+def test_list_open_festivals_excludes_closed(make_user):
+    """
+    Given one open and one closed festival
+    When list_open_festivals is called
+    Then only the open festival is returned
+    """
+    org1 = make_user(email="org1@test.com")
+    org2 = make_user(email="org2@test.com")
+    volunteer = make_user(email="vol@test.com")
+    open_fest = _make_festival(org1, status="OPEN")
+    closed_fest = _make_festival(org2, status="CLOSED")
+
+    result = list(list_open_festivals(volunteer))
+
+    ids = [f.pk for f in result]
+    assert open_fest.pk in ids
+    assert closed_fest.pk not in ids

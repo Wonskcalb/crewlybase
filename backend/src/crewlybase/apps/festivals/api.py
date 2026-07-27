@@ -3,11 +3,17 @@ from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
 from crewlybase.apps.festivals.models import Festival
-from crewlybase.apps.festivals.schemas import FestivalIn, FestivalOut, FestivalPatchIn
+from crewlybase.apps.festivals.schemas import (
+    FestivalIn,
+    FestivalOut,
+    FestivalPatchIn,
+    FestivalStatusIn,
+)
 from crewlybase.apps.festivals.services import (
     create_festival,
     delete_festival,
     list_festivals,
+    transition_festival,
     update_festival,
 )
 
@@ -23,13 +29,13 @@ def _get_or_404(request, festival_id: int):
     return festival, None
 
 
+def _validation_error_detail(e: ValidationError) -> str:
+    return " ".join(msg for msgs in e.message_dict.values() for msg in msgs)
+
+
 @router.get("", response={200: list[FestivalOut]})
 def list_all(request):
     return 200, list(list_festivals(request.auth))
-
-
-def _validation_error_detail(e: ValidationError) -> str:
-    return " ".join(msg for msgs in e.message_dict.values() for msg in msgs)
 
 
 @router.post("", response={201: FestivalOut, 422: dict})
@@ -56,6 +62,22 @@ def retrieve(request, festival_id: int):
     if error == "forbidden":
         return 403, {"detail": "You do not have permission to access this festival."}
     return 200, festival
+
+
+@router.patch(
+    "/{festival_id}/status",
+    response={200: FestivalOut, 403: dict, 404: dict, 422: dict},
+)
+def update_status(request, festival_id: int, payload: FestivalStatusIn):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        return 200, transition_festival(festival, payload.status)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
 
 
 @router.put(

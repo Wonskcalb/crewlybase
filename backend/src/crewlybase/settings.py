@@ -19,6 +19,7 @@ class Base(Configuration):
         "ninja",
         "crewlybase.apps.accounts",
         "crewlybase.apps.festivals",
+        "crewlybase.apps.applications",
     ]
 
     MIDDLEWARE = [
