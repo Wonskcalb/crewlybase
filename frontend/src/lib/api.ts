@@ -1,5 +1,24 @@
 const BASE = '/api'
 
+export type User = {
+  id: number
+  email: string
+  first_name: string
+  last_name: string
+  is_organizer: boolean
+}
+
+export type Festival = {
+  id: number
+  name: string
+  description: string
+  start_date: string
+  end_date: string
+  location: string
+  status: string
+  created_at: string
+}
+
 function getToken() {
   return localStorage.getItem('token')
 }
@@ -10,10 +29,20 @@ export function setToken(token: string) {
 
 export function clearToken() {
   localStorage.removeItem('token')
+  localStorage.removeItem('user')
 }
 
 export function isAuthenticated() {
   return !!getToken()
+}
+
+export function getUser(): User | null {
+  const raw = localStorage.getItem('user')
+  return raw ? JSON.parse(raw) : null
+}
+
+export function setUser(user: User) {
+  localStorage.setItem('user', JSON.stringify(user))
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -38,15 +67,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   register: (data: { email: string; password: string; first_name: string; last_name: string }) =>
-    request<{ id: number; email: string; first_name: string; last_name: string; is_organizer: boolean }>(
-      '/auth/register',
-      { method: 'POST', body: JSON.stringify(data) },
-    ),
+    request<User>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
 
+  me: () => request<User>('/auth/me'),
+
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
+
+  myFestivals: () => request<Festival[]>('/festivals'),
+
+  createFestival: (data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
+    request<Festival>('/festivals', { method: 'POST', body: JSON.stringify(data) }),
+
+  transitionFestival: (id: number, status: string) =>
+    request<Festival>(`/festivals/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
 
   openFestivals: () =>
     request<{ id: number; name: string; description: string; start_date: string; end_date: string; location: string }[]>(

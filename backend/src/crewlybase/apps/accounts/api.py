@@ -44,3 +44,8 @@ def login(request, payload: LoginIn):
 def logout(request):
     revoke_token(request.auth)
     return 204, None
+
+
+@router.get("/me", auth=BearerAuth(), response={200: UserOut})
+def me(request):
+    return 200, UserOut.from_user(request.auth)

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { api, setToken } from '../lib/api'
+import { api, setToken, setUser } from '../lib/api'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -25,6 +25,8 @@ export default function Register() {
         password: form.get('password') as string,
       })
       setToken(token)
+      const user = await api.me()
+      setUser(user)
       navigate('/dashboard')
     } catch (err: any) {
       setError(err.detail ?? 'Registration failed')
