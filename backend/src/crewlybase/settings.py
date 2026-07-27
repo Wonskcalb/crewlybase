@@ -17,6 +17,7 @@ class Base(Configuration):
         "django.contrib.staticfiles",
         "corsheaders",
         "ninja",
+        "crewlybase.apps.accounts",
     ]
 
     MIDDLEWARE = [
