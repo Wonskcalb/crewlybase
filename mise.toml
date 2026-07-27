@@ -1,0 +1,9 @@
+[tools]
+python = "3.13"
+
+[env]
+_.python.venv = { path = ".venv" }
+_.file = ".env"
+
+[settings]
+python.uv_venv_auto = "source"

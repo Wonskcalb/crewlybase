@@ -1,0 +1,132 @@
+import pytest
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+
+from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.accounts.services import (
+    authenticate_user,
+    get_token,
+    register_user,
+    revoke_token,
+)
+
+
+@pytest.mark.django_db
+def test_register_success(db):
+    """
+    Given a visitor with no account
+    When they submit valid registration details (email, password, first_name, last_name)
+    Then their account is created with an associated Account and they can authenticate
+    """
+    user = register_user(
+        email="ada@festival.com",
+        password="securepass",
+        first_name="Ada",
+        last_name="Lovelace",
+    )
+    assert user.pk is not None
+    assert user.email == "ada@festival.com"
+    assert user.username == "ada@festival.com"
+    assert user.first_name == "Ada"
+    assert user.check_password("securepass")
+    assert hasattr(user, "account")
+    assert user.account.is_organizer is False
+
+
+@pytest.mark.django_db
+def test_register_duplicate_email(db):
+    """
+    Given a visitor
+    When they register with an email already in use
+    Then a ValidationError is raised and no duplicate account is created
+    """
+    register_user("ada@festival.com", "securepass", "Ada", "Lovelace")
+    with pytest.raises(ValidationError, match="email"):
+        register_user("ada@festival.com", "otherpass", "Other", "Person")
+    assert User.objects.filter(email="ada@festival.com").count() == 1
+
+
+@pytest.mark.django_db
+def test_register_short_password(db):
+    """
+    Given a visitor
+    When they submit a password shorter than 8 characters
+    Then a ValidationError is raised and no account is created
+    """
+    with pytest.raises(ValidationError):
+        register_user("ada@festival.com", "short", "Ada", "Lovelace")
+    assert User.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_get_token_creates_token(make_user):
+    """
+    Given a registered user
+    When get_token is called
+    Then a Token is created and returned
+    """
+    user = make_user()
+    token = get_token(user)
+    assert token.user == user
+    assert Token.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_get_token_replaces_existing(make_user, make_token):
+    """
+    Given a user with an existing token
+    When get_token is called again
+    Then the old token is replaced with a new one
+    """
+    user = make_user()
+    old = make_token(user)
+    new = get_token(user)
+    assert new.token != old.token
+    assert Token.objects.filter(user=user).count() == 1
+
+
+@pytest.mark.django_db
+def test_authenticate_user_success(make_user):
+    """
+    Given a registered user
+    When they authenticate with correct credentials
+    Then the User object is returned
+    """
+    user = make_user(email="ada@festival.com", password="securepass")
+    result = authenticate_user("ada@festival.com", "securepass")
+    assert result == user
+
+
+@pytest.mark.django_db
+def test_authenticate_user_wrong_password(make_user):
+    """
+    Given a registered user
+    When they authenticate with incorrect password
+    Then None is returned
+    """
+    make_user(email="ada@festival.com", password="securepass")
+    assert authenticate_user("ada@festival.com", "wrongpass") is None
+
+
+@pytest.mark.django_db
+def test_revoke_token_removes_token(make_user, make_token):
+    """
+    Given a user with an active token
+    When revoke_token is called
+    Then the token no longer exists
+    """
+    user = make_user()
+    make_token(user)
+    revoke_token(user)
+    assert not Token.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_revoke_token_noop_when_none(make_user):
+    """
+    Given a user with no token
+    When revoke_token is called
+    Then no error is raised
+    """
+    user = make_user()
+    revoke_token(user)  # must not raise

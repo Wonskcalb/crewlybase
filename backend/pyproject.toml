@@ -1,0 +1,28 @@
+[project]
+name = "crewlybase"
+version = "0.1.0"
+description = "Simplify your volunteers management"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "django",
+    "django-cors-headers",
+    "django-ninja",
+    "psycopg2-binary",
+    "django-configurations[cache,database]>=2.5.1",
+    "dj-database-url>=3.1.2",
+]
+
+[dependency-groups]
+dev = [
+    "factory-boy",
+    "pytest>=9.1.1",
+    "pytest-cov>=7.1.0",
+    "pytest-django>=4.12.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+DJANGO_SETTINGS_MODULE = "crewlybase.settings"
+testpaths = ["tests"]
+addopts = "-p crewlybase.pytest_plugin"
