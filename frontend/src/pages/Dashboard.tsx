@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, clearToken, getUser } from '../lib/api'
+import ConfirmModal from '../components/ConfirmModal'
 import type { Festival } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -27,8 +28,13 @@ const STATUS_STYLES: Record<string, string> = {
   CLOSED: 'bg-red-100 text-red-600',
 }
 
-const NEXT_STATUS: Record<string, string> = { DRAFT: 'OPEN', OPEN: 'CLOSED' }
-const NEXT_LABEL: Record<string, string> = { DRAFT: 'Open registration', OPEN: 'Close registration' }
+const NEXT_STATUS: Record<string, string> = { DRAFT: 'OPEN', OPEN: 'REVIEWING', REVIEWING: 'CLOSED' }
+const NEXT_LABEL: Record<string, string> = { DRAFT: 'Open registration', OPEN: 'Close registration', REVIEWING: 'Finalize & close' }
+const TRANSITION_CONFIRM: Record<string, string> = {
+  DRAFT:     'This will open registration. Volunteers will be able to apply.',
+  OPEN:      'This will close registration. No new applications will be accepted.',
+  REVIEWING: 'This will finalize the festival. This action cannot be undone.',
+}
 
 // ── Shared card shell ─────────────────────────────────────────────────────────
 
@@ -292,9 +298,11 @@ function OrganizerFestivalCard({ festival, onTransitioned }: {
   festival: Festival; onTransitioned: (f: Festival) => void
 }) {
   const [transitioning, setTransitioning] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const next = NEXT_STATUS[festival.status]
 
-  async function handleTransition() {
+  async function doTransition() {
+    setConfirming(false)
     setTransitioning(true)
     try {
       const updated = await api.transitionFestival(festival.id, next)
@@ -305,24 +313,41 @@ function OrganizerFestivalCard({ festival, onTransitioned }: {
   }
 
   return (
-    <Card>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="font-semibold text-gray-900">{festival.name}</h3>
-          <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
+    <>
+      <Card>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h3 className="font-semibold text-gray-900">{festival.name}</h3>
+            <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
+          </div>
+          <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLES[festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
+            {festival.status}
+          </span>
         </div>
-        <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLES[festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
-          {festival.status}
-        </span>
-      </div>
-      <p className="text-sm text-gray-600">{festival.description}</p>
-      {next && (
-        <button onClick={handleTransition} disabled={transitioning}
-          className="self-start text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-50">
-          {transitioning ? '…' : NEXT_LABEL[festival.status]}
-        </button>
+        <p className="text-sm text-gray-600">{festival.description}</p>
+        <div className="flex items-center gap-4">
+          {next && (
+            <button onClick={() => setConfirming(true)} disabled={transitioning}
+              className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-50">
+              {transitioning ? '…' : NEXT_LABEL[festival.status]}
+            </button>
+          )}
+          <Link to={`/festivals/${festival.id}`}
+            className="text-sm text-gray-400 hover:text-gray-700 transition-colors ml-auto">
+            Manage →
+          </Link>
+        </div>
+      </Card>
+      {confirming && (
+        <ConfirmModal
+          title={NEXT_LABEL[festival.status]}
+          message={TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?'}
+          confirmLabel={NEXT_LABEL[festival.status]}
+          onConfirm={doTransition}
+          onCancel={() => setConfirming(false)}
+        />
       )}
-    </Card>
+    </>
   )
 }
 

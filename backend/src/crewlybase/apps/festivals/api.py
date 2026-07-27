@@ -2,6 +2,15 @@ from django.core.exceptions import ValidationError
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
+from crewlybase.apps.applications.models import Application
+from crewlybase.apps.applications.schemas import (
+    ApplicationAdminOut,
+    ApplicationReviewIn,
+)
+from crewlybase.apps.applications.services import (
+    list_festival_applications,
+    review_application,
+)
 from crewlybase.apps.festivals.models import Festival
 from crewlybase.apps.festivals.schemas import (
     FestivalIn,
@@ -136,3 +145,43 @@ def destroy(request, festival_id: int):
         return 403, {"detail": "You do not have permission to access this festival."}
     delete_festival(festival)
     return 204, None
+
+
+@router.get(
+    "/{festival_id}/applications",
+    response={200: list[ApplicationAdminOut], 403: dict, 404: dict},
+)
+def festival_applications(request, festival_id: int):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        apps = list_festival_applications(request.auth, festival)
+        return 200, list(apps)
+    except ValidationError as e:
+        return 403, {"detail": _validation_error_detail(e)}
+
+
+@router.patch(
+    "/{festival_id}/applications/{app_id}",
+    response={200: ApplicationAdminOut, 403: dict, 404: dict, 422: dict},
+)
+def review_app(request, festival_id: int, app_id: int, payload: ApplicationReviewIn):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    application = (
+        Application.objects.filter(pk=app_id, festival=festival)
+        .select_related("applicant__account")
+        .first()
+    )
+    if application is None:
+        return 404, {"detail": "Application not found."}
+    try:
+        return 200, review_application(request.auth, application, payload.status)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}

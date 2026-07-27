@@ -4,12 +4,21 @@ from django.db import models
 from crewlybase.apps.festivals.models import Festival
 
 
+class ApplicationStatus(models.TextChoices):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+
+
 class Application(models.Model):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="applications"
     )
     applicant = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="applications"
+    )
+    status = models.CharField(
+        max_length=10, choices=ApplicationStatus, default=ApplicationStatus.PENDING
     )
     applied_at = models.DateTimeField(auto_now_add=True)
 

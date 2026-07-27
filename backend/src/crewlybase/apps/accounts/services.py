@@ -7,7 +7,14 @@ from django.db import transaction
 from crewlybase.apps.accounts.models import Account, Token
 
 
-def register_user(email: str, password: str, first_name: str, last_name: str) -> User:
+def register_user(
+    email: str,
+    password: str,
+    first_name: str,
+    last_name: str,
+    birth_date,
+    location: str,
+) -> User:
     if User.objects.filter(email=email).exists():
         raise ValidationError({"email": "A user with this email already exists."})
 
@@ -21,7 +28,7 @@ def register_user(email: str, password: str, first_name: str, last_name: str) ->
             first_name=first_name,
             last_name=last_name,
         )
-        Account.objects.create(user=user)
+        Account.objects.create(user=user, birth_date=birth_date, location=location)
 
     return user
 

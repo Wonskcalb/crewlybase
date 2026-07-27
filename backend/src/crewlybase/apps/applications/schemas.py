@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+from django.utils import timezone as dj_dt
 from ninja import Schema
 
 
@@ -31,4 +32,36 @@ class FestivalBriefOut(Schema):
 class MyApplicationOut(Schema):
     id: int
     applied_at: datetime
+    status: str
     festival: FestivalBriefOut
+
+
+class ApplicantOut(Schema):
+    first_name: str
+    last_name: str
+    age: int | None
+    location: str | None
+
+    @staticmethod
+    def resolve_age(obj):
+        bd = obj.account.birth_date
+        if bd is None:
+            return None
+
+        today = dj_dt.now().date()
+        return today.year - bd.year - ((today.month, today.day) < (bd.month, bd.day))
+
+    @staticmethod
+    def resolve_location(obj):
+        return obj.account.location
+
+
+class ApplicationAdminOut(Schema):
+    id: int
+    applied_at: datetime
+    status: str
+    applicant: ApplicantOut
+
+
+class ApplicationReviewIn(Schema):
+    status: str

@@ -7,6 +7,8 @@ from django.db import models
 class Account(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="account")
     is_organizer = models.BooleanField(default=False)
+    birth_date = models.DateField(null=True, blank=True)
+    location = models.CharField(max_length=200, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

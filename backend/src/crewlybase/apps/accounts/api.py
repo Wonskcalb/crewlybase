@@ -21,6 +21,8 @@ def register(request, payload: RegisterIn):
             password=payload.password,
             first_name=payload.first_name,
             last_name=payload.last_name,
+            birth_date=payload.birth_date,
+            location=payload.location,
         )
         return 201, UserOut.from_user(user)
     except ValidationError as e:

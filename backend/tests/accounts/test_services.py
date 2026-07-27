@@ -18,11 +18,15 @@ def test_register_success(db):
     When they submit valid registration details (email, password, first_name, last_name)
     Then their account is created with an associated Account and they can authenticate
     """
+    from datetime import date
+
     user = register_user(
         email="ada@festival.com",
         password="securepass",
         first_name="Ada",
         last_name="Lovelace",
+        birth_date=date(1990, 1, 1),
+        location="London",
     )
     assert user.pk is not None
     assert user.email == "ada@festival.com"
@@ -31,6 +35,8 @@ def test_register_success(db):
     assert user.check_password("securepass")
     assert hasattr(user, "account")
     assert user.account.is_organizer is False
+    assert user.account.birth_date == date(1990, 1, 1)
+    assert user.account.location == "London"
 
 
 @pytest.mark.django_db
@@ -40,9 +46,12 @@ def test_register_duplicate_email(db):
     When they register with an email already in use
     Then a ValidationError is raised and no duplicate account is created
     """
-    register_user("ada@festival.com", "securepass", "Ada", "Lovelace")
+    from datetime import date
+
+    bd = date(1990, 1, 1)
+    register_user("ada@festival.com", "securepass", "Ada", "Lovelace", bd, "London")
     with pytest.raises(ValidationError, match="email"):
-        register_user("ada@festival.com", "otherpass", "Other", "Person")
+        register_user("ada@festival.com", "otherpass", "Other", "Person", bd, "Paris")
     assert User.objects.filter(email="ada@festival.com").count() == 1
 
 
@@ -53,8 +62,12 @@ def test_register_short_password(db):
     When they submit a password shorter than 8 characters
     Then a ValidationError is raised and no account is created
     """
+    from datetime import date
+
     with pytest.raises(ValidationError):
-        register_user("ada@festival.com", "short", "Ada", "Lovelace")
+        register_user(
+            "ada@festival.com", "short", "Ada", "Lovelace", date(1990, 1, 1), "London"
+        )
     assert User.objects.count() == 0
 
 

@@ -1,3 +1,5 @@
+from datetime import date
+
 from ninja import Schema
 
 
@@ -6,6 +8,8 @@ class RegisterIn(Schema):
     password: str
     first_name: str
     last_name: str
+    birth_date: date
+    location: str
 
 
 class LoginIn(Schema):

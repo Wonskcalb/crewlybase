@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
-from crewlybase.apps.applications.models import Application
+from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalStatus
 
 
@@ -23,6 +23,16 @@ def list_my_applications(user: User):
     )
 
 
+def list_festival_applications(user: User, festival: Festival):
+    if festival.organizer_id != user.pk:
+        raise ValidationError({"festival": "You do not own this festival."})
+    return (
+        Application.objects.filter(festival=festival)
+        .select_related("applicant__account")
+        .order_by("applied_at")
+    )
+
+
 def apply_to_festival(user: User, festival: Festival) -> Application:
     if festival.status != FestivalStatus.OPEN:
         raise ValidationError(
@@ -38,3 +48,25 @@ def apply_to_festival(user: User, festival: Festival) -> Application:
         raise ValidationError(
             {"festival": "You have already applied to this festival."}
         )
+
+
+def review_application(
+    user: User, application: Application, new_status: str
+) -> Application:
+    if application.festival.organizer_id != user.pk:
+        raise ValidationError({"application": "You do not own this festival."})
+    if application.festival.status != FestivalStatus.REVIEWING:
+        raise ValidationError(
+            {
+                "application": "Applications can only be reviewed when the festival is in REVIEWING status."
+            }
+        )
+    if application.status != ApplicationStatus.PENDING:
+        raise ValidationError(
+            {"application": "This application has already been reviewed."}
+        )
+    if new_status not in (ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED):
+        raise ValidationError({"application": "Status must be ACCEPTED or REJECTED."})
+    application.status = new_status
+    application.save(update_fields=["status"])
+    return application

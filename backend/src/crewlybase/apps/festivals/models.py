@@ -5,6 +5,7 @@ from django.db import models
 class FestivalStatus(models.TextChoices):
     DRAFT = "DRAFT"
     OPEN = "OPEN"
+    REVIEWING = "REVIEWING"
     CLOSED = "CLOSED"
 
 

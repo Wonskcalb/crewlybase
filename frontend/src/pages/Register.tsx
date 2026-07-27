@@ -19,6 +19,8 @@ export default function Register() {
         password: form.get('password') as string,
         first_name: form.get('first_name') as string,
         last_name: form.get('last_name') as string,
+        birth_date: form.get('birth_date') as string,
+        location: form.get('location') as string,
       })
       const { token } = await api.login({
         email: form.get('email') as string,
@@ -71,6 +73,28 @@ export default function Register() {
               autoComplete="email"
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+          </div>
+          <div className="flex gap-3">
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Date of birth</label>
+              <input
+                name="birth_date"
+                type="date"
+                required
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">City / region</label>
+              <input
+                name="location"
+                type="text"
+                required
+                autoComplete="address-level2"
+                placeholder="e.g. Paris"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>

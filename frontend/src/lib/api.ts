@@ -66,7 +66,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  register: (data: { email: string; password: string; first_name: string; last_name: string }) =>
+  register: (data: { email: string; password: string; first_name: string; last_name: string; birth_date: string; location: string }) =>
     request<User>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>
@@ -78,8 +78,13 @@ export const api = {
 
   myFestivals: () => request<Festival[]>('/festivals'),
 
+  getFestival: (id: number) => request<Festival>(`/festivals/${id}`),
+
   createFestival: (data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
     request<Festival>('/festivals', { method: 'POST', body: JSON.stringify(data) }),
+
+  updateFestival: (id: number, data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
+    request<Festival>(`/festivals/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   transitionFestival: (id: number, status: string) =>
     request<Festival>(`/festivals/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
@@ -90,8 +95,19 @@ export const api = {
     ),
 
   myApplications: () =>
-    request<{ id: number; applied_at: string; festival: { id: number; name: string; description: string; start_date: string; end_date: string; location: string; status: string } }[]>(
+    request<{ id: number; applied_at: string; status: string; festival: { id: number; name: string; description: string; start_date: string; end_date: string; location: string; status: string } }[]>(
       '/applications/mine',
+    ),
+
+  festivalApplications: (festivalId: number) =>
+    request<{ id: number; applied_at: string; status: string; applicant: { first_name: string; last_name: string; age: number | null; location: string | null } }[]>(
+      `/festivals/${festivalId}/applications`,
+    ),
+
+  reviewApplication: (festivalId: number, appId: number, status: 'ACCEPTED' | 'REJECTED') =>
+    request<{ id: number; applied_at: string; status: string; applicant: { first_name: string; last_name: string; age: number | null; location: string | null } }>(
+      `/festivals/${festivalId}/applications/${appId}`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
     ),
 
   apply: (festivalId: number) =>

@@ -204,9 +204,25 @@ def test_transition_draft_to_open(make_user):
 
 
 @pytest.mark.django_db
-def test_transition_open_to_closed(make_user):
+def test_transition_open_to_reviewing(make_user):
     """
     Given a festival in OPEN status
+    When transitioned to REVIEWING
+    Then status becomes REVIEWING
+    """
+    user = make_user()
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
+    transition_festival(festival, "OPEN")
+    result = transition_festival(festival, "REVIEWING")
+    assert result.status == "REVIEWING"
+
+
+@pytest.mark.django_db
+def test_transition_reviewing_to_closed(make_user):
+    """
+    Given a festival in REVIEWING status
     When transitioned to CLOSED
     Then status becomes CLOSED
     """
@@ -215,6 +231,7 @@ def test_transition_open_to_closed(make_user):
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
     transition_festival(festival, "OPEN")
+    transition_festival(festival, "REVIEWING")
     result = transition_festival(festival, "CLOSED")
     assert result.status == "CLOSED"
 
@@ -231,6 +248,7 @@ def test_transition_invalid_raises(make_user):
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
     transition_festival(festival, "OPEN")
+    transition_festival(festival, "REVIEWING")
     transition_festival(festival, "CLOSED")
     with pytest.raises(ValidationError, match="Cannot transition"):
         transition_festival(festival, "OPEN")
