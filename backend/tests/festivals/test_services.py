@@ -1,13 +1,14 @@
-import pytest
 from datetime import date
+
+import pytest
 from django.core.exceptions import ValidationError
 
 from crewlybase.apps.festivals.services import (
     create_festival,
-    list_festivals,
-    get_festival,
-    update_festival,
     delete_festival,
+    get_festival,
+    list_festivals,
+    update_festival,
 )
 
 
@@ -63,7 +64,9 @@ def test_list_festivals_returns_own(make_user):
     user1 = make_user(email="alice@test.com")
     user2 = make_user(email="bob@test.com")
     create_festival(user1, "Fest A", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
-    create_festival(user2, "Fest B", "desc", date(2026, 8, 1), date(2026, 8, 3), "Paris")
+    create_festival(
+        user2, "Fest B", "desc", date(2026, 8, 1), date(2026, 8, 3), "Paris"
+    )
 
     result = list_festivals(user1)
     assert len(result) == 1
@@ -89,7 +92,9 @@ def test_get_festival_success(make_user):
     Then the festival is returned
     """
     user = make_user()
-    festival = create_festival(user, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
+    festival = create_festival(
+        user, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
     result = get_festival(user, festival.pk)
     assert result.pk == festival.pk
 
@@ -114,7 +119,9 @@ def test_get_festival_wrong_organizer(make_user):
     """
     user1 = make_user(email="alice@test.com")
     user2 = make_user(email="bob@test.com")
-    festival = create_festival(user1, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
+    festival = create_festival(
+        user1, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
     assert get_festival(user2, festival.pk) is None
 
 
@@ -126,7 +133,9 @@ def test_update_festival_success(make_user):
     Then the festival fields are updated
     """
     user = make_user()
-    festival = create_festival(user, "Old Name", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
+    festival = create_festival(
+        user, "Old Name", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
     updated = update_festival(
         festival=festival,
         name="New Name",
@@ -147,7 +156,9 @@ def test_update_festival_end_before_start(make_user):
     Then a ValidationError is raised
     """
     user = make_user()
-    festival = create_festival(user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
+    festival = create_festival(
+        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
     with pytest.raises(ValidationError, match="end_date"):
         update_festival(
             festival=festival,
@@ -167,7 +178,10 @@ def test_delete_festival(make_user):
     Then the festival no longer exists
     """
     from crewlybase.apps.festivals.models import Festival
+
     user = make_user()
-    festival = create_festival(user, "Gone Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
+    festival = create_festival(
+        user, "Gone Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+    )
     delete_festival(festival)
     assert not Festival.objects.filter(pk=festival.pk).exists()

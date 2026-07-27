@@ -2,7 +2,7 @@ import pytest
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 
-from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.accounts.models import Token
 from crewlybase.apps.accounts.services import (
     authenticate_user,
     get_token,

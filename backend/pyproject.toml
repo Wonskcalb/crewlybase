@@ -27,3 +27,7 @@ pythonpath = ["src"]
 DJANGO_SETTINGS_MODULE = "crewlybase.settings"
 testpaths = ["tests"]
 addopts = "-p crewlybase.pytest_plugin"
+
+[tool.ruff.lint.per-file-ignores]
+"src/crewlybase/apps/*/migrations/*.py" = [ "RUF012" ]
+"src/crewlybase/settings.py" = [ "RUF012" ]

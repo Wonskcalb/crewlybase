@@ -1,4 +1,5 @@
 from datetime import date, datetime
+
 from ninja import Schema
 
 

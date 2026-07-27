@@ -69,7 +69,7 @@ class Base(Configuration):
 
 
 class Dev(Base):
-    SECRET_KEY = "django-insecure-dev-only-do-not-use-in-production"  # noqa: S105
+    SECRET_KEY = "django-insecure-dev-only-do-not-use-in-production"
     DEBUG = True
     ALLOWED_HOSTS = ["*"]
 
