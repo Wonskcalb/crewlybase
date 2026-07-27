@@ -1,0 +1,96 @@
+# CLAUDE.md
+
+## Stack
+
+**Backend**: Django 5 · django-ninja · django-configurations · uv
+**Frontend**: React 19 · Vite · TypeScript · Tailwind CSS
+**Mobile**: Capacitor (wraps the frontend build — no separate native codebase)
+
+## Prerequisites
+
+`eval "$(mise activate zsh)"` must be in `~/.zshrc`. mise loads `.env` (repo root) on `cd` — without activation, `DJANGO_CONFIGURATION` is never set and Django falls back to `Prod`.
+
+## Repo layout
+
+```
+backend/    Django project (uv, pyproject.toml, src/ layout)
+frontend/   React app (Vite, TypeScript, Tailwind)
+```
+
+## Commands
+
+### Backend (always run from `backend/`)
+
+```bash
+cd backend
+
+uv run pytest                                        # full suite
+uv run pytest tests/accounts/                        # single app
+uv run pytest tests/ -k test_create_festival         # single test
+
+DJANGO_CONFIGURATION=Dev uv run python src/manage.py makemigrations <app>
+DJANGO_CONFIGURATION=Dev uv run python src/manage.py migrate
+DJANGO_CONFIGURATION=Dev uv run python src/manage.py runserver
+
+uv add <package>
+uv add --dev <package>
+```
+
+### Frontend
+
+```bash
+cd frontend
+
+npm install
+npm run dev
+npm run build        # also what Capacitor packages for mobile
+```
+
+## Backend architecture
+
+### Settings — django-configurations
+
+`src/crewlybase/settings.py` defines `Base`, `Dev`, `Prod` classes (not module-level variables). `Dev` uses SQLite; `Prod` reads everything from env vars via `values.*`. Active class set by `DJANGO_CONFIGURATION` env var.
+
+**pytest quirk**: `pytest_plugin.py` loaded via `addopts = "-p crewlybase.pytest_plugin"` in `pyproject.toml`. Installs the configurations importer before pytest-django touches settings. Do not move this.
+
+### App layout
+
+All Django apps live under `src/crewlybase/apps/`. Strict 5-file pattern:
+
+| File | Responsibility |
+|------|---------------|
+| `models.py` | Data shape only — no logic |
+| `services.py` | All business logic — the only place domain rules live |
+| `schemas.py` | Pydantic (ninja) I/O schemas |
+| `api.py` | ninja `Router` — input validation + one service call + response |
+| `admin.py` | ModelAdmin + inlines for every model in the app |
+
+### API layer — django-ninja
+
+Single `NinjaAPI` instance in `src/crewlybase/urls.py`. Routers imported and mounted there. Auth is `BearerAuth` (UUID token in `accounts.Token`); set `auth=BearerAuth()` at router level to protect all endpoints.
+
+### Auth model
+
+Default `auth.User` (username = email) + `OneToOne` `Account` (adds `is_organizer`). Do **not** use `AbstractUser` or a custom user model. `Token` has a UUID PK — one per user, replaced on each login.
+
+### Service layer rule (NON-NEGOTIABLE)
+
+API endpoint = request parsing → one service call → response. All domain logic, validation, DB writes go in `services.py`. Services must be callable without HTTP context.
+
+### Tests — BDD style
+
+Tests in `tests/<app>/test_services.py`. Each test has a `Given / When / Then` docstring. No `.feature` files, no step definitions. Test the service layer directly — no HTTP client.
+
+### New app checklist
+
+1. `src/crewlybase/apps/<name>/` with `__init__.py apps.py models.py services.py schemas.py api.py admin.py`
+2. Add to `INSTALLED_APPS` in `settings.py`
+3. Register all models in `admin.py`
+4. Run `makemigrations`
+5. Mount router in `src/crewlybase/urls.py`
+6. `tests/<name>/__init__.py` + `test_services.py`
+
+## Mobile (Capacitor)
+
+The React build is wrapped by Capacitor — no separate native codebase. The frontend must be mobile-first: touch targets, responsive layout, no hover-only interactions. Run `npm run build` in `frontend/`, then Capacitor syncs to iOS/Android.
