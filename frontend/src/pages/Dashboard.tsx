@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
-import { api, clearToken, getUser } from '../lib/api'
+import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
+import UserMenu from '../components/UserMenu'
 import type { Festival } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -484,72 +485,14 @@ function OrganizerFestivalCard({ festival, onTransitioned }: {
 // ── Dashboard root ────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
-  const navigate = useNavigate()
-  const user = getUser()
   const [tab, setTab] = useState<Tab>('discover')
   const [applyRefreshKey, setApplyRefreshKey] = useState(0)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  async function handleLogout() {
-    await api.logout().catch(() => {})
-    clearToken()
-    navigate('/')
-  }
 
   return (
     <div className="min-h-screen bg-white">
       <header className="border-b border-gray-200 px-6 py-4 flex items-center justify-between">
         <span className="font-semibold text-gray-900">Crewlybase</span>
-        {user && (
-          <div className="relative" ref={menuRef}>
-            <button
-              onClick={() => setMenuOpen(o => !o)}
-              className="flex items-center gap-2 rounded-xl px-3 py-1.5 hover:bg-gray-100 transition-colors"
-            >
-              <span className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center justify-center">
-                {user.first_name[0]}{user.last_name[0]}
-              </span>
-              <span className="text-sm font-medium text-gray-700">{user.first_name} {user.last_name}</span>
-              <span className="text-gray-400 text-xs">{menuOpen ? '▲' : '▼'}</span>
-            </button>
-            {menuOpen && (
-              <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-50">
-                <Link
-                  to="/account"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  My account
-                </Link>
-                <Link
-                  to="/join-admin"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
-                >
-                  Join a festival
-                </Link>
-                <div className="border-t border-gray-100 my-1" />
-                <button
-                  onClick={handleLogout}
-                  className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  Log out
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+        <UserMenu />
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-8">

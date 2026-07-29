@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
+import UserMenu from '../components/UserMenu'
 import type { ApplicationAdmin, Ban, Festival, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -834,12 +835,15 @@ export default function FestivalAdmin() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center gap-4">
-        <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
-          ← My festivals
-        </Link>
-        <span className="text-gray-300">/</span>
-        <h1 className="text-sm font-semibold text-gray-900 truncate">{festival.name}</h1>
+      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-4 min-w-0">
+          <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors shrink-0">
+            ← My festivals
+          </Link>
+          <span className="text-gray-300">/</span>
+          <h1 className="text-sm font-semibold text-gray-900 truncate">{festival.name}</h1>
+        </div>
+        <UserMenu />
       </header>
 
       <div className="flex flex-1 overflow-hidden">
