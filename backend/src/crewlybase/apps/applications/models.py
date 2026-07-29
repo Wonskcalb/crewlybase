@@ -8,6 +8,7 @@ class ApplicationStatus(models.TextChoices):
     PENDING = "PENDING"
     ACCEPTED = "ACCEPTED"
     REJECTED = "REJECTED"
+    WITHDRAWN = "WITHDRAWN"
 
 
 class Application(models.Model):

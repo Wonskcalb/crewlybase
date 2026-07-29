@@ -179,4 +179,10 @@ export const api = {
       `/applications/festivals/${festivalId}/apply`,
       { method: 'POST' },
     ),
+
+  withdrawApplication: (applicationId: number) =>
+    request<{ id: number; applied_at: string; status: string; festival: object }>(
+      `/applications/${applicationId}/withdraw`,
+      { method: 'POST' },
+    ),
 }

@@ -12,7 +12,13 @@ def list_open_festivals(user: User):
     return (
         Festival.objects.filter(status=FestivalStatus.OPEN)
         .exclude(organizer=user)
-        .exclude(applications__applicant=user)
+        .exclude(
+            applications__applicant=user,
+            applications__status__in=[
+                ApplicationStatus.PENDING,
+                ApplicationStatus.ACCEPTED,
+            ],
+        )
         .order_by("start_date")
     )
 
@@ -60,12 +66,31 @@ def apply_to_festival(user: User, festival: Festival) -> Application:
         raise ValidationError(
             {"festival": "Organizers cannot apply to their own festival."}
         )
+    withdrawn = Application.objects.filter(
+        festival=festival, applicant=user, status=ApplicationStatus.WITHDRAWN
+    ).first()
+    if withdrawn:
+        withdrawn.status = ApplicationStatus.PENDING
+        withdrawn.save(update_fields=["status"])
+        return withdrawn
     try:
         return Application.objects.create(festival=festival, applicant=user)
     except IntegrityError:
         raise ValidationError(
             {"festival": "You have already applied to this festival."}
         )
+
+
+def withdraw_application(user: User, application: Application) -> Application:
+    if application.applicant_id != user.pk:
+        raise ValidationError({"application": "This is not your application."})
+    if application.status != ApplicationStatus.PENDING:
+        raise ValidationError(
+            {"application": "Only pending applications can be withdrawn."}
+        )
+    application.status = ApplicationStatus.WITHDRAWN
+    application.save(update_fields=["status"])
+    return application
 
 
 def review_application(

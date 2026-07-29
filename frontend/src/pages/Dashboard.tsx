@@ -14,7 +14,7 @@ type OpenFestival = {
 }
 
 type MyApplication = {
-  id: number; applied_at: string
+  id: number; applied_at: string; status: string
   festival: OpenFestival & { status: string }
 }
 
@@ -216,37 +216,131 @@ function DiscoverCard({ festival, onApply }: { festival: OpenFestival; onApply: 
 
 // ── Tab: My applications ──────────────────────────────────────────────────────
 
-function ApplicationsTab({ refreshKey }: { refreshKey: number }) {
+const APP_STATUS_STYLES: Record<string, string> = {
+  PENDING:   'bg-gray-100 text-gray-600',
+  ACCEPTED:  'bg-green-100 text-green-700',
+  REJECTED:  'bg-red-100 text-red-500',
+  WITHDRAWN: 'bg-yellow-100 text-yellow-700',
+}
+
+type SortKey = 'date_desc' | 'date_asc' | 'name' | 'status'
+
+function sortApplications(apps: MyApplication[], key: SortKey): MyApplication[] {
+  return [...apps].sort((a, b) => {
+    if (key === 'date_desc') return new Date(b.applied_at).getTime() - new Date(a.applied_at).getTime()
+    if (key === 'date_asc')  return new Date(a.applied_at).getTime() - new Date(b.applied_at).getTime()
+    if (key === 'name')      return a.festival.name.localeCompare(b.festival.name)
+    if (key === 'status')    return a.status.localeCompare(b.status)
+    return 0
+  })
+}
+
+function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onReapplied: () => void }) {
   const [applications, setApplications] = useState<MyApplication[]>([])
   const [loading, setLoading] = useState(true)
+  const [sort, setSort] = useState<SortKey>('date_desc')
+  const [withdrawing, setWithdrawing] = useState<number | null>(null)
+  const [confirm, setConfirm] = useState<{ id: number; name: string } | null>(null)
 
   useEffect(() => {
     setLoading(true)
     api.myApplications().then(setApplications).finally(() => setLoading(false))
   }, [refreshKey])
 
+  async function handleWithdraw(id: number) {
+    setWithdrawing(id)
+    try {
+      const updated = await api.withdrawApplication(id)
+      setApplications(prev => prev.map(a => a.id === id ? { ...a, status: updated.status } : a))
+    } finally {
+      setWithdrawing(null)
+      setConfirm(null)
+    }
+  }
+
+  async function handleReapply(festivalId: number, appId: number) {
+    setWithdrawing(appId)
+    try {
+      await api.apply(festivalId)
+      setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: 'PENDING' } : a))
+      onReapplied()
+    } finally {
+      setWithdrawing(null)
+    }
+  }
+
   if (loading) return <p className="text-gray-400 text-sm">Loading…</p>
   if (applications.length === 0) return <p className="text-gray-400 text-sm">No applications yet.</p>
 
+  const sorted = sortApplications(applications, sort)
+
   return (
-    <div className="flex flex-col gap-4">
-      {applications.map(a => (
-        <Card key={a.id}>
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="font-semibold text-gray-900">{a.festival.name}</h3>
-              <p className="text-sm text-gray-500 mt-0.5">
-                {a.festival.location} · {fmt(a.festival.start_date)} – {fmt(a.festival.end_date)}
-              </p>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-gray-500">{applications.length} application{applications.length !== 1 ? 's' : ''}</p>
+        <select
+          value={sort}
+          onChange={e => setSort(e.target.value as SortKey)}
+          className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        >
+          <option value="date_desc">Newest first</option>
+          <option value="date_asc">Oldest first</option>
+          <option value="name">Festival name</option>
+          <option value="status">Status</option>
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        {sorted.map(a => (
+          <Card key={a.id}>
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-semibold text-gray-900">{a.festival.name}</h3>
+                <p className="text-sm text-gray-500 mt-0.5">
+                  {a.festival.location} · {fmt(a.festival.start_date)} – {fmt(a.festival.end_date)}
+                </p>
+              </div>
+              <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${APP_STATUS_STYLES[a.status] ?? 'bg-gray-100 text-gray-600'}`}>
+                {a.status}
+              </span>
             </div>
-            <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLES[a.festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
-              {a.festival.status}
-            </span>
-          </div>
-          <p className="text-sm text-gray-600">{a.festival.description}</p>
-          <p className="text-xs text-gray-400">Applied {fmt(a.applied_at)}</p>
-        </Card>
-      ))}
+            <p className="text-sm text-gray-600">{a.festival.description}</p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-gray-400">Applied {fmt(a.applied_at)}</p>
+              <div className="flex gap-2">
+                {a.status === 'PENDING' && (
+                  <button
+                    onClick={() => setConfirm({ id: a.id, name: a.festival.name })}
+                    disabled={withdrawing === a.id}
+                    className="text-xs text-gray-400 hover:text-red-600 font-medium transition-colors disabled:opacity-40"
+                  >
+                    {withdrawing === a.id ? 'Withdrawing…' : 'Withdraw'}
+                  </button>
+                )}
+                {a.status === 'WITHDRAWN' && a.festival.status === 'OPEN' && (
+                  <button
+                    onClick={() => handleReapply(a.festival.id, a.id)}
+                    disabled={withdrawing === a.id}
+                    className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors disabled:opacity-40"
+                  >
+                    {withdrawing === a.id ? 'Re-applying…' : 'Re-apply'}
+                  </button>
+                )}
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      {confirm && (
+        <ConfirmModal
+          title="Withdraw application"
+          message={`Withdraw your application for ${confirm.name}? You can re-apply later if registration is still open.`}
+          confirmLabel="Withdraw"
+          onConfirm={() => handleWithdraw(confirm.id)}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
     </div>
   )
 }
@@ -464,7 +558,7 @@ export default function Dashboard() {
           <DiscoverTab onApplied={() => setApplyRefreshKey(k => k + 1)} />
         )}
         {tab === 'applications' && (
-          <ApplicationsTab refreshKey={applyRefreshKey} />
+          <ApplicationsTab refreshKey={applyRefreshKey} onReapplied={() => setApplyRefreshKey(k => k + 1)} />
         )}
         {tab === 'organizer' && <OrganizerTab />}
       </main>

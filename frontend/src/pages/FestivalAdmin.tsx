@@ -86,22 +86,27 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 // ── Application bar ───────────────────────────────────────────────────────────
 
 function AppBar({ apps }: { apps: ApplicationAdmin[] }) {
-  const total = apps.length
+  const total     = apps.length
   if (total === 0) return null
-  const accepted = apps.filter(a => a.status === 'ACCEPTED').length
-  const rejected = apps.filter(a => a.status === 'REJECTED').length
-  const pending  = total - accepted - rejected
+  const accepted  = apps.filter(a => a.status === 'ACCEPTED').length
+  const rejected  = apps.filter(a => a.status === 'REJECTED').length
+  const withdrawn = apps.filter(a => a.status === 'WITHDRAWN').length
+  const pending   = total - accepted - rejected - withdrawn
   return (
     <div className="space-y-1.5">
       <div className="flex h-2 rounded-full overflow-hidden bg-gray-100 gap-px">
-        {accepted > 0 && <div className="bg-green-500" style={{ width: `${(accepted / total) * 100}%` }} />}
-        {pending  > 0 && <div className="bg-gray-300" style={{ width: `${(pending  / total) * 100}%` }} />}
-        {rejected > 0 && <div className="bg-red-400"  style={{ width: `${(rejected / total) * 100}%` }} />}
+        {accepted  > 0 && <div className="bg-green-500"  style={{ width: `${(accepted  / total) * 100}%` }} />}
+        {pending   > 0 && <div className="bg-gray-300"   style={{ width: `${(pending   / total) * 100}%` }} />}
+        {rejected  > 0 && <div className="bg-red-400"    style={{ width: `${(rejected  / total) * 100}%` }} />}
+        {withdrawn > 0 && <div className="bg-yellow-300" style={{ width: `${(withdrawn / total) * 100}%` }} />}
       </div>
-      <div className="flex gap-4 text-xs text-gray-500">
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500 inline-block" />{accepted} accepted</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-300 inline-block" />{pending} pending</span>
-        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-400 inline-block" />{rejected} rejected</span>
+      <div className="flex flex-wrap gap-4 text-xs text-gray-500">
+        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-green-500  inline-block" />{accepted} accepted</span>
+        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-gray-300   inline-block" />{pending} pending</span>
+        <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-red-400    inline-block" />{rejected} rejected</span>
+        {withdrawn > 0 && (
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-300 inline-block" />{withdrawn} withdrawn</span>
+        )}
       </div>
     </div>
   )
