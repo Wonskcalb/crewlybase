@@ -55,6 +55,7 @@ def list_festival_applications(user: User, festival: Festival):
     return (
         Application.objects.filter(festival=festival)
         .select_related("applicant__account")
+        .prefetch_related("team_choices__team")
         .annotate(
             is_banned=Case(
                 When(applicant_id__in=banned_ids, then=Value(True)),

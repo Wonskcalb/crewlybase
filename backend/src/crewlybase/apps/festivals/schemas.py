@@ -88,12 +88,14 @@ class TeamMemberOut(Schema):
 
 class FestivalTeamIn(Schema):
     name: str
+    capacity: int = 0
 
 
 class FestivalTeamOut(Schema):
     id: int
     name: str
     order: int
+    capacity: int
 
 
 class ReorderTeamsIn(Schema):

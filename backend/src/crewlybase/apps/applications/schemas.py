@@ -56,17 +56,37 @@ class ApplicantOut(Schema):
         return obj.account.location
 
 
+class ApplicationTeamChoiceOut(Schema):
+    team_id: int
+    team_name: str
+    order: int
+
+    @staticmethod
+    def resolve_team_name(obj):
+        return obj.team.name
+
+
 class ApplicationAdminOut(Schema):
     id: int
     applied_at: datetime
     status: str
-    is_banned: bool
+    is_banned: bool = False
     applicant_id: int
     applicant: ApplicantOut
+    team_choices: list[ApplicationTeamChoiceOut]
+    teammate_preference: str
 
     @staticmethod
     def resolve_applicant_id(obj):
         return obj.applicant_id
+
+    @staticmethod
+    def resolve_team_choices(obj):
+        return list(obj.team_choices.all())
+
+    @staticmethod
+    def resolve_teammate_preference(obj):
+        return obj.teammate_preference
 
 
 class ApplicationReviewIn(Schema):

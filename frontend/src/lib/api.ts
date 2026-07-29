@@ -52,6 +52,13 @@ export type FestivalTeam = {
   id: number
   name: string
   order: number
+  capacity: number
+}
+
+export type ApplicationTeamChoice = {
+  team_id: number
+  team_name: string
+  order: number
 }
 
 export type Ban = {
@@ -70,6 +77,8 @@ export type ApplicationAdmin = {
   is_banned: boolean
   applicant_id: number
   applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
+  team_choices: ApplicationTeamChoice[]
+  teammate_preference: string
 }
 
 function getToken() {
@@ -206,11 +215,11 @@ export const api = {
   listTeams: (festivalId: number) =>
     request<FestivalTeam[]>(`/festivals/${festivalId}/teams`),
 
-  createTeam: (festivalId: number, name: string) =>
-    request<FestivalTeam>(`/festivals/${festivalId}/teams`, { method: 'POST', body: JSON.stringify({ name }) }),
+  createTeam: (festivalId: number, name: string, capacity = 0) =>
+    request<FestivalTeam>(`/festivals/${festivalId}/teams`, { method: 'POST', body: JSON.stringify({ name, capacity }) }),
 
-  updateTeam: (festivalId: number, teamId: number, name: string) =>
-    request<FestivalTeam>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+  updateTeam: (festivalId: number, teamId: number, name: string, capacity = 0) =>
+    request<FestivalTeam>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'PUT', body: JSON.stringify({ name, capacity }) }),
 
   deleteTeam: (festivalId: number, teamId: number) =>
     request<void>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'DELETE' }),

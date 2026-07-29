@@ -389,7 +389,7 @@ def create_festival_team(request, festival_id: int, payload: FestivalTeamIn):
     if error == "forbidden":
         return 403, {"detail": "You do not have permission to access this festival."}
     try:
-        return 201, create_team(request.auth, festival, payload.name)
+        return 201, create_team(request.auth, festival, payload.name, payload.capacity)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
 
@@ -410,7 +410,9 @@ def update_festival_team(
     if team is None:
         return 404, {"detail": "Team not found."}
     try:
-        return 200, update_team(request.auth, festival, team, payload.name)
+        return 200, update_team(
+            request.auth, festival, team, payload.name, payload.capacity
+        )
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
 
@@ -496,6 +498,7 @@ def review_app(request, festival_id: int, app_id: int, payload: ApplicationRevie
     application = (
         Application.objects.filter(pk=app_id, festival=festival)
         .select_related("applicant__account", "festival__series")
+        .prefetch_related("team_choices__team")
         .first()
     )
     if application is None:

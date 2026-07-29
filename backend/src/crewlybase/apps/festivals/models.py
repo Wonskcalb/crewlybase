@@ -83,6 +83,7 @@ class FestivalTeam(models.Model):
     )
     name = models.CharField(max_length=200)
     order = models.PositiveIntegerField(default=0)
+    capacity = models.PositiveIntegerField(default=0)
 
     class Meta:
         constraints = [

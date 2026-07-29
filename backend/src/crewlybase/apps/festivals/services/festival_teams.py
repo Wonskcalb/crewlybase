@@ -15,16 +15,20 @@ def list_teams(festival: Festival):
     return FestivalTeam.objects.filter(festival=festival)
 
 
-def create_team(user: User, festival: Festival, name: str) -> FestivalTeam:
+def create_team(
+    user: User, festival: Festival, name: str, capacity: int = 0
+) -> FestivalTeam:
     _check_admin(user, festival)
     if FestivalTeam.objects.filter(festival=festival, name=name).exists():
         raise ValidationError({"name": "A team with this name already exists."})
     next_order = FestivalTeam.objects.filter(festival=festival).count()
-    return FestivalTeam.objects.create(festival=festival, name=name, order=next_order)
+    return FestivalTeam.objects.create(
+        festival=festival, name=name, order=next_order, capacity=capacity
+    )
 
 
 def update_team(
-    user: User, festival: Festival, team: FestivalTeam, name: str
+    user: User, festival: Festival, team: FestivalTeam, name: str, capacity: int = 0
 ) -> FestivalTeam:
     _check_admin(user, festival)
     if (
@@ -34,7 +38,8 @@ def update_team(
     ):
         raise ValidationError({"name": "A team with this name already exists."})
     team.name = name
-    team.save(update_fields=["name"])
+    team.capacity = capacity
+    team.save(update_fields=["name", "capacity"])
     return team
 
 
