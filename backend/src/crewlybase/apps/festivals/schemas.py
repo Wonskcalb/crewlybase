@@ -55,3 +55,29 @@ class TeamMemberOut(Schema):
     location: str | None
     role: Literal["ORGANIZER", "CO_ADMIN"]
     joined_at: datetime
+
+
+class BanIn(Schema):
+    user_id: int
+    reason: str
+
+
+class BanOut(Schema):
+    id: int
+    user_id: int
+    first_name: str
+    last_name: str
+    reason: str
+    created_at: datetime
+
+    @staticmethod
+    def resolve_user_id(obj):
+        return obj.banned_user_id
+
+    @staticmethod
+    def resolve_first_name(obj):
+        return obj.banned_user.first_name
+
+    @staticmethod
+    def resolve_last_name(obj):
+        return obj.banned_user.last_name

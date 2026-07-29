@@ -3,8 +3,50 @@ from django.db import IntegrityError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import path, reverse
 
-from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalBan,
+    FestivalCoAdmin,
+    FestivalSeries,
+)
 from crewlybase.apps.festivals.services import rotate_access_code
+
+
+class FestivalBanInline(admin.TabularInline):
+    model = FestivalBan
+    extra = 1
+    raw_id_fields = ("banned_user",)
+    readonly_fields = ("banned_by", "created_at")
+    fields = ("banned_user", "reason", "banned_by", "created_at")
+
+
+class FestivalEditionInline(admin.TabularInline):
+    model = Festival
+    extra = 0
+    fields = ("name", "status", "start_date", "end_date")
+    readonly_fields = ("name", "status", "start_date", "end_date")
+    show_change_link = True
+    can_delete = False
+    verbose_name = "edition"
+    verbose_name_plural = "editions"
+
+
+@admin.register(FestivalSeries)
+class FestivalSeriesAdmin(admin.ModelAdmin):
+    list_display = ("name", "organizer", "edition_count", "ban_count", "created_at")
+    search_fields = ("name", "organizer__email")
+    raw_id_fields = ("organizer",)
+    readonly_fields = ("created_at",)
+    inlines = (FestivalEditionInline, FestivalBanInline)
+
+    def edition_count(self, obj):
+        return obj.editions.count()
+
+    def ban_count(self, obj):
+        return obj.bans.count()
+
+    edition_count.short_description = "Editions"
+    ban_count.short_description = "Active bans"
 
 
 class FestivalCoAdminInline(admin.TabularInline):
@@ -28,7 +70,7 @@ class FestivalAdmin(admin.ModelAdmin):
     )
     list_filter = ("status", "start_date", "end_date")
     search_fields = ("name", "location", "organizer__email")
-    raw_id_fields = ("organizer",)
+    raw_id_fields = ("organizer", "series")
     date_hierarchy = "start_date"
     readonly_fields = ("created_at", "access_code")
     inlines = (FestivalCoAdminInline,)
@@ -85,3 +127,17 @@ class FestivalCoAdminAdmin(admin.ModelAdmin):
             messages.error(
                 request, f"{obj.user} is already a co-admin of {obj.festival}."
             )
+
+
+@admin.register(FestivalBan)
+class FestivalBanAdmin(admin.ModelAdmin):
+    list_display = ("banned_user", "series", "banned_by", "created_at")
+    list_filter = ("series",)
+    search_fields = (
+        "banned_user__email",
+        "banned_user__first_name",
+        "banned_user__last_name",
+        "series__name",
+    )
+    raw_id_fields = ("banned_user", "banned_by", "series")
+    readonly_fields = ("banned_by", "created_at")

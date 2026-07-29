@@ -14,6 +14,8 @@ from crewlybase.apps.applications.services import (
 from crewlybase.apps.festivals.models import Festival
 from crewlybase.apps.festivals.schemas import (
     AccessCodeOut,
+    BanIn,
+    BanOut,
     FestivalIn,
     FestivalOut,
     FestivalPatchIn,
@@ -23,17 +25,20 @@ from crewlybase.apps.festivals.schemas import (
     TransferOwnershipIn,
 )
 from crewlybase.apps.festivals.services import (
+    ban_user,
     create_festival,
     delete_festival,
     get_festival_team,
     is_festival_admin,
     join_festival_as_admin,
     list_co_admin_festivals,
+    list_festival_bans,
     list_festivals,
     remove_co_admin,
     rotate_access_code,
     transfer_ownership,
     transition_festival,
+    unban_user,
     update_festival,
 )
 
@@ -271,6 +276,51 @@ def transfer_ownership_view(request, festival_id: int, payload: TransferOwnershi
         return 403, {"detail": "Only the organizer can transfer ownership."}
     try:
         return 200, transfer_ownership(request.auth, festival, payload.user_id)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Bans ──────────────────────────────────────────────────────────────────────
+
+
+@router.get("/{festival_id}/bans", response={200: list[BanOut], 403: dict, 404: dict})
+def festival_bans(request, festival_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    return 200, list(list_festival_bans(festival))
+
+
+@router.post(
+    "/{festival_id}/bans", response={201: BanOut, 403: dict, 404: dict, 422: dict}
+)
+def create_ban(request, festival_id: int, payload: BanIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        return 201, ban_user(request.auth, festival, payload.user_id, payload.reason)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.delete(
+    "/{festival_id}/bans/{user_id}",
+    response={204: None, 403: dict, 404: dict, 422: dict},
+)
+def remove_ban(request, festival_id: int, user_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        unban_user(request.auth, festival, user_id)
+        return 204, None
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
 

@@ -60,7 +60,13 @@ class ApplicationAdminOut(Schema):
     id: int
     applied_at: datetime
     status: str
+    is_banned: bool
+    applicant_id: int
     applicant: ApplicantOut
+
+    @staticmethod
+    def resolve_applicant_id(obj):
+        return obj.applicant_id
 
 
 class ApplicationReviewIn(Schema):

@@ -1,18 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
-import type { Festival, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, Ban, Festival, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-
-type ApplicationAdmin = {
-  id: number
-  applied_at: string
-  status: string
-  applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
-}
 
 type Confirm = { title: string; message: string; label: string; onConfirm: () => void }
 
@@ -68,11 +61,12 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications'
+type Section = 'overview' | 'applications' | 'bans'
 
 const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
   { id: 'applications', label: 'Applications' },
+  { id: 'bans',         label: 'Bans' },
   { id: 'schedule',     label: 'Schedule',  future: true },
   { id: 'messaging',    label: 'Messaging', future: true },
 ]
@@ -136,6 +130,66 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+// ── Ban modal ─────────────────────────────────────────────────────────────────
+
+function BanModal({ name, onConfirm, onCancel }: {
+  name: string
+  onConfirm: (reason: string) => Promise<void>
+  onCancel: () => void
+}) {
+  const [reason, setReason] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const ref = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => { ref.current?.focus() }, [])
+
+  async function handleSubmit() {
+    if (!reason.trim() || loading) return
+    setLoading(true)
+    setError('')
+    try {
+      await onConfirm(reason.trim())
+    } catch (err: any) {
+      setError(err?.detail ?? 'Failed to ban user.')
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+        <h2 className="text-lg font-bold text-gray-900">Ban {name}</h2>
+        <p className="text-sm text-gray-600">
+          This user will be banned from all editions of this festival series. They will not be notified.
+        </p>
+        <div className="space-y-1.5">
+          <label className="block text-xs font-medium text-gray-500">Reason (required)</label>
+          <textarea
+            ref={ref}
+            value={reason}
+            onChange={e => { setReason(e.target.value); setError('') }}
+            rows={3}
+            placeholder="e.g. No-show at previous edition without notice"
+            className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-400 resize-none"
+          />
+          {error && <p className="text-xs text-red-600">{error}</p>}
+        </div>
+        <div className="flex gap-3 pt-1">
+          <button onClick={onCancel} disabled={loading}
+            className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40">
+            Cancel
+          </button>
+          <button onClick={handleSubmit} disabled={!reason.trim() || loading}
+            className="flex-1 rounded-xl bg-red-600 text-white py-2.5 text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-40">
+            {loading ? 'Banning…' : 'Ban'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Team card ─────────────────────────────────────────────────────────────────
 
 function TeamCard({
@@ -192,7 +246,6 @@ function TeamCard({
       onConfirm: async () => {
         const updated = await api.transferOwnership(festivalId, member.user_id)
         onFestivalChange(updated)
-        // rebuild team: new owner becomes ORGANIZER, current user becomes CO_ADMIN
         const newTeam: TeamMember[] = team.map(m => {
           if (m.user_id === member.user_id) return { ...m, role: 'ORGANIZER' as const }
           if (m.user_id === currentUserId)   return { ...m, role: 'CO_ADMIN' as const }
@@ -326,10 +379,6 @@ function OverviewSection({
     }
   }
 
-  function requestConfirm(c: Confirm) {
-    setConfirm(c)
-  }
-
   return (
     <div className="space-y-8">
 
@@ -431,7 +480,7 @@ function OverviewSection({
         onTeamChange={onTeamChange}
         onAccessCodeChange={onAccessCodeChange}
         onFestivalChange={onUpdated}
-        onConfirm={requestConfirm}
+        onConfirm={c => setConfirm(c)}
       />
 
       {confirm && (
@@ -449,13 +498,21 @@ function OverviewSection({
 
 // ── Applications section ──────────────────────────────────────────────────────
 
-function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
+function ApplicationsSection({
+  festival, apps, isOrganizer, isAdmin, onReviewed, onBanned, onUnbanned,
+}: {
   festival: Festival
   apps: ApplicationAdmin[]
   isOrganizer: boolean
+  isAdmin: boolean
   onReviewed: (updated: ApplicationAdmin) => void
+  onBanned: (ban: Ban, userId: number) => void
+  onUnbanned: (userId: number) => void
 }) {
   const [page, setPage] = useState(0)
+  const [banTarget, setBanTarget] = useState<{ appId: number; userId: number; name: string } | null>(null)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+
   const canReview = isOrganizer && festival.status === 'REVIEWING'
   const canView = ['OPEN', 'REVIEWING', 'CLOSED'].includes(festival.status)
 
@@ -471,8 +528,31 @@ function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
 
   async function handleReview(appId: number, status: 'ACCEPTED' | 'REJECTED') {
     const updated = await api.reviewApplication(festival.id, appId, status)
-    onReviewed({ ...updated, applicant: apps.find(a => a.id === appId)!.applicant })
+    onReviewed({ ...updated, applicant: apps.find(a => a.id === appId)!.applicant, is_banned: apps.find(a => a.id === appId)!.is_banned })
   }
+
+  async function handleBan(reason: string) {
+    if (!banTarget) return
+    const ban = await api.banUser(festival.id, banTarget.userId, reason)
+    onBanned(ban, banTarget.userId)
+    setBanTarget(null)
+    // errors propagate to BanModal which displays them inline
+  }
+
+  function handleUnban(app: ApplicationAdmin) {
+    setConfirm({
+      title: 'Unban user',
+      message: `Remove the ban on ${app.applicant.first_name} ${app.applicant.last_name}? They will be able to join future editions of this festival series.`,
+      label: 'Unban',
+      onConfirm: async () => {
+        await api.unbanUser(festival.id, app.applicant_id)
+        onUnbanned(app.applicant_id)
+        setConfirm(null)
+      },
+    })
+  }
+
+  const showActions = isAdmin && (canReview || true)
 
   return (
     <div className="space-y-4">
@@ -498,15 +578,20 @@ function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Applicant</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Applied</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Status</th>
-                  {canReview && <th className="px-4 py-2.5 w-32" />}
+                  {showActions && <th className="px-4 py-2.5 w-40" />}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {slice.map((app, i) => (
-                  <tr key={app.id} className="hover:bg-gray-50 transition-colors">
+                  <tr key={app.id} className={`hover:bg-gray-50 transition-colors ${app.is_banned ? 'bg-red-50/40' : ''}`}>
                     <td className="px-4 py-3 text-xs text-gray-300 tabular-nums">{offset + i + 1}</td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-gray-900">{app.applicant.first_name} {app.applicant.last_name}</p>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="font-medium text-gray-900">{app.applicant.first_name} {app.applicant.last_name}</p>
+                        {app.is_banned && (
+                          <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>
+                        )}
+                      </div>
                       <p className="text-xs text-gray-400">
                         {app.applicant.age != null ? `${app.applicant.age} y/o` : ''}
                         {app.applicant.age != null && app.applicant.location ? ' · ' : ''}
@@ -519,20 +604,33 @@ function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
                         {app.status}
                       </span>
                     </td>
-                    {canReview && (
+                    {showActions && (
                       <td className="px-4 py-3">
-                        {app.status === 'PENDING' && (
-                          <div className="flex gap-2">
-                            <button onClick={() => handleReview(app.id, 'ACCEPTED')}
-                              className="px-2.5 py-1 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 transition-colors">
-                              Accept
+                        <div className="flex gap-2 flex-wrap justify-end">
+                          {canReview && !app.is_banned && app.status === 'PENDING' && (
+                            <>
+                              <button onClick={() => handleReview(app.id, 'ACCEPTED')}
+                                className="px-2.5 py-1 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 transition-colors">
+                                Accept
+                              </button>
+                              <button onClick={() => handleReview(app.id, 'REJECTED')}
+                                className="px-2.5 py-1 rounded-lg border border-red-300 text-red-600 text-xs font-medium hover:bg-red-50 transition-colors">
+                                Reject
+                              </button>
+                            </>
+                          )}
+                          {app.is_banned ? (
+                            <button onClick={() => handleUnban(app)}
+                              className="px-2.5 py-1 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors">
+                              Unban
                             </button>
-                            <button onClick={() => handleReview(app.id, 'REJECTED')}
-                              className="px-2.5 py-1 rounded-lg border border-red-300 text-red-600 text-xs font-medium hover:bg-red-50 transition-colors">
-                              Reject
+                          ) : (
+                            <button onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}
+                              className="px-2.5 py-1 rounded-lg border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors">
+                              Ban
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -560,6 +658,97 @@ function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
           )}
         </>
       )}
+
+      {banTarget && (
+        <BanModal
+          name={banTarget.name}
+          onConfirm={handleBan}
+          onCancel={() => setBanTarget(null)}
+        />
+      )}
+      {confirm && (
+        <ConfirmModal
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.label}
+          onConfirm={confirm.onConfirm}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+    </div>
+  )
+}
+
+// ── Bans section ──────────────────────────────────────────────────────────────
+
+function BansSection({ festivalId, bans, onUnbanned }: {
+  festivalId: number
+  bans: Ban[]
+  onUnbanned: (userId: number) => void
+}) {
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+
+  function handleUnban(ban: Ban) {
+    setConfirm({
+      title: 'Unban user',
+      message: `Remove the ban on ${ban.first_name} ${ban.last_name}? They will be able to join future editions of this festival series.`,
+      label: 'Unban',
+      onConfirm: async () => {
+        await api.unbanUser(festivalId, ban.user_id)
+        onUnbanned(ban.user_id)
+        setConfirm(null)
+      },
+    })
+  }
+
+  if (bans.length === 0) {
+    return <p className="text-gray-400 text-sm">No active bans.</p>
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-500">{bans.length} active ban{bans.length !== 1 ? 's' : ''}</p>
+      <div className="border border-gray-200 rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-200">
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">User</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Reason</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Banned</th>
+              <th className="px-4 py-2.5 w-20" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {bans.map(ban => (
+              <tr key={ban.id} className="hover:bg-gray-50 transition-colors">
+                <td className="px-4 py-3">
+                  <p className="font-medium text-gray-900">{ban.first_name} {ban.last_name}</p>
+                </td>
+                <td className="px-4 py-3 text-sm text-gray-600 max-w-xs">
+                  <p className="truncate" title={ban.reason}>{ban.reason}</p>
+                </td>
+                <td className="px-4 py-3 text-xs text-gray-400 hidden sm:table-cell">{fmt(ban.created_at)}</td>
+                <td className="px-4 py-3 text-right">
+                  <button onClick={() => handleUnban(ban)}
+                    className="px-2.5 py-1 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors">
+                    Unban
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {confirm && (
+        <ConfirmModal
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.label}
+          onConfirm={confirm.onConfirm}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
     </div>
   )
 }
@@ -571,6 +760,7 @@ export default function FestivalAdmin() {
   const currentUser = getUser()
   const [festival, setFestival] = useState<Festival | null>(null)
   const [apps, setApps] = useState<ApplicationAdmin[]>([])
+  const [bans, setBans] = useState<Ban[]>([])
   const [team, setTeam] = useState<TeamMember[]>([])
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
@@ -578,13 +768,20 @@ export default function FestivalAdmin() {
 
   const festivalId = Number(id)
   const isOrganizer = !!festival && !!currentUser && festival.organizer_id === currentUser.id
+  const isAdmin = !!festival && !!currentUser && (
+    festival.organizer_id === currentUser.id ||
+    team.some(m => m.user_id === currentUser.id)
+  )
   const canViewApps = (f: Festival) => ['OPEN', 'REVIEWING', 'CLOSED'].includes(f.status)
 
   useEffect(() => {
     api.getFestival(festivalId)
       .then(f => {
         setFestival(f)
-        const fetches: Promise<unknown>[] = [api.festivalTeam(f.id).then(setTeam)]
+        const fetches: Promise<unknown>[] = [
+          api.festivalTeam(f.id).then(setTeam),
+          api.festivalBans(f.id).then(setBans),
+        ]
         if (canViewApps(f)) fetches.push(api.festivalApplications(f.id).then(setApps))
         if (f.organizer_id === currentUser?.id) {
           fetches.push(api.getAccessCode(f.id).then(r => setAccessCode(r.access_code)))
@@ -601,7 +798,17 @@ export default function FestivalAdmin() {
   }
 
   function handleReviewed(updated: ApplicationAdmin) {
-    setApps(prev => prev.map(a => a.id === updated.id ? updated : a))
+    setApps(prev => prev.map(a => a.id === updated.id ? { ...updated, is_banned: a.is_banned } : a))
+  }
+
+  function handleBanned(ban: Ban, userId: number) {
+    setBans(prev => [ban, ...prev])
+    setApps(prev => prev.map(a => a.applicant_id === userId ? { ...a, is_banned: true } : a))
+  }
+
+  function handleUnbanned(userId: number) {
+    setBans(prev => prev.filter(b => b.user_id !== userId))
+    setApps(prev => prev.map(a => a.applicant_id === userId ? { ...a, is_banned: false } : a))
   }
 
   if (loading) {
@@ -650,6 +857,9 @@ export default function FestivalAdmin() {
                 {item.id === 'applications' && apps.length > 0 && (
                   <span className="ml-2 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{apps.length}</span>
                 )}
+                {item.id === 'bans' && bans.length > 0 && (
+                  <span className="ml-2 text-xs bg-red-100 text-red-500 px-1.5 py-0.5 rounded-full">{bans.length}</span>
+                )}
                 {item.future && <span className="ml-2 text-xs text-gray-300">soon</span>}
               </button>
             ))}
@@ -677,7 +887,17 @@ export default function FestivalAdmin() {
                 festival={festival}
                 apps={apps}
                 isOrganizer={isOrganizer}
+                isAdmin={isAdmin}
                 onReviewed={handleReviewed}
+                onBanned={handleBanned}
+                onUnbanned={handleUnbanned}
+              />
+            )}
+            {section === 'bans' && (
+              <BansSection
+                festivalId={festival.id}
+                bans={bans}
+                onUnbanned={handleUnbanned}
               />
             )}
           </div>

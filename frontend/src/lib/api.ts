@@ -31,6 +31,24 @@ export type TeamMember = {
   joined_at: string
 }
 
+export type Ban = {
+  id: number
+  user_id: number
+  first_name: string
+  last_name: string
+  reason: string
+  created_at: string
+}
+
+export type ApplicationAdmin = {
+  id: number
+  applied_at: string
+  status: string
+  is_banned: boolean
+  applicant_id: number
+  applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
+}
+
 function getToken() {
   return localStorage.getItem('token')
 }
@@ -139,15 +157,22 @@ export const api = {
     ),
 
   festivalApplications: (festivalId: number) =>
-    request<{ id: number; applied_at: string; status: string; applicant: { first_name: string; last_name: string; age: number | null; location: string | null } }[]>(
-      `/festivals/${festivalId}/applications`,
-    ),
+    request<ApplicationAdmin[]>(`/festivals/${festivalId}/applications`),
 
   reviewApplication: (festivalId: number, appId: number, status: 'ACCEPTED' | 'REJECTED') =>
-    request<{ id: number; applied_at: string; status: string; applicant: { first_name: string; last_name: string; age: number | null; location: string | null } }>(
+    request<ApplicationAdmin>(
       `/festivals/${festivalId}/applications/${appId}`,
       { method: 'PATCH', body: JSON.stringify({ status }) },
     ),
+
+  festivalBans: (festivalId: number) =>
+    request<Ban[]>(`/festivals/${festivalId}/bans`),
+
+  banUser: (festivalId: number, userId: number, reason: string) =>
+    request<Ban>(`/festivals/${festivalId}/bans`, { method: 'POST', body: JSON.stringify({ user_id: userId, reason }) }),
+
+  unbanUser: (festivalId: number, userId: number) =>
+    request<void>(`/festivals/${festivalId}/bans/${userId}`, { method: 'DELETE' }),
 
   apply: (festivalId: number) =>
     request<{ id: number; festival_id: number; applied_at: string }>(

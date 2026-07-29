@@ -7,7 +7,13 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin, FestivalStatus
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalBan,
+    FestivalCoAdmin,
+    FestivalSeries,
+    FestivalStatus,
+)
 
 _TRANSITIONS: dict[str, list[str]] = {
     FestivalStatus.DRAFT: [FestivalStatus.OPEN],
@@ -53,8 +59,10 @@ def create_festival(
 ) -> Festival:
     _validate_dates(start_date, end_date)
     with transaction.atomic():
+        series = FestivalSeries.objects.create(name=name, organizer=user)
         festival = Festival.objects.create(
             organizer=user,
+            series=series,
             name=name,
             description=description,
             start_date=start_date,
@@ -222,3 +230,66 @@ def transfer_ownership(
         festival.organizer_id = new_owner_id
         festival.save(update_fields=["organizer_id"])
     return festival
+
+
+# ── Bans ──────────────────────────────────────────────────────────────────────
+
+
+def _require_series(festival: Festival) -> FestivalSeries:
+    if festival.series_id is None:
+        raise ValidationError({"festival": "This festival has no series configured."})
+    return festival.series  # type: ignore[return-value]
+
+
+def list_festival_bans(festival: Festival):
+    if festival.series_id is None:
+        return FestivalBan.objects.none()
+    return (
+        FestivalBan.objects.filter(series_id=festival.series_id)
+        .select_related("banned_user__account", "banned_by__account")
+        .order_by("-created_at")
+    )
+
+
+def banned_user_ids_for_festival(festival: Festival) -> set[int]:
+    if festival.series_id is None:
+        return set()
+    return set(
+        FestivalBan.objects.filter(series_id=festival.series_id).values_list(
+            "banned_user_id", flat=True
+        )
+    )
+
+
+def ban_user(
+    requesting_user: User, festival: Festival, banned_user_id: int, reason: str
+) -> FestivalBan:
+    if not is_festival_admin(requesting_user, festival):
+        raise ValidationError({"festival": "You do not have access to this festival."})
+    series = _require_series(festival)
+    if banned_user_id == festival.organizer_id:
+        raise ValidationError({"user": "Cannot ban the festival organizer."})
+    try:
+        return FestivalBan.objects.create(
+            series=series,
+            banned_user_id=banned_user_id,
+            banned_by=requesting_user,
+            reason=reason,
+        )
+    except IntegrityError:
+        raise ValidationError(
+            {"user": "This user is already banned from this festival series."}
+        )
+
+
+def unban_user(requesting_user: User, festival: Festival, banned_user_id: int) -> None:
+    if not is_festival_admin(requesting_user, festival):
+        raise ValidationError({"festival": "You do not have access to this festival."})
+    series = _require_series(festival)
+    deleted, _ = FestivalBan.objects.filter(
+        series=series, banned_user_id=banned_user_id
+    ).delete()
+    if deleted == 0:
+        raise ValidationError(
+            {"user": "This user is not banned from this festival series."}
+        )

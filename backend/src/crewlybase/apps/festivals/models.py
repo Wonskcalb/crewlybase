@@ -9,9 +9,30 @@ class FestivalStatus(models.TextChoices):
     CLOSED = "CLOSED"
 
 
+class FestivalSeries(models.Model):
+    name = models.CharField(max_length=200)
+    organizer = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="festival_series"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name_plural = "festival series"
+
+    def __str__(self):
+        return self.name
+
+
 class Festival(models.Model):
     organizer = models.ForeignKey(
         User, on_delete=models.CASCADE, related_name="festivals"
+    )
+    series = models.ForeignKey(
+        FestivalSeries,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="editions",
     )
     name = models.CharField(max_length=200)
     description = models.TextField()
@@ -29,6 +50,30 @@ class Festival(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class FestivalBan(models.Model):
+    series = models.ForeignKey(
+        FestivalSeries, on_delete=models.CASCADE, related_name="bans"
+    )
+    banned_user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name="festival_bans"
+    )
+    banned_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, related_name="bans_issued"
+    )
+    reason = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["series", "banned_user"], name="unique_series_ban"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.banned_user.email} banned from {self.series.name}"
 
 
 class FestivalCoAdmin(models.Model):

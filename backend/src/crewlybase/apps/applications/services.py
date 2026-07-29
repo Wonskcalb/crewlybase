@@ -1,9 +1,11 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
+from django.db.models import BooleanField, Case, Value, When
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin, FestivalStatus
+from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 
 
 def list_open_festivals(user: User):
@@ -32,9 +34,19 @@ def list_festival_applications(user: User, festival: Festival):
             raise ValidationError(
                 {"festival": "You do not have access to this festival."}
             )
+    # Fetch banned IDs once (expected: small set), annotate in Python-side Case/When.
+    # 2 queries total; avoids correlated subquery per application row.
+    banned_ids = banned_user_ids_for_festival(festival)
     return (
         Application.objects.filter(festival=festival)
         .select_related("applicant__account")
+        .annotate(
+            is_banned=Case(
+                When(applicant_id__in=banned_ids, then=Value(True)),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
         .order_by("applied_at")
     )
 
