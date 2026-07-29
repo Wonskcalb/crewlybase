@@ -1,0 +1,345 @@
+import datetime
+
+from django.contrib.auth.models import User
+from django.core.management.base import BaseCommand
+
+from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.applications.models import Application, ApplicationStatus
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalBan,
+    FestivalCoAdmin,
+    FestivalSeries,
+    FestivalStatus,
+)
+
+PASSWORD = "testpass123"
+
+CREW_PROFILES = [
+    ("alice.martin", "Alice", "Martin", "Paris, France", "1995-03-12"),
+    ("bob.nguyen", "Bob", "Nguyen", "Lyon, France", "1990-07-24"),
+    ("camille.dupont", "Camille", "Dupont", "Bordeaux, France", "1998-11-05"),
+    ("diego.reyes", "Diego", "Reyes", "Barcelona, Spain", "1993-02-18"),
+    ("emma.kowalski", "Emma", "Kowalski", "Warsaw, Poland", "1997-09-30"),
+    ("felix.braun", "Felix", "Braun", "Berlin, Germany", "1991-04-07"),
+    ("grace.okonkwo", "Grace", "Okonkwo", "Lagos, Nigeria", "1999-06-14"),
+    ("hugo.leclerc", "Hugo", "Leclerc", "Marseille, France", "1994-01-22"),
+    ("iris.tanaka", "Iris", "Tanaka", "Tokyo, Japan", "1996-08-03"),
+    ("julien.moreau", "Julien", "Moreau", "Nantes, France", "1992-12-17"),
+    ("kira.schmidt", "Kira", "Schmidt", "Hamburg, Germany", "2000-05-29"),
+    ("luca.rossi", "Luca", "Rossi", "Rome, Italy", "1988-10-11"),
+    ("maya.patel", "Maya", "Patel", "London, UK", "1995-07-08"),
+    ("noah.bernard", "Noah", "Bernard", "Toulouse, France", "1997-03-25"),
+    ("olivia.chen", "Olivia", "Chen", "Shanghai, China", "1993-11-16"),
+]
+
+SERIES_DATA = [
+    {
+        "organizer_email": "organizer1@crewly.dev",
+        "name": "Électro Sauvage",
+        "festivals": [
+            {
+                "name": "Électro Sauvage 2023",
+                "description": "Electronic music festival deep in the forest. Three stages, zero compromises.",
+                "start_date": "2023-07-14",
+                "end_date": "2023-07-17",
+                "location": "Forêt de Brocéliande, France",
+                "status": FestivalStatus.CLOSED,
+                "access_code": None,
+            },
+            {
+                "name": "Électro Sauvage 2024",
+                "description": "The fourth edition returns with an expanded lineup and a new stage in the clearing.",
+                "start_date": "2024-08-02",
+                "end_date": "2024-08-05",
+                "location": "Forêt de Brocéliande, France",
+                "status": FestivalStatus.CLOSED,
+                "access_code": None,
+            },
+            {
+                "name": "Électro Sauvage 2025",
+                "description": "Fifth anniversary edition. Bigger. Louder. Wilder.",
+                "start_date": "2025-07-18",
+                "end_date": "2025-07-21",
+                "location": "Forêt de Brocéliande, France",
+                "status": FestivalStatus.REVIEWING,
+                "access_code": "ES25-CREW-001",
+            },
+            {
+                "name": "Électro Sauvage 2026",
+                "description": "Applications open for the next chapter. Join the crew.",
+                "start_date": "2026-08-07",
+                "end_date": "2026-08-10",
+                "location": "Forêt de Brocéliande, France",
+                "status": FestivalStatus.OPEN,
+                "access_code": "ES26-CREW-002",
+            },
+        ],
+    },
+    {
+        "organizer_email": "organizer2@crewly.dev",
+        "name": "Solstice Sounds",
+        "festivals": [
+            {
+                "name": "Solstice Sounds Winter 2024",
+                "description": "Indoor winter edition — warehouse stages, hot food stalls, and nonstop dancing.",
+                "start_date": "2024-12-20",
+                "end_date": "2024-12-22",
+                "location": "Brussels, Belgium",
+                "status": FestivalStatus.CLOSED,
+                "access_code": None,
+            },
+            {
+                "name": "Solstice Sounds Summer 2025",
+                "description": "Back outdoors. Lakeside location, sunset sessions, camping crew welcome.",
+                "start_date": "2025-06-20",
+                "end_date": "2025-06-22",
+                "location": "Lake Genval, Belgium",
+                "status": FestivalStatus.CLOSED,
+                "access_code": None,
+            },
+            {
+                "name": "Solstice Sounds Winter 2025",
+                "description": "Crew applications for the winter warehouse edition are now live.",
+                "start_date": "2025-12-19",
+                "end_date": "2025-12-21",
+                "location": "Antwerp, Belgium",
+                "status": FestivalStatus.OPEN,
+                "access_code": "SS-WIN25-CREW",
+            },
+            {
+                "name": "Solstice Sounds Summer 2026",
+                "description": "Planning underway. Location TBD.",
+                "start_date": "2026-06-19",
+                "end_date": "2026-06-21",
+                "location": "Belgium",
+                "status": FestivalStatus.DRAFT,
+                "access_code": None,
+            },
+        ],
+    },
+    {
+        "organizer_email": "organizer3@crewly.dev",
+        "name": "Désert Groove",
+        "festivals": [
+            {
+                "name": "Désert Groove I",
+                "description": "Inaugural edition. Ambient and techno under the stars.",
+                "start_date": "2024-04-10",
+                "end_date": "2024-04-13",
+                "location": "Merzouga, Morocco",
+                "status": FestivalStatus.CLOSED,
+                "access_code": None,
+            },
+            {
+                "name": "Désert Groove II",
+                "description": "Second edition, expanded to four nights. Crew applications in review.",
+                "start_date": "2025-04-03",
+                "end_date": "2025-04-06",
+                "location": "Merzouga, Morocco",
+                "status": FestivalStatus.REVIEWING,
+                "access_code": "DG2-CREW-2025",
+            },
+            {
+                "name": "Désert Groove III",
+                "description": "Draft in progress. More stages, same spirit.",
+                "start_date": "2026-04-09",
+                "end_date": "2026-04-12",
+                "location": "Merzouga, Morocco",
+                "status": FestivalStatus.DRAFT,
+                "access_code": None,
+            },
+        ],
+    },
+]
+
+
+def _make_user(email, first, last, is_organizer=False, is_superuser=False):
+    user, created = User.objects.get_or_create(
+        username=email,
+        defaults={
+            "email": email,
+            "first_name": first,
+            "last_name": last,
+            "is_staff": is_organizer or is_superuser,
+            "is_superuser": is_superuser,
+        },
+    )
+    if created:
+        user.set_password(PASSWORD)
+        user.save()
+    Account.objects.get_or_create(
+        user=user,
+        defaults={"is_organizer": is_organizer or is_superuser},
+    )
+    Token.objects.get_or_create(user=user)
+    return user
+
+
+class Command(BaseCommand):
+    help = "Populate the DB with sample data for development"
+
+    def handle(self, *args, **options):
+        self.stdout.write("Creating users...")
+
+        _make_user("admin@crewly.dev", "Admin", "Crewly", is_superuser=True)
+
+        organizers = [
+            _make_user(
+                f"organizer{i}@crewly.dev", f"Organizer{i}", "Crewly", is_organizer=True
+            )
+            for i in range(1, 4)
+        ]
+
+        crew = []
+        for username, first, last, location, birth_date in CREW_PROFILES:
+            email = f"{username}@crewly.dev"
+            user = _make_user(email, first, last)
+            account = user.account
+            account.location = location
+            account.birth_date = datetime.date.fromisoformat(birth_date)
+            account.save()
+            crew.append(user)
+
+        self.stdout.write("Creating festival series and festivals...")
+
+        all_festivals = []
+        for series_def in SERIES_DATA:
+            organizer = next(
+                o for o in organizers if o.email == series_def["organizer_email"]
+            )
+            series, _ = FestivalSeries.objects.get_or_create(
+                name=series_def["name"],
+                organizer=organizer,
+            )
+            for f_def in series_def["festivals"]:
+                festival, _ = Festival.objects.get_or_create(
+                    name=f_def["name"],
+                    series=series,
+                    defaults={
+                        "description": f_def["description"],
+                        "start_date": datetime.date.fromisoformat(f_def["start_date"]),
+                        "end_date": datetime.date.fromisoformat(f_def["end_date"]),
+                        "location": f_def["location"],
+                        "status": f_def["status"],
+                        "access_code": f_def["access_code"],
+                    },
+                )
+                all_festivals.append(festival)
+
+        self.stdout.write("Creating applications...")
+
+        open_or_reviewing = [
+            f
+            for f in all_festivals
+            if f.status in (FestivalStatus.OPEN, FestivalStatus.REVIEWING)
+        ]
+        closed = [f for f in all_festivals if f.status == FestivalStatus.CLOSED]
+
+        # Crew apply to open/reviewing festivals — various statuses
+        app_configs = [
+            # open festivals: pending applications
+            *[
+                (crew_member, festival, ApplicationStatus.PENDING)
+                for festival in open_or_reviewing
+                for crew_member in crew[:8]
+            ],
+            # closed festivals: mix of accepted/rejected/withdrawn
+            *[
+                (crew_member, festival, status)
+                for festival in closed
+                for crew_member, status in zip(
+                    crew,
+                    [
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.WITHDRAWN,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.WITHDRAWN,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.REJECTED,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.ACCEPTED,
+                        ApplicationStatus.REJECTED,
+                    ],
+                )
+            ],
+        ]
+
+        seen = set()
+        for applicant, festival, status in app_configs:
+            key = (applicant.pk, festival.pk)
+            if key in seen:
+                continue
+            seen.add(key)
+            Application.objects.get_or_create(
+                festival=festival,
+                applicant=applicant,
+                defaults={"status": status},
+            )
+
+        self.stdout.write("Creating bans...")
+
+        series_list = list(FestivalSeries.objects.all())
+        ban_configs = [
+            (
+                series_list[0],
+                crew[0],
+                organizers[0],
+                "Repeated no-shows after confirmation.",
+            ),
+            (
+                series_list[1],
+                crew[3],
+                organizers[1],
+                "Aggressive behaviour toward other crew members.",
+            ),
+            (
+                series_list[2],
+                crew[7],
+                organizers[2],
+                "Equipment damage — did not disclose incident.",
+            ),
+        ]
+        for series, banned_user, banned_by, reason in ban_configs:
+            FestivalBan.objects.get_or_create(
+                series=series,
+                banned_user=banned_user,
+                defaults={"banned_by": banned_by, "reason": reason},
+            )
+
+        self.stdout.write("Creating co-admins...")
+
+        co_admin_configs = [
+            (all_festivals[2], crew[1]),
+            (all_festivals[3], crew[2]),
+            (all_festivals[4], crew[5]),
+            (all_festivals[7], crew[9]),
+            (all_festivals[9], crew[12]),
+        ]
+        for festival, user in co_admin_configs:
+            FestivalCoAdmin.objects.get_or_create(festival=festival, user=user)
+
+        self.stdout.write(
+            self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")
+        )
+        self.stdout.write("  Superuser  : admin@crewly.dev")
+        for o in organizers:
+            self.stdout.write(f"  Organizer  : {o.email}")
+        for u in crew:
+            self.stdout.write(f"  Crew       : {u.email}")
+        self.stdout.write("")
+        app_count = Application.objects.count()
+        self.stdout.write(
+            f"  {User.objects.count()} users · "
+            f"{FestivalSeries.objects.count()} series · "
+            f"{Festival.objects.count()} festivals · "
+            f"{app_count} applications · "
+            f"{FestivalBan.objects.count()} bans · "
+            f"{FestivalCoAdmin.objects.count()} co-admins"
+        )
