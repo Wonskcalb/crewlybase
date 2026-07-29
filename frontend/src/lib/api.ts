@@ -196,6 +196,12 @@ export const api = {
   unbanUser: (festivalId: number, userId: number) =>
     request<void>(`/festivals/${festivalId}/bans/${userId}`, { method: 'DELETE' }),
 
+  devUsers: () =>
+    request<{ id: number; email: string; first_name: string; last_name: string }[]>('/dev/users'),
+
+  devImpersonate: (userId: number) =>
+    request<{ token: string }>(`/dev/impersonate/${userId}`, { method: 'POST' }),
+
   apply: (festivalId: number) =>
     request<{ id: number; festival_id: number; applied_at: string }>(
       `/applications/festivals/${festivalId}/apply`,

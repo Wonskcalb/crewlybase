@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path
 from ninja import NinjaAPI
@@ -10,6 +11,11 @@ api = NinjaAPI(title="Crewlybase API", version="1.0.0")
 api.add_router("/auth", auth_router)
 api.add_router("/festivals", festivals_router)
 api.add_router("/applications", applications_router)
+
+if settings.DEBUG:
+    from crewlybase.apps.accounts.dev_api import router as dev_router
+
+    api.add_router("/dev", dev_router)
 
 urlpatterns = [
     path("admin/", admin.site.urls),

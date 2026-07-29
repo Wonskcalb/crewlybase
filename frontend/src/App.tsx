@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard'
 import FestivalAdmin from './pages/FestivalAdmin'
 import Account from './pages/Account'
 import JoinAdmin from './pages/JoinAdmin'
+import DevBar from './components/DevBar'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   return isAuthenticated() ? <>{children}</> : <Navigate to="/login" replace />
@@ -15,6 +16,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
+      {import.meta.env.DEV && <><DevBar /><div className="h-7" /></>}
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
