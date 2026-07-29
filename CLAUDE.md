@@ -74,6 +74,14 @@ Single `NinjaAPI` instance in `src/crewlybase/urls.py`. Routers imported and mou
 
 Default `auth.User` (username = email) + `OneToOne` `Account` (adds `is_organizer`). Do **not** use `AbstractUser` or a custom user model. `Token` has a UUID PK — one per user, replaced on each login.
 
+### Django admin rules
+
+- `actions` must be a tuple, not a list: `actions = ("my_action",)` not `actions = ["my_action"]`.
+
+### Timezone rule (NON-NEGOTIABLE)
+
+Never use `datetime.date.today()` or `datetime.datetime.now()`. Always use `django.utils.timezone` imported as `dj_tz`, and call `dj_tz.now().date()` for dates or `dj_tz.now()` for datetimes.
+
 ### Service layer rule (NON-NEGOTIABLE)
 
 API endpoint = request parsing → one service call → response. All domain logic, validation, DB writes go in `services.py`. Services must be callable without HTTP context.

@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
-from crewlybase.apps.festivals.models import Festival, FestivalStatus
+from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin, FestivalStatus
 
 
 def list_open_festivals(user: User):
@@ -25,7 +25,13 @@ def list_my_applications(user: User):
 
 def list_festival_applications(user: User, festival: Festival):
     if festival.organizer_id != user.pk:
-        raise ValidationError({"festival": "You do not own this festival."})
+        is_co_admin = FestivalCoAdmin.objects.filter(
+            festival=festival, user=user
+        ).exists()
+        if not is_co_admin:
+            raise ValidationError(
+                {"festival": "You do not have access to this festival."}
+            )
     return (
         Application.objects.filter(festival=festival)
         .select_related("applicant__account")

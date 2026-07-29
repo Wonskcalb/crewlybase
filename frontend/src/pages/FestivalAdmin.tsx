@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../lib/api'
+import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
-import type { Festival } from '../lib/api'
+import type { Festival, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -13,6 +13,8 @@ type ApplicationAdmin = {
   status: string
   applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
 }
+
+type Confirm = { title: string; message: string; label: string; onConfirm: () => void }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -71,17 +73,17 @@ type Section = 'overview' | 'applications'
 const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
   { id: 'applications', label: 'Applications' },
-  { id: 'schedule',    label: 'Schedule',  future: true },
-  { id: 'messaging',   label: 'Messaging', future: true },
+  { id: 'schedule',     label: 'Schedule',  future: true },
+  { id: 'messaging',    label: 'Messaging', future: true },
 ]
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
 
-function StatCard({ label, value, sub, accent }: { label: string; value: string | number; sub?: string; accent?: string }) {
+function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4">
       <p className="text-xs font-medium text-gray-400 mb-1">{label}</p>
-      <p className={`text-2xl font-bold ${accent ?? 'text-gray-900'}`}>{value}</p>
+      <p className="text-2xl font-bold text-gray-900">{value}</p>
       {sub && <p className="text-xs text-gray-400 mt-0.5">{sub}</p>}
     </div>
   )
@@ -134,25 +136,166 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
+// ── Team card ─────────────────────────────────────────────────────────────────
+
+function TeamCard({
+  festivalId, team, isOrganizer, accessCode, currentUserId,
+  onTeamChange, onAccessCodeChange, onFestivalChange, onConfirm,
+}: {
+  festivalId: number
+  team: TeamMember[]
+  isOrganizer: boolean
+  accessCode: string
+  currentUserId: number
+  onTeamChange: (t: TeamMember[]) => void
+  onAccessCodeChange: (code: string) => void
+  onFestivalChange: (f: Festival) => void
+  onConfirm: (c: Confirm) => void
+}) {
+  const [copied, setCopied] = useState(false)
+
+  function handleCopy() {
+    navigator.clipboard.writeText(accessCode)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  function handleRotate() {
+    onConfirm({
+      title: 'Rotate access code',
+      message: 'This will invalidate the current code. Anyone with the old code will no longer be able to join.',
+      label: 'Rotate',
+      onConfirm: async () => {
+        const { access_code } = await api.rotateCode(festivalId)
+        onAccessCodeChange(access_code)
+      },
+    })
+  }
+
+  function handleKick(member: TeamMember) {
+    onConfirm({
+      title: 'Remove co-admin',
+      message: `Remove ${member.first_name} ${member.last_name} from the team? They will lose access to this festival.`,
+      label: 'Remove',
+      onConfirm: async () => {
+        await api.kickCoAdmin(festivalId, member.user_id)
+        onTeamChange(team.filter(m => m.user_id !== member.user_id))
+      },
+    })
+  }
+
+  function handleTransfer(member: TeamMember) {
+    onConfirm({
+      title: 'Transfer ownership',
+      message: `Make ${member.first_name} ${member.last_name} the new organizer? You will become a co-admin.`,
+      label: 'Transfer',
+      onConfirm: async () => {
+        const updated = await api.transferOwnership(festivalId, member.user_id)
+        onFestivalChange(updated)
+        // rebuild team: new owner becomes ORGANIZER, current user becomes CO_ADMIN
+        const newTeam: TeamMember[] = team.map(m => {
+          if (m.user_id === member.user_id) return { ...m, role: 'ORGANIZER' as const }
+          if (m.user_id === currentUserId)   return { ...m, role: 'CO_ADMIN' as const }
+          return m
+        })
+        onTeamChange(newTeam)
+      },
+    })
+  }
+
+  return (
+    <div className="bg-white border border-gray-200 rounded-xl p-5 space-y-3">
+      <p className="text-xs font-medium text-gray-400 uppercase tracking-wide">Team</p>
+
+      <ul className="divide-y divide-gray-100">
+        {team.map(member => {
+          const isMe = member.user_id === currentUserId
+          const isOwner = member.role === 'ORGANIZER'
+          return (
+            <li key={member.user_id} className="flex items-center justify-between py-2.5 gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <p className="text-sm font-medium text-gray-900">
+                    {member.first_name} {member.last_name}
+                  </p>
+                  {isOwner && (
+                    <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">Owner</span>
+                  )}
+                  {isMe && (
+                    <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-gray-100 text-gray-500">You</span>
+                  )}
+                </div>
+                {member.location && <p className="text-xs text-gray-400 truncate">{member.location}</p>}
+              </div>
+
+              {isOrganizer && !isMe && !isOwner && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    onClick={() => handleTransfer(member)}
+                    className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
+                  >
+                    Make owner
+                  </button>
+                  <button
+                    onClick={() => handleKick(member)}
+                    className="text-xs text-red-500 hover:text-red-700 font-medium transition-colors"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+
+      {isOrganizer && accessCode && (
+        <div className="pt-3 border-t border-gray-100 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-mono text-sm tracking-widest text-gray-500">{accessCode}</span>
+            <div className="flex items-center gap-3">
+              <button onClick={handleCopy}
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+                {copied ? 'Copied!' : 'Copy'}
+              </button>
+              <button onClick={handleRotate}
+                className="text-xs font-medium text-gray-400 hover:text-gray-700 transition-colors">
+                Rotate
+              </button>
+            </div>
+          </div>
+          <p className="text-xs text-gray-400">Share this code with anyone you want to add as co-admin.</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // ── Overview section ──────────────────────────────────────────────────────────
 
 function OverviewSection({
-  festival, apps, onUpdated, onTransitioned,
+  festival, apps, isOrganizer, accessCode, team, currentUserId,
+  onUpdated, onTransitioned, onTeamChange, onAccessCodeChange,
 }: {
   festival: Festival
   apps: ApplicationAdmin[]
+  isOrganizer: boolean
+  accessCode: string
+  team: TeamMember[]
+  currentUserId: number
   onUpdated: (f: Festival) => void
   onTransitioned: (f: Festival) => void
+  onTeamChange: (t: TeamMember[]) => void
+  onAccessCodeChange: (code: string) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [transitioning, setTransitioning] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [error, setError] = useState('')
 
-  const canEdit = festival.status === 'DRAFT'
-  const nextStatus = NEXT_STATUS[festival.status]
-  const showApps = apps.length > 0
+  const canEdit = isOrganizer && festival.status === 'DRAFT'
+  const nextStatus = isOrganizer ? NEXT_STATUS[festival.status] : undefined
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -175,46 +318,45 @@ function OverviewSection({
   }
 
   async function doTransition() {
-    setConfirming(false); setTransitioning(true)
+    setConfirm(null); setTransitioning(true)
     try {
-      onTransitioned(await api.transitionFestival(festival.id, nextStatus))
+      onTransitioned(await api.transitionFestival(festival.id, nextStatus!))
     } finally {
       setTransitioning(false)
     }
   }
 
+  function requestConfirm(c: Confirm) {
+    setConfirm(c)
+  }
+
   return (
     <div className="space-y-8">
 
-      {/* Header: status + transition */}
+      {/* Status + transition */}
       <div className="flex items-center gap-3">
         <span className={`text-sm font-medium px-3 py-1 rounded-full ${STATUS_STYLES[festival.status]}`}>
           {festival.status}
         </span>
         {nextStatus && (
-          <button onClick={() => setConfirming(true)} disabled={transitioning}
+          <button onClick={() => setConfirm({
+            title: TRANSITION_LABEL[festival.status],
+            message: TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?',
+            label: TRANSITION_LABEL[festival.status],
+            onConfirm: doTransition,
+          })} disabled={transitioning}
             className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-50">
             {transitioning ? '…' : TRANSITION_LABEL[festival.status]}
           </button>
         )}
       </div>
 
-      {/* Stats row */}
+      {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatCard
-          label="Applications"
-          value={apps.length}
-          sub={festival.status === 'DRAFT' ? 'Opens with registration' : undefined}
-        />
-        <StatCard
-          label="Start date"
-          value={fmt(festival.start_date)}
-          sub={daysUntil(festival.start_date)}
-        />
-        <StatCard
-          label="End date"
-          value={fmt(festival.end_date)}
-        />
+        <StatCard label="Applications" value={apps.length}
+          sub={festival.status === 'DRAFT' ? 'Opens with registration' : undefined} />
+        <StatCard label="Start date" value={fmt(festival.start_date)} sub={daysUntil(festival.start_date)} />
+        <StatCard label="End date"   value={fmt(festival.end_date)} />
         <StatCard
           label="Duration"
           value={`${Math.ceil((new Date(festival.end_date).getTime() - new Date(festival.start_date).getTime()) / 86_400_000) + 1}d`}
@@ -222,8 +364,8 @@ function OverviewSection({
         />
       </div>
 
-      {/* Application breakdown bar */}
-      {showApps && (
+      {/* Application breakdown */}
+      {apps.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
           <p className="text-xs font-medium text-gray-400">Application breakdown</p>
           <AppBar apps={apps} />
@@ -241,7 +383,6 @@ function OverviewSection({
             </button>
           )}
         </div>
-
         {editing ? (
           <form onSubmit={handleSave} className="space-y-4">
             <EditField label="Name"     name="name"     defaultValue={festival.name} />
@@ -280,13 +421,26 @@ function OverviewSection({
         )}
       </div>
 
-      {confirming && (
+      {/* Team */}
+      <TeamCard
+        festivalId={festival.id}
+        team={team}
+        isOrganizer={isOrganizer}
+        accessCode={accessCode}
+        currentUserId={currentUserId}
+        onTeamChange={onTeamChange}
+        onAccessCodeChange={onAccessCodeChange}
+        onFestivalChange={onUpdated}
+        onConfirm={requestConfirm}
+      />
+
+      {confirm && (
         <ConfirmModal
-          title={TRANSITION_LABEL[festival.status]}
-          message={TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?'}
-          confirmLabel={TRANSITION_LABEL[festival.status]}
-          onConfirm={doTransition}
-          onCancel={() => setConfirming(false)}
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.label}
+          onConfirm={async () => { await confirm.onConfirm(); setConfirm(null) }}
+          onCancel={() => setConfirm(null)}
         />
       )}
     </div>
@@ -295,16 +449,16 @@ function OverviewSection({
 
 // ── Applications section ──────────────────────────────────────────────────────
 
-function ApplicationsSection({ festival, apps, onReviewed }: {
+function ApplicationsSection({ festival, apps, isOrganizer, onReviewed }: {
   festival: Festival
   apps: ApplicationAdmin[]
+  isOrganizer: boolean
   onReviewed: (updated: ApplicationAdmin) => void
 }) {
   const [page, setPage] = useState(0)
-  const canReview = festival.status === 'REVIEWING'
+  const canReview = isOrganizer && festival.status === 'REVIEWING'
   const canView = ['OPEN', 'REVIEWING', 'CLOSED'].includes(festival.status)
 
-  // Reset to page 0 when apps change
   useEffect(() => { setPage(0) }, [apps.length])
 
   if (!canView) {
@@ -322,7 +476,6 @@ function ApplicationsSection({ festival, apps, onReviewed }: {
 
   return (
     <div className="space-y-4">
-      {/* Summary + hint */}
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">
           {apps.length} application{apps.length !== 1 ? 's' : ''}
@@ -337,7 +490,6 @@ function ApplicationsSection({ festival, apps, onReviewed }: {
         <p className="text-gray-400 text-sm">No applications yet.</p>
       ) : (
         <>
-          {/* Table */}
           <div className="border border-gray-200 rounded-xl overflow-hidden">
             <table className="w-full text-sm">
               <thead>
@@ -389,7 +541,6 @@ function ApplicationsSection({ festival, apps, onReviewed }: {
             </table>
           </div>
 
-          {/* Pagination */}
           {totalPages > 1 && (
             <div className="flex items-center justify-between text-sm">
               <span className="text-xs text-gray-400">
@@ -417,31 +568,36 @@ function ApplicationsSection({ festival, apps, onReviewed }: {
 
 export default function FestivalAdmin() {
   const { id } = useParams<{ id: string }>()
+  const currentUser = getUser()
   const [festival, setFestival] = useState<Festival | null>(null)
   const [apps, setApps] = useState<ApplicationAdmin[]>([])
+  const [team, setTeam] = useState<TeamMember[]>([])
+  const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [section, setSection] = useState<Section>('overview')
 
+  const festivalId = Number(id)
+  const isOrganizer = !!festival && !!currentUser && festival.organizer_id === currentUser.id
   const canViewApps = (f: Festival) => ['OPEN', 'REVIEWING', 'CLOSED'].includes(f.status)
 
   useEffect(() => {
-    api.getFestival(Number(id))
+    api.getFestival(festivalId)
       .then(f => {
         setFestival(f)
-        if (canViewApps(f)) {
-          api.festivalApplications(f.id).then(setApps)
+        const fetches: Promise<unknown>[] = [api.festivalTeam(f.id).then(setTeam)]
+        if (canViewApps(f)) fetches.push(api.festivalApplications(f.id).then(setApps))
+        if (f.organizer_id === currentUser?.id) {
+          fetches.push(api.getAccessCode(f.id).then(r => setAccessCode(r.access_code)))
         }
+        return Promise.all(fetches)
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [id])
+  }, [festivalId])
 
-  // Refetch apps when status transitions into a viewable state
   function handleTransitioned(f: Festival) {
     setFestival(f)
-    if (canViewApps(f)) {
-      api.festivalApplications(f.id).then(setApps)
-    }
+    if (canViewApps(f)) api.festivalApplications(f.id).then(setApps)
   }
 
   function handleReviewed(updated: ApplicationAdmin) {
@@ -456,7 +612,7 @@ export default function FestivalAdmin() {
     )
   }
 
-  if (!festival) {
+  if (!festival || !currentUser) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <p className="text-gray-500 text-sm">Festival not found.</p>
@@ -506,14 +662,21 @@ export default function FestivalAdmin() {
               <OverviewSection
                 festival={festival}
                 apps={apps}
-                onUpdated={setFestival}
+                isOrganizer={isOrganizer}
+                accessCode={accessCode}
+                team={team}
+                currentUserId={currentUser.id}
+                onUpdated={f => { setFestival(f); if (f.organizer_id === currentUser.id && !isOrganizer) api.getAccessCode(f.id).then(r => setAccessCode(r.access_code)) }}
                 onTransitioned={handleTransitioned}
+                onTeamChange={setTeam}
+                onAccessCodeChange={setAccessCode}
               />
             )}
             {section === 'applications' && (
               <ApplicationsSection
                 festival={festival}
                 apps={apps}
+                isOrganizer={isOrganizer}
                 onReviewed={handleReviewed}
               />
             )}

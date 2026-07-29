@@ -13,15 +13,26 @@ from crewlybase.apps.applications.services import (
 )
 from crewlybase.apps.festivals.models import Festival
 from crewlybase.apps.festivals.schemas import (
+    AccessCodeOut,
     FestivalIn,
     FestivalOut,
     FestivalPatchIn,
     FestivalStatusIn,
+    JoinAdminIn,
+    TeamMemberOut,
+    TransferOwnershipIn,
 )
 from crewlybase.apps.festivals.services import (
     create_festival,
     delete_festival,
+    get_festival_team,
+    is_festival_admin,
+    join_festival_as_admin,
+    list_co_admin_festivals,
     list_festivals,
+    remove_co_admin,
+    rotate_access_code,
+    transfer_ownership,
     transition_festival,
     update_festival,
 )
@@ -30,6 +41,7 @@ router = Router(tags=["festivals"], auth=BearerAuth())
 
 
 def _get_or_404(request, festival_id: int):
+    """Organizer-only gate."""
     festival = Festival.objects.filter(pk=festival_id).first()
     if festival is None:
         return None, "not_found"
@@ -38,13 +50,38 @@ def _get_or_404(request, festival_id: int):
     return festival, None
 
 
+def _get_or_404_admin(request, festival_id: int):
+    """Organizer OR co-admin gate."""
+    festival = (
+        Festival.objects.filter(pk=festival_id)
+        .select_related("organizer__account")
+        .first()
+    )
+    if festival is None:
+        return None, "not_found"
+    if not is_festival_admin(request.auth, festival):
+        return None, "forbidden"
+    return festival, None
+
+
 def _validation_error_detail(e: ValidationError) -> str:
     return " ".join(msg for msgs in e.message_dict.values() for msg in msgs)
+
+
+# ── Listing ───────────────────────────────────────────────────────────────────
 
 
 @router.get("", response={200: list[FestivalOut]})
 def list_all(request):
     return 200, list(list_festivals(request.auth))
+
+
+@router.get("/co-admin", response={200: list[FestivalOut]})
+def list_co_admin(request):
+    return 200, list(list_co_admin_festivals(request.auth))
+
+
+# ── Creation ──────────────────────────────────────────────────────────────────
 
 
 @router.post("", response={201: FestivalOut, 422: dict})
@@ -63,9 +100,24 @@ def create(request, payload: FestivalIn):
         return 422, {"detail": _validation_error_detail(e)}
 
 
+# ── Join as co-admin ──────────────────────────────────────────────────────────
+
+
+@router.post("/join-admin", response={200: FestivalOut, 422: dict})
+def join_admin(request, payload: JoinAdminIn):
+    try:
+        festival = join_festival_as_admin(request.auth, payload.code.strip().upper())
+        return 200, festival
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Single festival ───────────────────────────────────────────────────────────
+
+
 @router.get("/{festival_id}", response={200: FestivalOut, 403: dict, 404: dict})
 def retrieve(request, festival_id: int):
-    festival, error = _get_or_404(request, festival_id)
+    festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
         return 404, {"detail": "Not Found"}
     if error == "forbidden":
@@ -147,12 +199,91 @@ def destroy(request, festival_id: int):
     return 204, None
 
 
+# ── Access code ───────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/access-code", response={200: AccessCodeOut, 403: dict, 404: dict}
+)
+def access_code(request, festival_id: int):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Only the organizer can view the access code."}
+    return 200, {"access_code": festival.access_code or ""}
+
+
+@router.post(
+    "/{festival_id}/rotate-code", response={200: AccessCodeOut, 403: dict, 404: dict}
+)
+def rotate_code(request, festival_id: int):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Only the organizer can rotate the access code."}
+    festival = rotate_access_code(festival)
+    return 200, {"access_code": festival.access_code or ""}
+
+
+# ── Team ──────────────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/team", response={200: list[TeamMemberOut], 403: dict, 404: dict}
+)
+def festival_team(request, festival_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    return 200, get_festival_team(festival)
+
+
+@router.delete(
+    "/{festival_id}/team/{user_id}",
+    response={204: None, 403: dict, 404: dict, 422: dict},
+)
+def kick_co_admin(request, festival_id: int, user_id: int):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Only the organizer can remove co-admins."}
+    try:
+        remove_co_admin(request.auth, festival, user_id)
+        return 204, None
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.post(
+    "/{festival_id}/transfer-ownership",
+    response={200: FestivalOut, 403: dict, 404: dict, 422: dict},
+)
+def transfer_ownership_view(request, festival_id: int, payload: TransferOwnershipIn):
+    festival, error = _get_or_404(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Only the organizer can transfer ownership."}
+    try:
+        return 200, transfer_ownership(request.auth, festival, payload.user_id)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Applications ──────────────────────────────────────────────────────────────
+
+
 @router.get(
     "/{festival_id}/applications",
     response={200: list[ApplicationAdminOut], 403: dict, 404: dict},
 )
 def festival_applications(request, festival_id: int):
-    festival, error = _get_or_404(request, festival_id)
+    festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
         return 404, {"detail": "Not Found"}
     if error == "forbidden":
@@ -173,7 +304,7 @@ def review_app(request, festival_id: int, app_id: int, payload: ApplicationRevie
     if error == "not_found":
         return 404, {"detail": "Not Found"}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": "Only the organizer can review applications."}
     application = (
         Application.objects.filter(pk=app_id, festival=festival)
         .select_related("applicant__account")

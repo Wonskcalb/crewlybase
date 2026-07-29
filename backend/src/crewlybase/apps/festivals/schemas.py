@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from ninja import Schema
 
@@ -27,8 +28,30 @@ class FestivalOut(Schema):
     end_date: date
     location: str
     status: str
+    organizer_id: int
     created_at: datetime
 
 
 class FestivalStatusIn(Schema):
     status: str
+
+
+class JoinAdminIn(Schema):
+    code: str
+
+
+class AccessCodeOut(Schema):
+    access_code: str
+
+
+class TransferOwnershipIn(Schema):
+    user_id: int
+
+
+class TeamMemberOut(Schema):
+    user_id: int
+    first_name: str
+    last_name: str
+    location: str | None
+    role: Literal["ORGANIZER", "CO_ADMIN"]
+    joined_at: datetime

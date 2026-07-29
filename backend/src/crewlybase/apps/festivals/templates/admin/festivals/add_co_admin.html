@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>Add as co-admin</h1>
+
+<p>Adding the following user(s) as co-admin:</p>
+<ul>
+{% for u in users %}
+  <li><strong>{{ u.get_full_name }}</strong> ({{ u.email }})</li>
+{% endfor %}
+</ul>
+
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="user_ids" value="{{ user_ids }}">
+  <p>
+    <label for="festival"><strong>Select festival:</strong></label><br>
+    <select name="festival_id" id="festival" required style="min-width:300px;padding:4px">
+      <option value="">---------</option>
+      {% for f in festivals %}
+        <option value="{{ f.pk }}">{{ f.name }} ({{ f.status }})</option>
+      {% endfor %}
+    </select>
+  </p>
+  <p>
+    <input type="submit" value="Add co-admin(s)" class="button default">
+    <a href="{% url 'admin:accounts_account_changelist' %}" class="button cancel-link" style="margin-left:8px">Cancel</a>
+  </p>
+</form>
+{% endblock %}

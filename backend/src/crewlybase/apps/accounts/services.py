@@ -11,7 +11,7 @@ from crewlybase.apps.accounts.models import Account, Token
 
 
 def _validate_age(birth_date: date) -> None:
-    today = dj_tz.now()
+    today = dj_tz.now().date()
     age = (
         today.year
         - birth_date.year

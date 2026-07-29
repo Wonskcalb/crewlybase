@@ -1,0 +1,16 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+  {% if can_rotate_code and original %}
+    <li>
+      <form method="post" action="{{ rotate_code_url }}" style="display:inline">
+        {% csrf_token %}
+        <button type="submit" class="button"
+                onclick="return confirm('Rotate access code for this festival? The old code will stop working immediately.')">
+          Rotate access code
+        </button>
+      </form>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

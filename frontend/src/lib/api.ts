@@ -18,7 +18,17 @@ export type Festival = {
   end_date: string
   location: string
   status: string
+  organizer_id: number
   created_at: string
+}
+
+export type TeamMember = {
+  user_id: number
+  first_name: string
+  last_name: string
+  location: string | null
+  role: 'ORGANIZER' | 'CO_ADMIN'
+  joined_at: string
 }
 
 function getToken() {
@@ -89,7 +99,25 @@ export const api = {
 
   myFestivals: () => request<Festival[]>('/festivals'),
 
+  coAdminFestivals: () => request<Festival[]>('/festivals/co-admin'),
+
+  joinAsAdmin: (code: string) =>
+    request<Festival>('/festivals/join-admin', { method: 'POST', body: JSON.stringify({ code }) }),
+
   getFestival: (id: number) => request<Festival>(`/festivals/${id}`),
+
+  getAccessCode: (id: number) => request<{ access_code: string }>(`/festivals/${id}/access-code`),
+
+  rotateCode: (id: number) =>
+    request<{ access_code: string }>(`/festivals/${id}/rotate-code`, { method: 'POST' }),
+
+  festivalTeam: (id: number) => request<TeamMember[]>(`/festivals/${id}/team`),
+
+  kickCoAdmin: (festivalId: number, userId: number) =>
+    request<void>(`/festivals/${festivalId}/team/${userId}`, { method: 'DELETE' }),
+
+  transferOwnership: (festivalId: number, userId: number) =>
+    request<Festival>(`/festivals/${festivalId}/transfer-ownership`, { method: 'POST', body: JSON.stringify({ user_id: userId }) }),
 
   createFestival: (data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
     request<Festival>('/festivals', { method: 'POST', body: JSON.stringify(data) }),

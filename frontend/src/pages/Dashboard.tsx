@@ -251,15 +251,43 @@ function ApplicationsTab({ refreshKey }: { refreshKey: number }) {
   )
 }
 
+function CoAdminFestivalCard({ festival }: { festival: Festival }) {
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="font-semibold text-gray-900">{festival.name}</h3>
+          <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs font-medium px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">Co-admin</span>
+          <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
+            {festival.status}
+          </span>
+        </div>
+      </div>
+      <p className="text-sm text-gray-600">{festival.description}</p>
+      <div className="flex justify-end">
+        <Link to={`/festivals/${festival.id}`} className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
+          Manage →
+        </Link>
+      </div>
+    </Card>
+  )
+}
+
 // ── Tab: My festivals (organizer) ─────────────────────────────────────────────
 
 function OrganizerTab() {
   const [festivals, setFestivals] = useState<Festival[]>([])
+  const [coAdminFestivals, setCoAdminFestivals] = useState<Festival[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
 
   useEffect(() => {
-    api.myFestivals().then(setFestivals).finally(() => setLoading(false))
+    Promise.all([api.myFestivals(), api.coAdminFestivals()])
+      .then(([owned, coAdmin]) => { setFestivals(owned); setCoAdminFestivals(coAdmin) })
+      .finally(() => setLoading(false))
   }, [])
 
   function handleCreated(f: Festival) {
@@ -281,14 +309,21 @@ function OrganizerTab() {
       </div>
       {loading ? (
         <p className="text-gray-400 text-sm">Loading…</p>
-      ) : festivals.length === 0 ? (
-        <p className="text-gray-400 text-sm">No festivals yet. Create one to get started.</p>
       ) : (
-        <div className="flex flex-col gap-4">
-          {festivals.map(f => (
-            <OrganizerFestivalCard key={f.id} festival={f} onTransitioned={handleTransitioned} />
-          ))}
-        </div>
+        <>
+          {festivals.length === 0 && coAdminFestivals.length === 0 ? (
+            <p className="text-gray-400 text-sm">No festivals yet. Create one to get started.</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {festivals.map(f => (
+                <OrganizerFestivalCard key={f.id} festival={f} onTransitioned={handleTransitioned} />
+              ))}
+              {coAdminFestivals.map(f => (
+                <CoAdminFestivalCard key={f.id} festival={f} />
+              ))}
+            </div>
+          )}
+        </>
       )}
       {showCreate && <CreateFestivalModal onClose={() => setShowCreate(false)} onCreated={handleCreated} />}
     </>
@@ -402,6 +437,13 @@ export default function Dashboard() {
                   className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   My account
+                </Link>
+                <Link
+                  to="/join-admin"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Join a festival
                 </Link>
                 <div className="border-t border-gray-100 my-1" />
                 <button

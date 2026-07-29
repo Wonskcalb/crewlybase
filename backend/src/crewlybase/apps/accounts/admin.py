@@ -1,6 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
+from django.db import IntegrityError
+from django.shortcuts import redirect, render
+from django.urls import path, reverse
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.accounts.models import Account, Token
@@ -51,8 +54,16 @@ class AccountAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("is_organizer",)
-    search_fields = ("user__email", "user__first_name", "user__last_name", "location")
+    search_fields = (
+        "user__email",
+        "user__first_name",
+        "user__last_name",
+        "location",
+    )
     readonly_fields = ("user", "created_at")
+    actions = ("add_as_co_admin",)
+
+    # ── Computed columns ───────────────────────────────────────────────────────
 
     def email(self, obj):
         return obj.user.email
@@ -66,7 +77,7 @@ class AccountAdmin(admin.ModelAdmin):
     def age(self, obj):
         if obj.birth_date is None:
             return "-"
-        today = dj_tz.now()
+        today = dj_tz.now().date()
         return (
             today.year
             - obj.birth_date.year
@@ -81,6 +92,64 @@ class AccountAdmin(admin.ModelAdmin):
     last_name.admin_order_field = "user__last_name"
     age.short_description = "Age"
     age.admin_order_field = "birth_date"
+
+    # ── Co-admin action ────────────────────────────────────────────────────────
+
+    def get_urls(self):
+        return [
+            path(
+                "add-co-admin/",
+                self.admin_site.admin_view(self._add_co_admin_view),
+                name="accounts_account_add_co_admin",
+            ),
+        ] + super().get_urls()
+
+    def add_as_co_admin(self, request, queryset):
+        user_ids = ",".join(str(a.user_id) for a in queryset)
+        url = reverse("admin:accounts_account_add_co_admin")
+        return redirect(f"{url}?users={user_ids}")
+
+    add_as_co_admin.short_description = "Add selected users as co-admin to a festival"
+
+    def _add_co_admin_view(self, request):
+        from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin
+
+        raw = request.GET.get("users", request.POST.get("user_ids", ""))
+        user_ids = [int(i) for i in raw.split(",") if i.strip().isdigit()]
+        users = User.objects.filter(pk__in=user_ids)
+
+        if request.method == "POST":
+            festival_id = request.POST.get("festival_id")
+            try:
+                festival = Festival.objects.get(pk=festival_id)
+            except Festival.DoesNotExist:
+                messages.error(request, "Festival not found.")
+                return redirect(reverse("admin:accounts_account_changelist"))
+
+            added = 0
+            skipped = 0
+            for user in users:
+                try:
+                    FestivalCoAdmin.objects.create(festival=festival, user=user)
+                    added += 1
+                except IntegrityError:
+                    skipped += 1
+
+            msg = f"Added {added} co-admin(s) to '{festival.name}'."
+            if skipped:
+                msg += f" {skipped} skipped (already co-admin)."
+            messages.success(request, msg)
+            return redirect(reverse("admin:accounts_account_changelist"))
+
+        festivals = Festival.objects.all().select_related("organizer").order_by("name")
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Add as co-admin",
+            "users": users,
+            "festivals": festivals,
+            "user_ids": ",".join(str(i) for i in user_ids),
+        }
+        return render(request, "admin/festivals/add_co_admin.html", context)
 
 
 @admin.register(Token)
