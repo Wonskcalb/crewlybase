@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+  <a href="{% url 'admin:index' %}">{% trans 'Home' %}</a>
+  &rsaquo; <a href="{% url 'admin:festivals_festivalseries_changelist' %}">Festival series</a>
+  &rsaquo; <a href="{% url 'admin:festivals_festivalseries_change' series.pk %}">{{ series.name }}</a>
+  &rsaquo; Add new edition
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>Add new edition — {{ series.name }}</h1>
+
+{% if latest %}
+<p class="help">Pre-filled from the most recent edition <strong>{{ latest.name }}</strong>
+  ({{ latest.start_date }} – {{ latest.end_date }}).
+  Co-admins from that edition will be copied automatically.</p>
+{% endif %}
+
+<form method="post">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    {% for field in form %}
+    <div class="form-row{% if field.errors %} errors{% endif %}">
+      {{ field.label_tag }}
+      {{ field }}
+      {% if field.errors %}
+        <ul class="errorlist">{% for e in field.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if form.non_field_errors %}
+    <ul class="errorlist">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+  </fieldset>
+  <div class="submit-row">
+    <input type="submit" value="Create edition" class="default">
+    <a href="{% url 'admin:festivals_festivalseries_change' series.pk %}" class="deletelink">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -18,6 +18,12 @@ class FestivalSeries(models.Model):
 
     class Meta:
         verbose_name_plural = "festival series"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["name", "organizer"],
+                name="unique_series_name_per_organizer",
+            )
+        ]
 
     def __str__(self):
         return self.name

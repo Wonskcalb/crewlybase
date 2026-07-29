@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { Festival } from '../lib/api'
+import type { Festival, Series, SeriesEdition } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -75,14 +75,14 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
 
 // ── Create modal ──────────────────────────────────────────────────────────────
 
-function Field({ label, name, type = 'text', required, className = '' }: {
-  label: string; name: string; type?: string; required?: boolean; className?: string
+function Field({ label, name, type = 'text', required, className = '', defaultValue }: {
+  label: string; name: string; type?: string; required?: boolean; className?: string; defaultValue?: string
 }) {
   return (
     <div className={className}>
       <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
       <input
-        name={name} type={type} required={required}
+        name={name} type={type} required={required} defaultValue={defaultValue}
         className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
       />
     </div>
@@ -371,27 +371,220 @@ function CoAdminFestivalCard({ festival }: { festival: Festival }) {
   )
 }
 
+// ── Add edition modal ─────────────────────────────────────────────────────────
+
+function CreateEditionModal({ series, onClose, onCreated }: {
+  series: Series; onClose: () => void; onCreated: (edition: SeriesEdition) => void
+}) {
+  const latest = series.editions[0]
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const backdropRef = useRef<HTMLDivElement>(null)
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+    const form = new FormData(e.currentTarget)
+    try {
+      const festival = await api.createEdition(series.id, {
+        name: form.get('name') as string,
+        description: form.get('description') as string,
+        location: form.get('location') as string,
+        start_date: form.get('start_date') as string,
+        end_date: form.get('end_date') as string,
+      })
+      onCreated({
+        id: festival.id,
+        name: festival.name,
+        description: festival.description,
+        start_date: festival.start_date,
+        end_date: festival.end_date,
+        location: festival.location,
+        status: festival.status,
+      })
+    } catch (err: any) {
+      setError(err.detail ?? 'Failed to create edition')
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div
+      ref={backdropRef}
+      className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4"
+      onClick={e => { if (e.target === backdropRef.current) onClose() }}
+    >
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900">New edition</h2>
+          <p className="text-sm text-gray-500 mt-1">Adding to <span className="font-medium">{series.name}</span>. Co-admins from the previous edition will be copied.</p>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Field label="Edition name" name="name" required defaultValue={latest?.name ?? series.name} />
+          <Field label="Location" name="location" required defaultValue={latest?.location ?? ''} />
+          <div className="flex gap-3">
+            <Field label="Start date" name="start_date" type="date" required className="flex-1" />
+            <Field label="End date" name="end_date" type="date" required className="flex-1" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <textarea
+              name="description" required rows={3}
+              defaultValue={latest?.description ?? ''}
+              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+            />
+          </div>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose}
+              className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-3 text-sm font-medium hover:bg-gray-50 transition-colors">
+              Cancel
+            </button>
+            <button type="submit" disabled={loading}
+              className="flex-1 rounded-xl bg-indigo-600 text-white py-3 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
+              {loading ? 'Creating…' : 'Create edition'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
 // ── Tab: My festivals (organizer) ─────────────────────────────────────────────
 
+function EditionRow({ edition, onTransitioned }: {
+  edition: SeriesEdition; onTransitioned: (e: SeriesEdition) => void
+}) {
+  const [transitioning, setTransitioning] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const next = NEXT_STATUS[edition.status]
+
+  async function doTransition() {
+    setConfirming(false)
+    setTransitioning(true)
+    try {
+      const updated = await api.transitionFestival(edition.id, next)
+      onTransitioned({ ...edition, status: updated.status })
+    } finally {
+      setTransitioning(false)
+    }
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-3 py-2.5 border-t border-gray-100 first:border-0">
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-gray-900 truncate">{edition.name}</p>
+          <p className="text-xs text-gray-400 mt-0.5">{edition.location} · {fmt(edition.start_date)} – {fmt(edition.end_date)}</p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLES[edition.status] ?? 'bg-gray-100 text-gray-600'}`}>
+            {edition.status}
+          </span>
+          {next && (
+            <button onClick={() => setConfirming(true)} disabled={transitioning}
+              className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors disabled:opacity-50">
+              {transitioning ? '…' : NEXT_LABEL[edition.status]}
+            </button>
+          )}
+          <Link to={`/festivals/${edition.id}`}
+            className="text-xs text-gray-400 hover:text-gray-700 transition-colors">
+            Manage →
+          </Link>
+        </div>
+      </div>
+      {confirming && (
+        <ConfirmModal
+          title={NEXT_LABEL[edition.status]}
+          message={TRANSITION_CONFIRM[edition.status] ?? 'Are you sure?'}
+          confirmLabel={NEXT_LABEL[edition.status]}
+          onConfirm={doTransition}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+    </>
+  )
+}
+
+function SeriesCard({ series, onUpdate }: {
+  series: Series; onUpdate: (s: Series) => void
+}) {
+  const [showAddEdition, setShowAddEdition] = useState(false)
+
+  function handleEditionCreated(edition: SeriesEdition) {
+    onUpdate({ ...series, editions: [edition, ...series.editions] })
+    setShowAddEdition(false)
+  }
+
+  function handleTransitioned(updated: SeriesEdition) {
+    onUpdate({ ...series, editions: series.editions.map(e => e.id === updated.id ? updated : e) })
+  }
+
+  return (
+    <>
+      <Card>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-semibold text-gray-900">{series.name}</h3>
+          <button
+            onClick={() => setShowAddEdition(true)}
+            className="text-xs px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 font-medium transition-colors shrink-0"
+          >
+            + Add edition
+          </button>
+        </div>
+        {series.editions.length === 0 ? (
+          <p className="text-sm text-gray-400">No editions yet.</p>
+        ) : (
+          <div>
+            {series.editions.map(e => (
+              <EditionRow key={e.id} edition={e} onTransitioned={handleTransitioned} />
+            ))}
+          </div>
+        )}
+      </Card>
+      {showAddEdition && (
+        <CreateEditionModal
+          series={series}
+          onClose={() => setShowAddEdition(false)}
+          onCreated={handleEditionCreated}
+        />
+      )}
+    </>
+  )
+}
+
 function OrganizerTab() {
-  const [festivals, setFestivals] = useState<Festival[]>([])
+  const [seriesList, setSeriesList] = useState<Series[]>([])
   const [coAdminFestivals, setCoAdminFestivals] = useState<Festival[]>([])
   const [loading, setLoading] = useState(true)
   const [showCreate, setShowCreate] = useState(false)
 
   useEffect(() => {
-    Promise.all([api.myFestivals(), api.coAdminFestivals()])
-      .then(([owned, coAdmin]) => { setFestivals(owned); setCoAdminFestivals(coAdmin) })
+    Promise.all([api.listSeries(), api.coAdminFestivals()])
+      .then(([series, coAdmin]) => { setSeriesList(series); setCoAdminFestivals(coAdmin) })
       .finally(() => setLoading(false))
   }, [])
 
   function handleCreated(f: Festival) {
-    setFestivals(prev => [f, ...prev])
+    const edition: SeriesEdition = {
+      id: f.id, name: f.name, description: f.description,
+      start_date: f.start_date, end_date: f.end_date,
+      location: f.location, status: f.status,
+    }
+    if (f.series_id !== null) {
+      setSeriesList(prev => {
+        const existing = prev.find(s => s.id === f.series_id)
+        if (existing) {
+          return prev.map(s => s.id === f.series_id
+            ? { ...s, editions: [edition, ...s.editions] }
+            : s)
+        }
+        return [{ id: f.series_id!, name: f.name, editions: [edition] }, ...prev]
+      })
+    }
     setShowCreate(false)
-  }
-
-  function handleTransitioned(updated: Festival) {
-    setFestivals(prev => prev.map(f => f.id === updated.id ? updated : f))
   }
 
   return (
@@ -399,19 +592,19 @@ function OrganizerTab() {
       <div className="flex justify-end mb-4">
         <button onClick={() => setShowCreate(true)}
           className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors">
-          + Create
+          + New festival
         </button>
       </div>
       {loading ? (
         <p className="text-gray-400 text-sm">Loading…</p>
       ) : (
         <>
-          {festivals.length === 0 && coAdminFestivals.length === 0 ? (
+          {seriesList.length === 0 && coAdminFestivals.length === 0 ? (
             <p className="text-gray-400 text-sm">No festivals yet. Create one to get started.</p>
           ) : (
             <div className="flex flex-col gap-4">
-              {festivals.map(f => (
-                <OrganizerFestivalCard key={f.id} festival={f} onTransitioned={handleTransitioned} />
+              {seriesList.map(s => (
+                <SeriesCard key={s.id} series={s} onUpdate={updated => setSeriesList(prev => prev.map(x => x.id === updated.id ? updated : x))} />
               ))}
               {coAdminFestivals.map(f => (
                 <CoAdminFestivalCard key={f.id} festival={f} />
@@ -421,63 +614,6 @@ function OrganizerTab() {
         </>
       )}
       {showCreate && <CreateFestivalModal onClose={() => setShowCreate(false)} onCreated={handleCreated} />}
-    </>
-  )
-}
-
-function OrganizerFestivalCard({ festival, onTransitioned }: {
-  festival: Festival; onTransitioned: (f: Festival) => void
-}) {
-  const [transitioning, setTransitioning] = useState(false)
-  const [confirming, setConfirming] = useState(false)
-  const next = NEXT_STATUS[festival.status]
-
-  async function doTransition() {
-    setConfirming(false)
-    setTransitioning(true)
-    try {
-      const updated = await api.transitionFestival(festival.id, next)
-      onTransitioned(updated)
-    } finally {
-      setTransitioning(false)
-    }
-  }
-
-  return (
-    <>
-      <Card>
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <h3 className="font-semibold text-gray-900">{festival.name}</h3>
-            <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
-          </div>
-          <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${STATUS_STYLES[festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
-            {festival.status}
-          </span>
-        </div>
-        <p className="text-sm text-gray-600">{festival.description}</p>
-        <div className="flex items-center gap-4">
-          {next && (
-            <button onClick={() => setConfirming(true)} disabled={transitioning}
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-50">
-              {transitioning ? '…' : NEXT_LABEL[festival.status]}
-            </button>
-          )}
-          <Link to={`/festivals/${festival.id}`}
-            className="text-sm text-gray-400 hover:text-gray-700 transition-colors ml-auto">
-            Manage →
-          </Link>
-        </div>
-      </Card>
-      {confirming && (
-        <ConfirmModal
-          title={NEXT_LABEL[festival.status]}
-          message={TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?'}
-          confirmLabel={NEXT_LABEL[festival.status]}
-          onConfirm={doTransition}
-          onCancel={() => setConfirming(false)}
-        />
-      )}
     </>
   )
 }

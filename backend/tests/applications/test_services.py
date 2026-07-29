@@ -9,7 +9,7 @@ from crewlybase.apps.festivals.services import create_festival, transition_festi
 
 def _make_festival(user, status="DRAFT"):
     festival = create_festival(
-        user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
+        user, f"Fest-{user.email}", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
     if status == "OPEN":
         transition_festival(festival, "OPEN")

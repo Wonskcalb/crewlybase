@@ -6,10 +6,12 @@ from crewlybase.apps.festivals.services.bans import (
 )
 from crewlybase.apps.festivals.services.core import (
     create_festival,
+    create_festival_edition,
     delete_festival,
     get_festival,
     is_festival_admin,
     list_co_admin_festivals,
+    list_festival_series,
     list_festivals,
     rotate_access_code,
     transition_festival,
@@ -28,6 +30,7 @@ __all__ = [
     "ban_user",
     "banned_user_ids_for_festival",
     "create_festival",
+    "create_festival_edition",
     "delete_festival",
     "get_festival",
     "get_festival_team",
@@ -35,6 +38,7 @@ __all__ = [
     "join_festival_as_admin",
     "list_co_admin_festivals",
     "list_festival_bans",
+    "list_festival_series",
     "list_festivals",
     "remove_co_admin",
     "rotate_access_code",

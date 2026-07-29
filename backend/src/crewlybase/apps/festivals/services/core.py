@@ -5,6 +5,7 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Prefetch
 
 from crewlybase.apps.festivals.models import (
     Festival,
@@ -47,6 +48,15 @@ def is_festival_admin(user: User, festival: Festival) -> bool:
     return FestivalCoAdmin.objects.filter(festival=festival, user=user).exists()
 
 
+def _check_name_not_taken(name: str, organizer: User) -> None:
+    if FestivalSeries.objects.filter(name=name).exclude(organizer=organizer).exists():
+        raise ValidationError(
+            {
+                "name": "A festival with this name already exists under a different organizer."
+            }
+        )
+
+
 def create_festival(
     user: User,
     name: str,
@@ -56,8 +66,9 @@ def create_festival(
     location: str,
 ) -> Festival:
     _validate_dates(start_date, end_date)
+    _check_name_not_taken(name, user)
     with transaction.atomic():
-        series = FestivalSeries.objects.create(name=name, organizer=user)
+        series, _ = FestivalSeries.objects.get_or_create(name=name, organizer=user)
         festival = Festival.objects.create(
             organizer=user,
             series=series,
@@ -75,8 +86,56 @@ def create_festival(
     return festival
 
 
+def create_festival_edition(
+    organizer: User,
+    series_id: int,
+    name: str,
+    description: str,
+    start_date: date,
+    end_date: date,
+    location: str,
+) -> Festival:
+    series = FestivalSeries.objects.filter(pk=series_id, organizer=organizer).first()
+    if series is None:
+        raise ValidationError({"series": "Series not found or you do not own it."})
+    _validate_dates(start_date, end_date)
+    with transaction.atomic():
+        festival = Festival.objects.create(
+            organizer=organizer,
+            series=series,
+            name=name,
+            description=description,
+            start_date=start_date,
+            end_date=end_date,
+            location=location,
+            access_code=_generate_code(),
+        )
+        latest = (
+            Festival.objects.filter(series=series)
+            .exclude(pk=festival.pk)
+            .order_by("-start_date")
+            .first()
+        )
+        if latest:
+            for ca in FestivalCoAdmin.objects.filter(festival=latest):
+                FestivalCoAdmin.objects.get_or_create(
+                    festival=festival, user_id=ca.user_id
+                )
+    return festival
+
+
 def list_festivals(user: User):
     return Festival.objects.filter(organizer=user).order_by("-created_at")
+
+
+def list_festival_series(user: User):
+    return (
+        FestivalSeries.objects.filter(organizer=user)
+        .prefetch_related(
+            Prefetch("editions", queryset=Festival.objects.order_by("-start_date"))
+        )
+        .order_by("-created_at")
+    )
 
 
 def list_co_admin_festivals(user: User):

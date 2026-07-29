@@ -22,6 +22,7 @@ class FestivalPatchIn(Schema):
 
 class FestivalOut(Schema):
     id: int
+    series_id: int | None
     name: str
     description: str
     start_date: date
@@ -30,6 +31,30 @@ class FestivalOut(Schema):
     status: str
     organizer_id: int
     created_at: datetime
+
+
+class SeriesEditionOut(Schema):
+    id: int
+    name: str
+    description: str
+    start_date: date
+    end_date: date
+    location: str
+    status: str
+
+
+class SeriesOut(Schema):
+    id: int
+    name: str
+    editions: list[SeriesEditionOut]
+
+
+class FestivalEditionIn(Schema):
+    name: str
+    description: str
+    start_date: date
+    end_date: date
+    location: str
 
 
 class FestivalStatusIn(Schema):

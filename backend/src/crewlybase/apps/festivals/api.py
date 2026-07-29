@@ -16,23 +16,27 @@ from crewlybase.apps.festivals.schemas import (
     AccessCodeOut,
     BanIn,
     BanOut,
+    FestivalEditionIn,
     FestivalIn,
     FestivalOut,
     FestivalPatchIn,
     FestivalStatusIn,
     JoinAdminIn,
+    SeriesOut,
     TeamMemberOut,
     TransferOwnershipIn,
 )
 from crewlybase.apps.festivals.services import (
     ban_user,
     create_festival,
+    create_festival_edition,
     delete_festival,
     get_festival_team,
     is_festival_admin,
     join_festival_as_admin,
     list_co_admin_festivals,
     list_festival_bans,
+    list_festival_series,
     list_festivals,
     remove_co_admin,
     rotate_access_code,
@@ -84,6 +88,31 @@ def list_all(request):
 @router.get("/co-admin", response={200: list[FestivalOut]})
 def list_co_admin(request):
     return 200, list(list_co_admin_festivals(request.auth))
+
+
+@router.get("/series", response={200: list[SeriesOut]})
+def list_series(request):
+    return 200, list(list_festival_series(request.auth))
+
+
+@router.post(
+    "/series/{series_id}/editions",
+    response={201: FestivalOut, 404: dict, 422: dict},
+)
+def create_edition(request, series_id: int, payload: FestivalEditionIn):
+    try:
+        festival = create_festival_edition(
+            organizer=request.auth,
+            series_id=series_id,
+            name=payload.name,
+            description=payload.description,
+            start_date=payload.start_date,
+            end_date=payload.end_date,
+            location=payload.location,
+        )
+        return 201, festival
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
 
 
 # ── Creation ──────────────────────────────────────────────────────────────────

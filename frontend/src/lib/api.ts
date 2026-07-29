@@ -12,6 +12,7 @@ export type User = {
 
 export type Festival = {
   id: number
+  series_id: number | null
   name: string
   description: string
   start_date: string
@@ -20,6 +21,22 @@ export type Festival = {
   status: string
   organizer_id: number
   created_at: string
+}
+
+export type SeriesEdition = {
+  id: number
+  name: string
+  description: string
+  start_date: string
+  end_date: string
+  location: string
+  status: string
+}
+
+export type Series = {
+  id: number
+  name: string
+  editions: SeriesEdition[]
 }
 
 export type TeamMember = {
@@ -116,6 +133,11 @@ export const api = {
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
 
   myFestivals: () => request<Festival[]>('/festivals'),
+
+  listSeries: () => request<Series[]>('/festivals/series'),
+
+  createEdition: (seriesId: number, data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
+    request<Festival>(`/festivals/series/${seriesId}/editions`, { method: 'POST', body: JSON.stringify(data) }),
 
   coAdminFestivals: () => request<Festival[]>('/festivals/co-admin'),
 
