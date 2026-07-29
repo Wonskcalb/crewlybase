@@ -53,7 +53,7 @@ def withdraw(request, application_id: int):
     response={201: ApplicationOut, 403: dict, 404: dict, 409: dict, 422: dict},
 )
 def apply(request, festival_id: int):
-    festival = Festival.objects.filter(pk=festival_id).first()
+    festival = Festival.objects.filter(pk=festival_id).select_related("series").first()
     if festival is None:
         return 404, {"detail": "Festival not found."}
     try:

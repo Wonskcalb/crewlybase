@@ -12,7 +12,7 @@ export type User = {
 
 export type Festival = {
   id: number
-  series_id: number | null
+  series_id: number
   name: string
   description: string
   start_date: string

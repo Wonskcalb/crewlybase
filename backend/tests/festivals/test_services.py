@@ -30,7 +30,7 @@ def test_create_festival_success(make_user):
         location="Lyon",
     )
     assert festival.pk is not None
-    assert festival.organizer == user
+    assert festival.series.organizer == user
     assert festival.name == "SunFest 2026"
     user.account.refresh_from_db()
     assert user.account.is_organizer is True

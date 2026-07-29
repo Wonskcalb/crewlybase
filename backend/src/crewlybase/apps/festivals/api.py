@@ -51,10 +51,10 @@ router = Router(tags=["festivals"], auth=BearerAuth())
 
 def _get_or_404(request, festival_id: int):
     """Organizer-only gate."""
-    festival = Festival.objects.filter(pk=festival_id).first()
+    festival = Festival.objects.filter(pk=festival_id).select_related("series").first()
     if festival is None:
         return None, "not_found"
-    if festival.organizer_id != request.auth.pk:
+    if festival.series.organizer_id != request.auth.pk:
         return None, "forbidden"
     return festival, None
 
@@ -63,7 +63,7 @@ def _get_or_404_admin(request, festival_id: int):
     """Organizer OR co-admin gate."""
     festival = (
         Festival.objects.filter(pk=festival_id)
-        .select_related("organizer__account")
+        .select_related("series__organizer")
         .first()
     )
     if festival is None:
@@ -386,7 +386,7 @@ def review_app(request, festival_id: int, app_id: int, payload: ApplicationRevie
         return 403, {"detail": "Only the organizer can review applications."}
     application = (
         Application.objects.filter(pk=app_id, festival=festival)
-        .select_related("applicant__account")
+        .select_related("applicant__account", "festival__series")
         .first()
     )
     if application is None:

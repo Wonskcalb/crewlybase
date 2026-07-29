@@ -26,13 +26,13 @@ class TeamMember:
 
 
 def get_festival_team(festival: Festival) -> list[TeamMember]:
-    organizer = festival.organizer
+    organizer = festival.series.organizer
     members: list[TeamMember] = [
         TeamMember(
             user_id=organizer.pk,
             first_name=organizer.first_name,
             last_name=organizer.last_name,
-            location=organizer.account.location or None,
+            location=getattr(organizer.account, "location", None) or None,
             role="ORGANIZER",
             joined_at=festival.created_at,
         )
@@ -57,10 +57,12 @@ def get_festival_team(festival: Festival) -> list[TeamMember]:
 
 
 def join_festival_as_admin(user: User, code: str) -> Festival:
-    festival = Festival.objects.filter(access_code=code).first()
+    festival = (
+        Festival.objects.filter(access_code=code).select_related("series").first()
+    )
     if festival is None:
         raise ValidationError({"code": "Invalid access code."})
-    if festival.organizer_id == user.pk:
+    if festival.series.organizer_id == user.pk:
         raise ValidationError(
             {"code": "You are already the organizer of this festival."}
         )
@@ -74,10 +76,10 @@ def join_festival_as_admin(user: User, code: str) -> Festival:
 
 
 def remove_co_admin(organizer: User, festival: Festival, user_id: int) -> None:
-    if festival.organizer_id != organizer.pk:
+    if festival.series.organizer_id != organizer.pk:
         raise ValidationError({"festival": "Only the organizer can remove co-admins."})
-    if user_id == organizer.pk:
-        raise ValidationError({"user": "Cannot remove yourself as organizer."})
+    if user_id == festival.series.organizer_id:
+        raise ValidationError({"user": "Cannot remove the series organizer."})
     deleted, _ = FestivalCoAdmin.objects.filter(
         festival=festival, user_id=user_id
     ).delete()
@@ -88,7 +90,8 @@ def remove_co_admin(organizer: User, festival: Festival, user_id: int) -> None:
 def transfer_ownership(
     organizer: User, festival: Festival, new_owner_id: int
 ) -> Festival:
-    if festival.organizer_id != organizer.pk:
+    series = festival.series
+    if series.organizer_id != organizer.pk:
         raise ValidationError(
             {"festival": "Only the organizer can transfer ownership."}
         )
@@ -102,6 +105,6 @@ def transfer_ownership(
     with transaction.atomic():
         co_admin_entry.delete()
         FestivalCoAdmin.objects.create(festival=festival, user=organizer)
-        festival.organizer_id = new_owner_id
-        festival.save(update_fields=["organizer_id"])
+        series.organizer_id = new_owner_id
+        series.save(update_fields=["organizer_id"])
     return festival

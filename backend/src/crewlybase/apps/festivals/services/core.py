@@ -43,7 +43,7 @@ def _validate_dates(start_date: date, end_date: date) -> None:
 
 
 def is_festival_admin(user: User, festival: Festival) -> bool:
-    if festival.organizer_id == user.pk:
+    if festival.series.organizer_id == user.pk:
         return True
     return FestivalCoAdmin.objects.filter(festival=festival, user=user).exists()
 
@@ -70,7 +70,6 @@ def create_festival(
     with transaction.atomic():
         series, _ = FestivalSeries.objects.get_or_create(name=name, organizer=user)
         festival = Festival.objects.create(
-            organizer=user,
             series=series,
             name=name,
             description=description,
@@ -101,7 +100,6 @@ def create_festival_edition(
     _validate_dates(start_date, end_date)
     with transaction.atomic():
         festival = Festival.objects.create(
-            organizer=organizer,
             series=series,
             name=name,
             description=description,
@@ -125,7 +123,11 @@ def create_festival_edition(
 
 
 def list_festivals(user: User):
-    return Festival.objects.filter(organizer=user).order_by("-created_at")
+    return (
+        Festival.objects.filter(series__organizer=user)
+        .select_related("series")
+        .order_by("-created_at")
+    )
 
 
 def list_festival_series(user: User):
@@ -139,11 +141,19 @@ def list_festival_series(user: User):
 
 
 def list_co_admin_festivals(user: User):
-    return Festival.objects.filter(co_admins__user=user).order_by("-created_at")
+    return (
+        Festival.objects.filter(co_admins__user=user)
+        .select_related("series")
+        .order_by("-created_at")
+    )
 
 
 def get_festival(user: User, festival_id: int) -> Festival | None:
-    return Festival.objects.filter(organizer=user, pk=festival_id).first()
+    return (
+        Festival.objects.filter(series__organizer=user, pk=festival_id)
+        .select_related("series")
+        .first()
+    )
 
 
 def update_festival(

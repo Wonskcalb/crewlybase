@@ -135,7 +135,7 @@ class FestivalCoAdminInline(admin.TabularInline):
 class FestivalAdmin(admin.ModelAdmin):
     list_display = (
         "name",
-        "organizer",
+        "series_organizer",
         "location",
         "status",
         "start_date",
@@ -143,8 +143,14 @@ class FestivalAdmin(admin.ModelAdmin):
         "created_at",
     )
     list_filter = ("status", "start_date", "end_date")
-    search_fields = ("name", "location", "organizer__email")
-    raw_id_fields = ("organizer", "series")
+    search_fields = ("name", "location", "series__organizer__email")
+    raw_id_fields = ("series",)
+
+    def series_organizer(self, obj):
+        return obj.series.organizer if obj.series_id else "-"
+
+    series_organizer.short_description = "Organizer"
+    series_organizer.admin_order_field = "series__organizer"
     date_hierarchy = "start_date"
     readonly_fields = ("created_at", "access_code")
     inlines = (FestivalCoAdminInline,)

@@ -22,7 +22,7 @@ class FestivalPatchIn(Schema):
 
 class FestivalOut(Schema):
     id: int
-    series_id: int | None
+    series_id: int
     name: str
     description: str
     start_date: date
@@ -31,6 +31,10 @@ class FestivalOut(Schema):
     status: str
     organizer_id: int
     created_at: datetime
+
+    @staticmethod
+    def resolve_organizer_id(obj) -> int:
+        return obj.series.organizer_id
 
 
 class SeriesEditionOut(Schema):

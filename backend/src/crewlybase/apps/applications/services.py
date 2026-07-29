@@ -11,7 +11,7 @@ from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 def list_open_festivals(user: User):
     return (
         Festival.objects.filter(status=FestivalStatus.OPEN)
-        .exclude(organizer=user)
+        .exclude(series__organizer=user)
         .exclude(
             applications__applicant=user,
             applications__status__in=[
@@ -32,7 +32,7 @@ def list_my_applications(user: User):
 
 
 def list_festival_applications(user: User, festival: Festival):
-    if festival.organizer_id != user.pk:
+    if festival.series.organizer_id != user.pk:
         is_co_admin = FestivalCoAdmin.objects.filter(
             festival=festival, user=user
         ).exists()
@@ -62,7 +62,7 @@ def apply_to_festival(user: User, festival: Festival) -> Application:
         raise ValidationError(
             {"festival": "This festival is not open for applications."}
         )
-    if festival.organizer_id == user.pk:
+    if festival.series.organizer_id == user.pk:
         raise ValidationError(
             {"festival": "Organizers cannot apply to their own festival."}
         )
@@ -96,7 +96,7 @@ def withdraw_application(user: User, application: Application) -> Application:
 def review_application(
     user: User, application: Application, new_status: str
 ) -> Application:
-    if application.festival.organizer_id != user.pk:
+    if application.festival.series.organizer_id != user.pk:
         raise ValidationError({"application": "You do not own this festival."})
     if application.festival.status != FestivalStatus.REVIEWING:
         raise ValidationError(

@@ -38,7 +38,7 @@ def ban_user(
     if not is_festival_admin(requesting_user, festival):
         raise ValidationError({"festival": "You do not have access to this festival."})
     series = _require_series(festival)
-    if banned_user_id == festival.organizer_id:
+    if banned_user_id == festival.series.organizer_id:
         raise ValidationError({"user": "Cannot ban the festival organizer."})
     try:
         return FestivalBan.objects.create(

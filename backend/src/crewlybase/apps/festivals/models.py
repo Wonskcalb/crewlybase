@@ -30,14 +30,9 @@ class FestivalSeries(models.Model):
 
 
 class Festival(models.Model):
-    organizer = models.ForeignKey(
-        User, on_delete=models.CASCADE, related_name="festivals"
-    )
     series = models.ForeignKey(
         FestivalSeries,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
+        on_delete=models.CASCADE,
         related_name="editions",
     )
     name = models.CharField(max_length=200)
