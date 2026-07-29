@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.db import models
 
-from crewlybase.apps.festivals.models import Festival
+from crewlybase.apps.festivals.models import Festival, FestivalTeam
 
 
 class ApplicationStatus(models.TextChoices):
@@ -21,6 +21,7 @@ class Application(models.Model):
     status = models.CharField(
         max_length=10, choices=ApplicationStatus, default=ApplicationStatus.PENDING
     )
+    teammate_preference = models.CharField(max_length=500, blank=True, default="")
     applied_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -32,3 +33,20 @@ class Application(models.Model):
 
     def __str__(self):
         return f"Application({self.applicant.email} → {self.festival.name})"
+
+
+class ApplicationTeamChoice(models.Model):
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="team_choices"
+    )
+    team = models.ForeignKey(FestivalTeam, on_delete=models.CASCADE)
+    order = models.PositiveIntegerField()
+
+    class Meta:
+        ordering = ["order"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "team"],
+                name="unique_team_choice_per_application",
+            )
+        ]

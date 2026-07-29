@@ -4,6 +4,7 @@ from ninja import Router
 from crewlybase.apps.accounts.auth import BearerAuth
 from crewlybase.apps.applications.models import Application
 from crewlybase.apps.applications.schemas import (
+    ApplicationIn,
     ApplicationOut,
     MyApplicationOut,
     OpenFestivalOut,
@@ -52,12 +53,14 @@ def withdraw(request, application_id: int):
     "/festivals/{festival_id}/apply",
     response={201: ApplicationOut, 403: dict, 404: dict, 409: dict, 422: dict},
 )
-def apply(request, festival_id: int):
+def apply(request, festival_id: int, payload: ApplicationIn):
     festival = Festival.objects.filter(pk=festival_id).select_related("series").first()
     if festival is None:
         return 404, {"detail": "Festival not found."}
     try:
-        application = apply_to_festival(request.auth, festival)
+        application = apply_to_festival(
+            request.auth, festival, payload.team_ids, payload.teammate_preference
+        )
         return 201, application
     except ValidationError as e:
         detail = " ".join(msg for msgs in e.message_dict.values() for msg in msgs)

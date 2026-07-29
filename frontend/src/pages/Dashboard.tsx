@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { Festival, Series, SeriesEdition } from '../lib/api'
+import type { Festival, FestivalTeam, Series, SeriesEdition } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -155,6 +155,109 @@ function CreateFestivalModal({ onClose, onCreated }: {
   )
 }
 
+// ── Apply modal ───────────────────────────────────────────────────────────────
+
+function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
+  festivalId: number
+  festivalName: string
+  onClose: () => void
+  onSubmit: (teamIds: number[], teammatePreference: string) => Promise<void>
+}) {
+  const [teams, setTeams] = useState<FestivalTeam[]>([])
+  const [loading, setLoading] = useState(true)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [teammate, setTeammate] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.getFestivalForm(festivalId)
+      .then(data => setTeams(data.teams))
+      .catch(() => setError('Failed to load festival details.'))
+      .finally(() => setLoading(false))
+  }, [festivalId])
+
+  function toggleTeam(id: number) {
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (selectedIds.length === 0) { setError('Select at least one team.'); return }
+    setError('')
+    setSubmitting(true)
+    try {
+      await onSubmit(selectedIds, teammate)
+    } catch (err: any) {
+      setError(err.detail ?? 'Failed to apply.')
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center p-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
+        <div className="p-5 border-b border-gray-100 shrink-0">
+          <h2 className="font-semibold text-gray-900">Apply to {festivalName}</h2>
+        </div>
+        {loading ? (
+          <div className="p-5 text-sm text-gray-400">Loading…</div>
+        ) : (
+          <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4 overflow-y-auto">
+            <div>
+              <p className="text-sm font-medium text-gray-700 mb-2">
+                Which teams would you like to join?{' '}
+                <span className="text-gray-400 font-normal">Select all that interest you — tap in order of preference.</span>
+              </p>
+              <div className="flex flex-col gap-2">
+                {teams.map(team => {
+                  const idx = selectedIds.indexOf(team.id)
+                  const selected = idx !== -1
+                  return (
+                    <button key={team.id} type="button" onClick={() => toggleTeam(team.id)}
+                      className={`flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-colors ${
+                        selected ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200 hover:border-gray-300'
+                      }`}
+                    >
+                      <span className={`w-5 h-5 rounded flex items-center justify-center text-xs font-bold shrink-0 ${
+                        selected ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-400'
+                      }`}>
+                        {selected ? idx + 1 : ''}
+                      </span>
+                      <span className={`text-sm font-medium ${selected ? 'text-indigo-900' : 'text-gray-700'}`}>{team.name}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-gray-700 block mb-1">
+                Teammate preference <span className="text-gray-400 font-normal">(optional)</span>
+              </label>
+              <input type="text" value={teammate} onChange={e => setTeammate(e.target.value)}
+                placeholder="e.g. Alice Martin" maxLength={500}
+                className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <p className="text-xs text-gray-400 mt-1">Someone you'd like to work alongside. We'll do our best to accommodate.</p>
+            </div>
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <div className="flex gap-3 pt-1">
+              <button type="button" onClick={onClose}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
+                Cancel
+              </button>
+              <button type="submit" disabled={submitting}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
+                {submitting ? 'Applying…' : 'Apply'}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── Tab: Discover ─────────────────────────────────────────────────────────────
 
 function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
@@ -165,8 +268,8 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
     api.openFestivals().then(setFestivals).finally(() => setLoading(false))
   }, [])
 
-  async function handleApply(id: number) {
-    await api.apply(id)
+  async function handleApply(id: number, teamIds: number[], teammate: string) {
+    await api.apply(id, { team_ids: teamIds, teammate_preference: teammate })
     setFestivals(prev => prev.filter(f => f.id !== id))
     onApplied(id)
   }
@@ -177,41 +280,50 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
   return (
     <div className="flex flex-col gap-4">
       {festivals.map(f => (
-        <DiscoverCard key={f.id} festival={f} onApply={() => handleApply(f.id)} />
+        <DiscoverCard key={f.id} festival={f} onApply={(teamIds, teammate) => handleApply(f.id, teamIds, teammate)} />
       ))}
     </div>
   )
 }
 
-function DiscoverCard({ festival, onApply }: { festival: OpenFestival; onApply: () => void }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle')
+function DiscoverCard({ festival, onApply }: {
+  festival: OpenFestival
+  onApply: (teamIds: number[], teammate: string) => Promise<void>
+}) {
+  const [showModal, setShowModal] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleApply() {
-    setState('loading')
-    try {
-      await onApply()
-    } catch (err: any) {
-      setError(err.detail ?? 'Failed to apply')
-      setState('error')
-    }
+  async function handleSubmit(teamIds: number[], teammate: string) {
+    setError('')
+    await onApply(teamIds, teammate)
+    setShowModal(false)
   }
 
   return (
-    <Card>
-      <div>
-        <h3 className="font-semibold text-gray-900">{festival.name}</h3>
-        <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
-      </div>
-      <p className="text-sm text-gray-600">{festival.description}</p>
-      <div className="flex items-center gap-3">
-        <button onClick={handleApply} disabled={state === 'loading'}
-          className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-          {state === 'loading' ? 'Applying…' : 'Apply'}
-        </button>
-        {state === 'error' && <p className="text-sm text-red-600">{error}</p>}
-      </div>
-    </Card>
+    <>
+      <Card>
+        <div>
+          <h3 className="font-semibold text-gray-900">{festival.name}</h3>
+          <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
+        </div>
+        <p className="text-sm text-gray-600">{festival.description}</p>
+        <div className="flex items-center gap-3">
+          <button onClick={() => { setError(''); setShowModal(true) }}
+            className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors">
+            Apply
+          </button>
+          {error && <p className="text-sm text-red-600">{error}</p>}
+        </div>
+      </Card>
+      {showModal && (
+        <ApplyModal
+          festivalId={festival.id}
+          festivalName={festival.name}
+          onClose={() => setShowModal(false)}
+          onSubmit={handleSubmit}
+        />
+      )}
+    </>
   )
 }
 
@@ -242,6 +354,7 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
   const [sort, setSort] = useState<SortKey>('date_desc')
   const [withdrawing, setWithdrawing] = useState<number | null>(null)
   const [confirm, setConfirm] = useState<{ id: number; name: string } | null>(null)
+  const [reapplyTarget, setReapplyTarget] = useState<{ festivalId: number; appId: number; name: string } | null>(null)
 
   useEffect(() => {
     setLoading(true)
@@ -259,15 +372,13 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
     }
   }
 
-  async function handleReapply(festivalId: number, appId: number) {
-    setWithdrawing(appId)
-    try {
-      await api.apply(festivalId)
-      setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: 'PENDING' } : a))
-      onReapplied()
-    } finally {
-      setWithdrawing(null)
-    }
+  async function handleReapply(teamIds: number[], teammate: string) {
+    if (!reapplyTarget) return
+    const { festivalId, appId } = reapplyTarget
+    await api.apply(festivalId, { team_ids: teamIds, teammate_preference: teammate })
+    setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: 'PENDING' } : a))
+    setReapplyTarget(null)
+    onReapplied()
   }
 
   if (loading) return <p className="text-gray-400 text-sm">Loading…</p>
@@ -320,11 +431,10 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
                 )}
                 {a.status === 'WITHDRAWN' && a.festival.status === 'OPEN' && (
                   <button
-                    onClick={() => handleReapply(a.festival.id, a.id)}
-                    disabled={withdrawing === a.id}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors disabled:opacity-40"
+                    onClick={() => setReapplyTarget({ festivalId: a.festival.id, appId: a.id, name: a.festival.name })}
+                    className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
                   >
-                    {withdrawing === a.id ? 'Re-applying…' : 'Re-apply'}
+                    Re-apply
                   </button>
                 )}
               </div>
@@ -340,6 +450,14 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
           confirmLabel="Withdraw"
           onConfirm={() => handleWithdraw(confirm.id)}
           onCancel={() => setConfirm(null)}
+        />
+      )}
+      {reapplyTarget && (
+        <ApplyModal
+          festivalId={reapplyTarget.festivalId}
+          festivalName={reapplyTarget.name}
+          onClose={() => setReapplyTarget(null)}
+          onSubmit={handleReapply}
         />
       )}
     </div>

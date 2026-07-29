@@ -4,7 +4,11 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
 from crewlybase.apps.accounts.models import Account, Token
-from crewlybase.apps.applications.models import Application, ApplicationStatus
+from crewlybase.apps.applications.models import (
+    Application,
+    ApplicationStatus,
+    ApplicationTeamChoice,
+)
 from crewlybase.apps.festivals.models import (
     Festival,
     FestivalBan,
@@ -300,11 +304,17 @@ class Command(BaseCommand):
             if key in seen:
                 continue
             seen.add(key)
-            Application.objects.get_or_create(
+            app, created = Application.objects.get_or_create(
                 festival=festival,
                 applicant=applicant,
                 defaults={"status": status},
             )
+            if created:
+                first_team = FestivalTeam.objects.filter(festival=festival).first()
+                if first_team:
+                    ApplicationTeamChoice.objects.get_or_create(
+                        application=app, team=first_team, defaults={"order": 0}
+                    )
 
         self.stdout.write("Creating bans...")
 
@@ -364,6 +374,7 @@ class Command(BaseCommand):
             f"{Festival.objects.count()} festivals · "
             f"{FestivalTeam.objects.count()} teams · "
             f"{app_count} applications · "
+            f"{ApplicationTeamChoice.objects.count()} team choices · "
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins"
         )

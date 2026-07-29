@@ -3,7 +3,9 @@ from datetime import date
 import pytest
 from django.core.exceptions import ValidationError
 
+from crewlybase.apps.applications.models import ApplicationTeamChoice
 from crewlybase.apps.applications.services import apply_to_festival, list_open_festivals
+from crewlybase.apps.festivals.models import FestivalTeam
 from crewlybase.apps.festivals.services import (
     create_festival,
     create_team,
@@ -27,22 +29,104 @@ def _make_festival(user, status="DRAFT"):
     return festival
 
 
+def _team_ids(festival):
+    return list(
+        FestivalTeam.objects.filter(festival=festival).values_list("pk", flat=True)
+    )
+
+
 @pytest.mark.django_db
 def test_apply_success():
     """
     Given an open festival and a non-organizer user
-    When they apply
-    Then an Application is created
+    When they apply with a valid team selection
+    Then an Application with team choices is created
+    """
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+    tids = _team_ids(festival)
+
+    application = apply_to_festival(volunteer, festival, tids)
+
+    assert application.pk is not None
+    assert application.applicant == volunteer
+    assert application.festival == festival
+    assert ApplicationTeamChoice.objects.filter(application=application).count() == 1
+
+
+@pytest.mark.django_db
+def test_apply_with_teammate_preference():
+    """
+    Given an open festival
+    When a volunteer applies with a teammate preference
+    Then the preference is stored on the application
+    """
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+    tids = _team_ids(festival)
+
+    application = apply_to_festival(
+        volunteer, festival, tids, teammate_preference="Alice"
+    )
+
+    assert application.teammate_preference == "Alice"
+
+
+@pytest.mark.django_db
+def test_apply_team_choices_ordered():
+    """
+    Given an open festival with multiple teams
+    When a volunteer selects teams in a specific order
+    Then ApplicationTeamChoice rows reflect that order
+    """
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+    t2 = create_team(organizer, festival, "Bar")
+    t1_id = _team_ids(festival)[0]
+
+    application = apply_to_festival(volunteer, festival, [t2.id, t1_id])
+
+    choices = list(
+        ApplicationTeamChoice.objects.filter(application=application).order_by("order")
+    )
+    assert choices[0].team_id == t2.id
+    assert choices[1].team_id == t1_id
+
+
+@pytest.mark.django_db
+def test_apply_no_teams_raises():
+    """
+    Given an open festival
+    When a volunteer applies with no teams selected
+    Then a ValidationError is raised
     """
     organizer = UserFactory(email="org@test.com")
     volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="OPEN")
 
-    application = apply_to_festival(volunteer, festival)
+    with pytest.raises(ValidationError, match="least one team"):
+        apply_to_festival(volunteer, festival, [])
 
-    assert application.pk is not None
-    assert application.applicant == volunteer
-    assert application.festival == festival
+
+@pytest.mark.django_db
+def test_apply_wrong_festival_team_raises():
+    """
+    Given two festivals each with a team
+    When a volunteer applies to one festival with a team from the other
+    Then a ValidationError is raised
+    """
+    org = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
+    festival = _make_festival(org, status="OPEN")
+    org2 = UserFactory(email="org2@test.com")
+    other_festival = _make_festival(org2, status="OPEN")
+    other_team_id = _team_ids(other_festival)[0]
+
+    with pytest.raises(ValidationError, match="do not belong"):
+        apply_to_festival(volunteer, festival, [other_team_id])
 
 
 @pytest.mark.django_db
@@ -55,10 +139,11 @@ def test_apply_duplicate_raises():
     organizer = UserFactory(email="org@test.com")
     volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="OPEN")
-    apply_to_festival(volunteer, festival)
+    tids = _team_ids(festival)
+    apply_to_festival(volunteer, festival, tids)
 
     with pytest.raises(ValidationError, match="already applied"):
-        apply_to_festival(volunteer, festival)
+        apply_to_festival(volunteer, festival, tids)
 
 
 @pytest.mark.django_db
@@ -70,9 +155,10 @@ def test_apply_as_organizer_raises():
     """
     organizer = UserFactory()
     festival = _make_festival(organizer, status="OPEN")
+    tids = _team_ids(festival)
 
     with pytest.raises(ValidationError, match="[Oo]rganizer"):
-        apply_to_festival(organizer, festival)
+        apply_to_festival(organizer, festival, tids)
 
 
 @pytest.mark.django_db
@@ -87,7 +173,7 @@ def test_apply_to_draft_festival_raises():
     festival = _make_festival(organizer, status="DRAFT")
 
     with pytest.raises(ValidationError, match="not open"):
-        apply_to_festival(volunteer, festival)
+        apply_to_festival(volunteer, festival, [])
 
 
 @pytest.mark.django_db
@@ -100,9 +186,38 @@ def test_apply_to_closed_festival_raises():
     organizer = UserFactory(email="org@test.com")
     volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="CLOSED")
+    tids = _team_ids(festival)
 
     with pytest.raises(ValidationError, match="not open"):
-        apply_to_festival(volunteer, festival)
+        apply_to_festival(volunteer, festival, tids)
+
+
+@pytest.mark.django_db
+def test_reapply_after_withdraw_replaces_team_choices():
+    """
+    Given a withdrawn application with team choices
+    When the volunteer re-applies with different teams
+    Then old team choices are replaced with the new ones
+    """
+    from crewlybase.apps.applications.services import withdraw_application
+
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
+    festival = _make_festival(organizer, status="OPEN")
+    t1_id = _team_ids(festival)[0]
+    t2 = create_team(organizer, festival, "Bar")
+
+    application = apply_to_festival(volunteer, festival, [t1_id])
+    withdraw_application(volunteer, application)
+    reapplied = apply_to_festival(
+        volunteer, festival, [t2.id], teammate_preference="Bob"
+    )
+
+    assert reapplied.pk == application.pk
+    assert reapplied.teammate_preference == "Bob"
+    choices = list(ApplicationTeamChoice.objects.filter(application=reapplied))
+    assert len(choices) == 1
+    assert choices[0].team_id == t2.id
 
 
 @pytest.mark.django_db
@@ -154,7 +269,8 @@ def test_list_open_festivals_excludes_applied():
     org = UserFactory(email="org@test.com")
     volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
-    apply_to_festival(volunteer, festival)
+    tids = _team_ids(festival)
+    apply_to_festival(volunteer, festival, tids)
 
     result = list(list_open_festivals(volunteer))
 
@@ -176,8 +292,8 @@ def test_list_my_applications():
     org2 = UserFactory(email="org2@test.com")
     f2 = _make_festival(org2, status="OPEN")
 
-    apply_to_festival(volunteer, f1)
-    apply_to_festival(volunteer, f2)
+    apply_to_festival(volunteer, f1, _team_ids(f1))
+    apply_to_festival(volunteer, f2, _team_ids(f2))
 
     result = list(list_my_applications(volunteer))
     festival_ids = {a.festival.pk for a in result}
@@ -200,8 +316,9 @@ def test_list_festival_applications_as_organizer():
     vol1 = UserFactory(email="vol1@test.com")
     vol2 = UserFactory(email="vol2@test.com")
     festival = _make_festival(org, status="OPEN")
-    apply_to_festival(vol1, festival)
-    apply_to_festival(vol2, festival)
+    tids = _team_ids(festival)
+    apply_to_festival(vol1, festival, tids)
+    apply_to_festival(vol2, festival, tids)
 
     result = list(list_festival_applications(org, festival))
     assert len(result) == 2
@@ -238,7 +355,7 @@ def test_review_application_accept():
     org = UserFactory(email="org@test.com")
     vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
-    application = apply_to_festival(vol, festival)
+    application = apply_to_festival(vol, festival, _team_ids(festival))
     transition_festival(festival, "REVIEWING")
 
     result = review_application(org, application, "ACCEPTED")
@@ -259,7 +376,7 @@ def test_review_application_wrong_status_raises():
     org = UserFactory(email="org@test.com")
     vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
-    application = apply_to_festival(vol, festival)
+    application = apply_to_festival(vol, festival, _team_ids(festival))
 
     with pytest.raises(ValidationError, match="REVIEWING"):
         review_application(org, application, "ACCEPTED")
@@ -279,7 +396,7 @@ def test_review_application_already_reviewed_raises():
     org = UserFactory(email="org@test.com")
     vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
-    application = apply_to_festival(vol, festival)
+    application = apply_to_festival(vol, festival, _team_ids(festival))
     transition_festival(festival, "REVIEWING")
     review_application(org, application, "ACCEPTED")
 

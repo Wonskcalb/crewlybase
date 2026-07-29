@@ -3,8 +3,17 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import BooleanField, Case, Value, When
 
-from crewlybase.apps.applications.models import Application, ApplicationStatus
-from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin, FestivalStatus
+from crewlybase.apps.applications.models import (
+    Application,
+    ApplicationStatus,
+    ApplicationTeamChoice,
+)
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalCoAdmin,
+    FestivalStatus,
+    FestivalTeam,
+)
 from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 
 
@@ -57,7 +66,21 @@ def list_festival_applications(user: User, festival: Festival):
     )
 
 
-def apply_to_festival(user: User, festival: Festival) -> Application:
+def _create_team_choices(application: Application, team_ids: list[int]) -> None:
+    ApplicationTeamChoice.objects.bulk_create(
+        [
+            ApplicationTeamChoice(application=application, team_id=tid, order=i)
+            for i, tid in enumerate(team_ids)
+        ]
+    )
+
+
+def apply_to_festival(
+    user: User,
+    festival: Festival,
+    team_ids: list[int],
+    teammate_preference: str = "",
+) -> Application:
     if festival.status != FestivalStatus.OPEN:
         raise ValidationError(
             {"festival": "This festival is not open for applications."}
@@ -66,19 +89,35 @@ def apply_to_festival(user: User, festival: Festival) -> Application:
         raise ValidationError(
             {"festival": "Organizers cannot apply to their own festival."}
         )
+    if not team_ids:
+        raise ValidationError({"teams": "At least one team must be selected."})
+    valid_ids = set(
+        FestivalTeam.objects.filter(festival=festival).values_list("pk", flat=True)
+    )
+    if set(team_ids) - valid_ids:
+        raise ValidationError(
+            {"teams": "One or more selected teams do not belong to this festival."}
+        )
     withdrawn = Application.objects.filter(
         festival=festival, applicant=user, status=ApplicationStatus.WITHDRAWN
     ).first()
     if withdrawn:
         withdrawn.status = ApplicationStatus.PENDING
-        withdrawn.save(update_fields=["status"])
+        withdrawn.teammate_preference = teammate_preference
+        withdrawn.save(update_fields=["status", "teammate_preference"])
+        ApplicationTeamChoice.objects.filter(application=withdrawn).delete()
+        _create_team_choices(withdrawn, team_ids)
         return withdrawn
     try:
-        return Application.objects.create(festival=festival, applicant=user)
+        application = Application.objects.create(
+            festival=festival, applicant=user, teammate_preference=teammate_preference
+        )
     except IntegrityError:
         raise ValidationError(
             {"festival": "You have already applied to this festival."}
         )
+    _create_team_choices(application, team_ids)
+    return application
 
 
 def withdraw_application(user: User, application: Application) -> Application:

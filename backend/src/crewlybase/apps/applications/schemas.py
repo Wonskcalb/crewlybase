@@ -71,3 +71,8 @@ class ApplicationAdminOut(Schema):
 
 class ApplicationReviewIn(Schema):
     status: str
+
+
+class ApplicationIn(Schema):
+    team_ids: list[int]
+    teammate_preference: str = ""

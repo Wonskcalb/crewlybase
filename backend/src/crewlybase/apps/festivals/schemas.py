@@ -100,6 +100,12 @@ class ReorderTeamsIn(Schema):
     ids: list[int]
 
 
+class FestivalFormOut(Schema):
+    id: int
+    name: str
+    teams: list[FestivalTeamOut]
+
+
 class BanIn(Schema):
     user_id: int
     reason: str

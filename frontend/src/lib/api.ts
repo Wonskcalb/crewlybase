@@ -224,10 +224,15 @@ export const api = {
   devImpersonate: (userId: number) =>
     request<{ token: string }>(`/dev/impersonate/${userId}`, { method: 'POST' }),
 
-  apply: (festivalId: number) =>
+  getFestivalForm: (festivalId: number) =>
+    request<{ id: number; name: string; teams: FestivalTeam[] }>(
+      `/festivals/${festivalId}/form`,
+    ),
+
+  apply: (festivalId: number, data: { team_ids: number[]; teammate_preference: string }) =>
     request<{ id: number; festival_id: number; applied_at: string }>(
       `/applications/festivals/${festivalId}/apply`,
-      { method: 'POST' },
+      { method: 'POST', body: JSON.stringify(data) },
     ),
 
   withdrawApplication: (applicationId: number) =>

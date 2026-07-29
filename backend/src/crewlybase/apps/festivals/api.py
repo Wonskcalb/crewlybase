@@ -11,12 +11,13 @@ from crewlybase.apps.applications.services import (
     list_festival_applications,
     review_application,
 )
-from crewlybase.apps.festivals.models import Festival, FestivalTeam
+from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
 from crewlybase.apps.festivals.schemas import (
     AccessCodeOut,
     BanIn,
     BanOut,
     FestivalEditionIn,
+    FestivalFormOut,
     FestivalIn,
     FestivalOut,
     FestivalPatchIn,
@@ -444,6 +445,22 @@ def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
         return 200, reorder_teams(request.auth, festival, payload.ids)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Application form ──────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/form", response={200: FestivalFormOut, 404: dict, 422: dict}
+)
+def festival_form(request, festival_id: int):
+    festival = Festival.objects.filter(pk=festival_id).first()
+    if festival is None:
+        return 404, {"detail": "Not Found"}
+    if festival.status != FestivalStatus.OPEN:
+        return 422, {"detail": "This festival is not open for applications."}
+    teams = list(FestivalTeam.objects.filter(festival=festival).order_by("order"))
+    return 200, {"id": festival.id, "name": festival.name, "teams": teams}
 
 
 # ── Applications ──────────────────────────────────────────────────────────────
