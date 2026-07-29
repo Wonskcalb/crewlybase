@@ -35,7 +35,7 @@ CREW_PROFILES = [
 
 SERIES_DATA = [
     {
-        "organizer_email": "organizer1@crewly.dev",
+        "organizer_email": "organizer1@example.com",
         "name": "Électro Sauvage",
         "festivals": [
             {
@@ -77,7 +77,7 @@ SERIES_DATA = [
         ],
     },
     {
-        "organizer_email": "organizer2@crewly.dev",
+        "organizer_email": "organizer2@example.com",
         "name": "Solstice Sounds",
         "festivals": [
             {
@@ -119,7 +119,7 @@ SERIES_DATA = [
         ],
     },
     {
-        "organizer_email": "organizer3@crewly.dev",
+        "organizer_email": "organizer3@example.com",
         "name": "Désert Groove",
         "festivals": [
             {
@@ -182,18 +182,18 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         self.stdout.write("Creating users...")
 
-        _make_user("admin@crewly.dev", "Admin", "Crewly", is_superuser=True)
+        _make_user("admin@example.com", "Admin", "Crewly", is_superuser=True)
 
         organizers = [
             _make_user(
-                f"organizer{i}@crewly.dev", f"Organizer{i}", "Crewly", is_organizer=True
+                f"organizer{i}@example.com", f"Organizer{i}", "Crewly", is_organizer=True
             )
             for i in range(1, 4)
         ]
 
         crew = []
         for username, first, last, location, birth_date in CREW_PROFILES:
-            email = f"{username}@crewly.dev"
+            email = f"{username}@example.com"
             user = _make_user(email, first, last)
             account = user.account
             account.location = location
@@ -328,7 +328,7 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")
         )
-        self.stdout.write("  Superuser  : admin@crewly.dev")
+        self.stdout.write("  Superuser  : admin@example.com")
         for o in organizers:
             self.stdout.write(f"  Organizer  : {o.email}")
         for u in crew:
