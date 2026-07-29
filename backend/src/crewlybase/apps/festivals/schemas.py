@@ -86,6 +86,20 @@ class TeamMemberOut(Schema):
     joined_at: datetime
 
 
+class FestivalTeamIn(Schema):
+    name: str
+
+
+class FestivalTeamOut(Schema):
+    id: int
+    name: str
+    order: int
+
+
+class ReorderTeamsIn(Schema):
+    ids: list[int]
+
+
 class BanIn(Schema):
     user_id: int
     reason: str

@@ -10,6 +10,7 @@ from crewlybase.apps.festivals.models import (
     FestivalBan,
     FestivalCoAdmin,
     FestivalSeries,
+    FestivalTeam,
 )
 from crewlybase.apps.festivals.services import (
     create_festival_edition,
@@ -123,6 +124,13 @@ class FestivalSeriesAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/festivals/add_edition.html", context)
 
 
+class FestivalTeamInline(admin.TabularInline):
+    model = FestivalTeam
+    extra = 1
+    fields = ("name", "order")
+    ordering = ("order",)
+
+
 class FestivalCoAdminInline(admin.TabularInline):
     model = FestivalCoAdmin
     extra = 1
@@ -153,7 +161,10 @@ class FestivalAdmin(admin.ModelAdmin):
     series_organizer.admin_order_field = "series__organizer"
     date_hierarchy = "start_date"
     readonly_fields = ("created_at", "access_code")
-    inlines = (FestivalCoAdminInline,)
+    inlines = (
+        FestivalTeamInline,
+        FestivalCoAdminInline,
+    )
 
     def get_urls(self):
         return [

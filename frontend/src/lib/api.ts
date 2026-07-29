@@ -48,6 +48,12 @@ export type TeamMember = {
   joined_at: string
 }
 
+export type FestivalTeam = {
+  id: number
+  name: string
+  order: number
+}
+
 export type Ban = {
   id: number
   user_id: number
@@ -196,6 +202,21 @@ export const api = {
 
   unbanUser: (festivalId: number, userId: number) =>
     request<void>(`/festivals/${festivalId}/bans/${userId}`, { method: 'DELETE' }),
+
+  listTeams: (festivalId: number) =>
+    request<FestivalTeam[]>(`/festivals/${festivalId}/teams`),
+
+  createTeam: (festivalId: number, name: string) =>
+    request<FestivalTeam>(`/festivals/${festivalId}/teams`, { method: 'POST', body: JSON.stringify({ name }) }),
+
+  updateTeam: (festivalId: number, teamId: number, name: string) =>
+    request<FestivalTeam>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'PUT', body: JSON.stringify({ name }) }),
+
+  deleteTeam: (festivalId: number, teamId: number) =>
+    request<void>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'DELETE' }),
+
+  reorderTeams: (festivalId: number, ids: number[]) =>
+    request<FestivalTeam[]>(`/festivals/${festivalId}/teams/order`, { method: 'PATCH', body: JSON.stringify({ ids }) }),
 
   devUsers: () =>
     request<{ id: number; email: string; first_name: string; last_name: string }[]>('/dev/users'),

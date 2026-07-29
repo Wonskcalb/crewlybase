@@ -12,6 +12,7 @@ from crewlybase.apps.festivals.models import (
     FestivalCoAdmin,
     FestivalSeries,
     FestivalStatus,
+    FestivalTeam,
 )
 
 _TRANSITIONS: dict[str, list[str]] = {
@@ -187,6 +188,13 @@ def transition_festival(festival: Festival, new_status: str) -> Festival:
     if new_status not in allowed:
         raise ValidationError(
             {"status": f"Cannot transition from {festival.status} to {new_status}."}
+        )
+    if (
+        new_status == FestivalStatus.OPEN
+        and not FestivalTeam.objects.filter(festival=festival).exists()
+    ):
+        raise ValidationError(
+            {"teams": "A festival must have at least one team before opening."}
         )
     festival.status = new_status
     festival.save(update_fields=["status"])

@@ -17,6 +17,13 @@ from crewlybase.apps.festivals.services.core import (
     transition_festival,
     update_festival,
 )
+from crewlybase.apps.festivals.services.festival_teams import (
+    create_team,
+    delete_team,
+    list_teams,
+    reorder_teams,
+    update_team,
+)
 from crewlybase.apps.festivals.services.team import (
     TeamMember,
     get_festival_team,
@@ -31,7 +38,9 @@ __all__ = [
     "banned_user_ids_for_festival",
     "create_festival",
     "create_festival_edition",
+    "create_team",
     "delete_festival",
+    "delete_team",
     "get_festival",
     "get_festival_team",
     "is_festival_admin",
@@ -40,10 +49,13 @@ __all__ = [
     "list_festival_bans",
     "list_festival_series",
     "list_festivals",
+    "list_teams",
     "remove_co_admin",
+    "reorder_teams",
     "rotate_access_code",
     "transfer_ownership",
     "transition_festival",
     "unban_user",
     "update_festival",
+    "update_team",
 ]

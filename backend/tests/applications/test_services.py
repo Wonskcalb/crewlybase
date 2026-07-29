@@ -4,7 +4,11 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from crewlybase.apps.applications.services import apply_to_festival, list_open_festivals
-from crewlybase.apps.festivals.services import create_festival, transition_festival
+from crewlybase.apps.festivals.services import (
+    create_festival,
+    create_team,
+    transition_festival,
+)
 from tests.factories import UserFactory
 
 
@@ -12,13 +16,12 @@ def _make_festival(user, status="DRAFT"):
     festival = create_festival(
         user, f"Fest-{user.email}", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
-    if status == "OPEN":
+    if status != "DRAFT":
+        create_team(user, festival, "General")
         transition_festival(festival, "OPEN")
-    elif status == "REVIEWING":
-        transition_festival(festival, "OPEN")
+    if status == "REVIEWING":
         transition_festival(festival, "REVIEWING")
     elif status == "CLOSED":
-        transition_festival(festival, "OPEN")
         transition_festival(festival, "REVIEWING")
         transition_festival(festival, "CLOSED")
     return festival

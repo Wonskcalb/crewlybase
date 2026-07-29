@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from crewlybase.apps.festivals.services import (
     create_festival,
+    create_team,
     delete_festival,
     get_festival,
     list_festivals,
@@ -192,7 +193,7 @@ def test_delete_festival():
 @pytest.mark.django_db
 def test_transition_draft_to_open():
     """
-    Given a festival in DRAFT status
+    Given a festival in DRAFT status with a team
     When transitioned to OPEN
     Then status becomes OPEN
     """
@@ -200,6 +201,7 @@ def test_transition_draft_to_open():
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
+    create_team(user, festival, "General")
     result = transition_festival(festival, "OPEN")
     assert result.status == "OPEN"
 
@@ -215,6 +217,7 @@ def test_transition_open_to_reviewing():
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
+    create_team(user, festival, "General")
     transition_festival(festival, "OPEN")
     result = transition_festival(festival, "REVIEWING")
     assert result.status == "REVIEWING"
@@ -231,6 +234,7 @@ def test_transition_reviewing_to_closed():
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
+    create_team(user, festival, "General")
     transition_festival(festival, "OPEN")
     transition_festival(festival, "REVIEWING")
     result = transition_festival(festival, "CLOSED")
@@ -248,6 +252,7 @@ def test_transition_invalid_raises():
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
+    create_team(user, festival, "General")
     transition_festival(festival, "OPEN")
     transition_festival(festival, "REVIEWING")
     transition_festival(festival, "CLOSED")

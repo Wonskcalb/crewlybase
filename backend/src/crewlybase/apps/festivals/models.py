@@ -77,6 +77,25 @@ class FestivalBan(models.Model):
         return f"{self.banned_user.email} banned from {self.series.name}"
 
 
+class FestivalTeam(models.Model):
+    festival = models.ForeignKey(
+        Festival, on_delete=models.CASCADE, related_name="teams"
+    )
+    name = models.CharField(max_length=200)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["festival", "name"], name="unique_team_name_per_festival"
+            )
+        ]
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.name} @ {self.festival.name}"
+
+
 class FestivalCoAdmin(models.Model):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="co_admins"

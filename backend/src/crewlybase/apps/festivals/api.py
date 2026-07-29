@@ -11,7 +11,7 @@ from crewlybase.apps.applications.services import (
     list_festival_applications,
     review_application,
 )
-from crewlybase.apps.festivals.models import Festival
+from crewlybase.apps.festivals.models import Festival, FestivalTeam
 from crewlybase.apps.festivals.schemas import (
     AccessCodeOut,
     BanIn,
@@ -21,7 +21,10 @@ from crewlybase.apps.festivals.schemas import (
     FestivalOut,
     FestivalPatchIn,
     FestivalStatusIn,
+    FestivalTeamIn,
+    FestivalTeamOut,
     JoinAdminIn,
+    ReorderTeamsIn,
     SeriesOut,
     TeamMemberOut,
     TransferOwnershipIn,
@@ -30,7 +33,9 @@ from crewlybase.apps.festivals.services import (
     ban_user,
     create_festival,
     create_festival_edition,
+    create_team,
     delete_festival,
+    delete_team,
     get_festival_team,
     is_festival_admin,
     join_festival_as_admin,
@@ -38,12 +43,15 @@ from crewlybase.apps.festivals.services import (
     list_festival_bans,
     list_festival_series,
     list_festivals,
+    list_teams,
     remove_co_admin,
+    reorder_teams,
     rotate_access_code,
     transfer_ownership,
     transition_festival,
     unban_user,
     update_festival,
+    update_team,
 )
 
 router = Router(tags=["festivals"], auth=BearerAuth())
@@ -350,6 +358,90 @@ def remove_ban(request, festival_id: int, user_id: int):
     try:
         unban_user(request.auth, festival, user_id)
         return 204, None
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Festival Teams ────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/teams", response={200: list[FestivalTeamOut], 403: dict, 404: dict}
+)
+def list_festival_teams(request, festival_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    return 200, list(list_teams(festival))
+
+
+@router.post(
+    "/{festival_id}/teams",
+    response={201: FestivalTeamOut, 403: dict, 404: dict, 422: dict},
+)
+def create_festival_team(request, festival_id: int, payload: FestivalTeamIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        return 201, create_team(request.auth, festival, payload.name)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.put(
+    "/{festival_id}/teams/{team_id}",
+    response={200: FestivalTeamOut, 403: dict, 404: dict, 422: dict},
+)
+def update_festival_team(
+    request, festival_id: int, team_id: int, payload: FestivalTeamIn
+):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
+    if team is None:
+        return 404, {"detail": "Team not found."}
+    try:
+        return 200, update_team(request.auth, festival, team, payload.name)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.delete(
+    "/{festival_id}/teams/{team_id}", response={204: None, 403: dict, 404: dict}
+)
+def delete_festival_team(request, festival_id: int, team_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
+    if team is None:
+        return 404, {"detail": "Team not found."}
+    delete_team(request.auth, festival, team)
+    return 204, None
+
+
+@router.patch(
+    "/{festival_id}/teams/order",
+    response={200: list[FestivalTeamOut], 403: dict, 404: dict, 422: dict},
+)
+def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    try:
+        return 200, reorder_teams(request.auth, festival, payload.ids)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
 

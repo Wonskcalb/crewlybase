@@ -1,10 +1,26 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import {
+  DndContext,
+  PointerSensor,
+  TouchSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from '@dnd-kit/core'
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  arrayMove,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { ApplicationAdmin, Ban, Festival, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, Ban, Festival, FestivalTeam, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -62,11 +78,12 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications' | 'bans'
+type Section = 'overview' | 'applications' | 'bans' | 'teams'
 
 const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
   { id: 'applications', label: 'Applications' },
+  { id: 'teams',        label: 'Teams' },
   { id: 'bans',         label: 'Bans' },
   { id: 'schedule',     label: 'Schedule',  future: true },
   { id: 'messaging',    label: 'Messaging', future: true },
@@ -685,6 +702,218 @@ function ApplicationsSection({
   )
 }
 
+// ── Teams section ─────────────────────────────────────────────────────────────
+
+function SortableTeamRow({
+  team, festivalId, isAdmin, onRename, onDelete,
+}: {
+  team: FestivalTeam
+  festivalId: number
+  isAdmin: boolean
+  onRename: (team: FestivalTeam, name: string) => Promise<void>
+  onDelete: (team: FestivalTeam) => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: team.id })
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(team.name)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => { if (editing) inputRef.current?.focus() }, [editing])
+
+  async function handleSave() {
+    if (!name.trim() || name.trim() === team.name) { setEditing(false); return }
+    setSaving(true); setError('')
+    try {
+      await onRename(team, name.trim())
+      setEditing(false)
+    } catch (err: any) {
+      setError(err.detail ?? 'Failed to rename')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
+
+  return (
+    <div ref={setNodeRef} style={style} className="flex items-center gap-3 py-2.5 border-b border-gray-100 last:border-0">
+      {isAdmin && (
+        <button
+          {...attributes} {...listeners}
+          className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing touch-none p-1 -ml-1"
+          aria-label="Drag to reorder"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>
+            <circle cx="11" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="11" cy="12" r="1.5"/>
+          </svg>
+        </button>
+      )}
+      <div className="flex-1 min-w-0">
+        {editing ? (
+          <div className="flex items-center gap-2">
+            <input
+              ref={inputRef}
+              value={name}
+              onChange={e => { setName(e.target.value); setError('') }}
+              onKeyDown={e => { if (e.key === 'Enter') handleSave(); if (e.key === 'Escape') { setEditing(false); setName(team.name) } }}
+              className="flex-1 rounded-lg border border-indigo-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <button onClick={handleSave} disabled={saving}
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">
+              {saving ? '…' : 'Save'}
+            </button>
+            <button onClick={() => { setEditing(false); setName(team.name) }}
+              className="text-xs font-medium text-gray-400 hover:text-gray-600">
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <span className="text-sm text-gray-900">{team.name}</span>
+        )}
+        {error && <p className="text-xs text-red-600 mt-0.5">{error}</p>}
+      </div>
+      {isAdmin && !editing && (
+        <div className="flex items-center gap-3 shrink-0">
+          <button onClick={() => setEditing(true)}
+            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+            Rename
+          </button>
+          <button onClick={() => onDelete(team)}
+            className="text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TeamsSection({ festivalId, teams, isAdmin, onTeamsChange }: {
+  festivalId: number
+  teams: FestivalTeam[]
+  isAdmin: boolean
+  onTeamsChange: (teams: FestivalTeam[]) => void
+}) {
+  const [newName, setNewName] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+  )
+
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIndex = teams.findIndex(t => t.id === active.id)
+    const newIndex = teams.findIndex(t => t.id === over.id)
+    const reordered = arrayMove(teams, oldIndex, newIndex)
+    onTeamsChange(reordered)
+    try {
+      const updated = await api.reorderTeams(festivalId, reordered.map(t => t.id))
+      onTeamsChange(updated)
+    } catch {
+      onTeamsChange(teams)
+    }
+  }
+
+  async function handleAdd() {
+    if (!newName.trim() || adding) return
+    setAdding(true); setAddError('')
+    try {
+      const team = await api.createTeam(festivalId, newName.trim())
+      onTeamsChange([...teams, team])
+      setNewName('')
+    } catch (err: any) {
+      setAddError(err.detail ?? 'Failed to add team')
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  async function handleRename(team: FestivalTeam, name: string) {
+    const updated = await api.updateTeam(festivalId, team.id, name)
+    onTeamsChange(teams.map(t => t.id === team.id ? updated : t))
+  }
+
+  function handleDelete(team: FestivalTeam) {
+    setConfirm({
+      title: 'Delete team',
+      message: `Delete "${team.name}"? This cannot be undone.`,
+      label: 'Delete',
+      onConfirm: async () => {
+        await api.deleteTeam(festivalId, team.id)
+        onTeamsChange(teams.filter(t => t.id !== team.id))
+        setConfirm(null)
+      },
+    })
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white border border-gray-200 rounded-xl p-5">
+        {teams.length === 0 ? (
+          <p className="text-sm text-gray-400 mb-4">No teams yet. Add one below.</p>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={teams.map(t => t.id)} strategy={verticalListSortingStrategy}>
+              {teams.map(team => (
+                <SortableTeamRow
+                  key={team.id}
+                  team={team}
+                  festivalId={festivalId}
+                  isAdmin={isAdmin}
+                  onRename={handleRename}
+                  onDelete={handleDelete}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
+        )}
+
+        {isAdmin && (
+          <div className="pt-4 mt-2 border-t border-gray-100 flex items-start gap-2">
+            <input
+              value={newName}
+              onChange={e => { setNewName(e.target.value); setAddError('') }}
+              onKeyDown={e => { if (e.key === 'Enter') handleAdd() }}
+              placeholder="New team name"
+              className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <button
+              onClick={handleAdd}
+              disabled={!newName.trim() || adding}
+              className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50 shrink-0"
+            >
+              {adding ? '…' : 'Add team'}
+            </button>
+          </div>
+        )}
+        {addError && <p className="text-xs text-red-600 mt-1.5">{addError}</p>}
+      </div>
+
+      <p className="text-xs text-gray-400">
+        Volunteers will be asked to select one or more teams when applying. Drag to set preference order.
+      </p>
+
+      {confirm && (
+        <ConfirmModal
+          title={confirm.title}
+          message={confirm.message}
+          confirmLabel={confirm.label}
+          onConfirm={confirm.onConfirm}
+          onCancel={() => setConfirm(null)}
+        />
+      )}
+    </div>
+  )
+}
+
 // ── Bans section ──────────────────────────────────────────────────────────────
 
 function BansSection({ festivalId, bans, onUnbanned }: {
@@ -768,6 +997,7 @@ export default function FestivalAdmin() {
   const [apps, setApps] = useState<ApplicationAdmin[]>([])
   const [bans, setBans] = useState<Ban[]>([])
   const [team, setTeam] = useState<TeamMember[]>([])
+  const [festivalTeams, setFestivalTeams] = useState<FestivalTeam[]>([])
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [section, setSection] = useState<Section>('overview')
@@ -787,6 +1017,7 @@ export default function FestivalAdmin() {
         const fetches: Promise<unknown>[] = [
           api.festivalTeam(f.id).then(setTeam),
           api.festivalBans(f.id).then(setBans),
+          api.listTeams(f.id).then(setFestivalTeams),
         ]
         if (canViewApps(f)) fetches.push(api.festivalApplications(f.id).then(setApps))
         if (f.organizer_id === currentUser?.id) {
@@ -866,6 +1097,9 @@ export default function FestivalAdmin() {
                 {item.id === 'applications' && apps.length > 0 && (
                   <span className="ml-2 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{apps.length}</span>
                 )}
+                {item.id === 'teams' && (
+                  <span className="ml-2 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{festivalTeams.length}</span>
+                )}
                 {item.id === 'bans' && bans.length > 0 && (
                   <span className="ml-2 text-xs bg-red-100 text-red-500 px-1.5 py-0.5 rounded-full">{bans.length}</span>
                 )}
@@ -900,6 +1134,14 @@ export default function FestivalAdmin() {
                 onReviewed={handleReviewed}
                 onBanned={handleBanned}
                 onUnbanned={handleUnbanned}
+              />
+            )}
+            {section === 'teams' && (
+              <TeamsSection
+                festivalId={festival.id}
+                teams={festivalTeams}
+                isAdmin={isAdmin}
+                onTeamsChange={setFestivalTeams}
               />
             )}
             {section === 'bans' && (
