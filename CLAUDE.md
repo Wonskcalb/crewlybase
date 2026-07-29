@@ -74,6 +74,21 @@ Single `NinjaAPI` instance in `src/crewlybase/urls.py`. Routers imported and mou
 
 Default `auth.User` (username = email) + `OneToOne` `Account` (adds `is_organizer`). Do **not** use `AbstractUser` or a custom user model. `Token` has a UUID PK — one per user, replaced on each login.
 
+### Linting rule (NON-NEGOTIABLE)
+
+All backend Python code must pass `ruff check` before committing. Run from `backend/`:
+
+```bash
+uv run ruff check src/
+uv run ruff check --fix src/   # auto-fix where possible
+```
+
+Never leave unused imports, unused variables, or other ruff violations in committed code.
+
+### Commit rule (NON-NEGOTIABLE)
+
+Never add `Co-Authored-By` or any self-attribution trailer to commit messages.
+
 ### Planning rule (NON-NEGOTIABLE)
 
 Before implementing any feature or significant change: write a plan listing every file touched and every decision made, then wait for explicit approval. Never write code before the user approves the plan.
