@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from crewlybase.apps.applications.services import apply_to_festival, list_open_festivals
 from crewlybase.apps.festivals.services import create_festival, transition_festival
+from tests.factories import UserFactory
 
 
 def _make_festival(user, status="DRAFT"):
@@ -24,14 +25,14 @@ def _make_festival(user, status="DRAFT"):
 
 
 @pytest.mark.django_db
-def test_apply_success(make_user):
+def test_apply_success():
     """
     Given an open festival and a non-organizer user
     When they apply
     Then an Application is created
     """
-    organizer = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="OPEN")
 
     application = apply_to_festival(volunteer, festival)
@@ -42,14 +43,14 @@ def test_apply_success(make_user):
 
 
 @pytest.mark.django_db
-def test_apply_duplicate_raises(make_user):
+def test_apply_duplicate_raises():
     """
     Given a user who already applied to a festival
     When they apply again
     Then a ValidationError is raised
     """
-    organizer = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="OPEN")
     apply_to_festival(volunteer, festival)
 
@@ -58,13 +59,13 @@ def test_apply_duplicate_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_apply_as_organizer_raises(make_user):
+def test_apply_as_organizer_raises():
     """
     Given an organizer
     When they apply to their own festival
     Then a ValidationError is raised
     """
-    organizer = make_user()
+    organizer = UserFactory()
     festival = _make_festival(organizer, status="OPEN")
 
     with pytest.raises(ValidationError, match="[Oo]rganizer"):
@@ -72,14 +73,14 @@ def test_apply_as_organizer_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_apply_to_draft_festival_raises(make_user):
+def test_apply_to_draft_festival_raises():
     """
     Given a festival in DRAFT status
     When a user tries to apply
     Then a ValidationError is raised
     """
-    organizer = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="DRAFT")
 
     with pytest.raises(ValidationError, match="not open"):
@@ -87,14 +88,14 @@ def test_apply_to_draft_festival_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_apply_to_closed_festival_raises(make_user):
+def test_apply_to_closed_festival_raises():
     """
     Given a festival in CLOSED status
     When a user tries to apply
     Then a ValidationError is raised
     """
-    organizer = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    organizer = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(organizer, status="CLOSED")
 
     with pytest.raises(ValidationError, match="not open"):
@@ -102,14 +103,14 @@ def test_apply_to_closed_festival_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_list_open_festivals_excludes_own(make_user):
+def test_list_open_festivals_excludes_own():
     """
     Given two open festivals, one belonging to the requesting user
     When list_open_festivals is called
     Then only the other festival is returned
     """
-    organizer = make_user(email="org@test.com")
-    other = make_user(email="other@test.com")
+    organizer = UserFactory(email="org@test.com")
+    other = UserFactory(email="other@test.com")
     own_festival = _make_festival(organizer, status="OPEN")
     other_festival = _make_festival(other, status="OPEN")
 
@@ -121,15 +122,15 @@ def test_list_open_festivals_excludes_own(make_user):
 
 
 @pytest.mark.django_db
-def test_list_open_festivals_excludes_closed(make_user):
+def test_list_open_festivals_excludes_closed():
     """
     Given one open and one closed festival
     When list_open_festivals is called
     Then only the open festival is returned
     """
-    org1 = make_user(email="org1@test.com")
-    org2 = make_user(email="org2@test.com")
-    volunteer = make_user(email="vol@test.com")
+    org1 = UserFactory(email="org1@test.com")
+    org2 = UserFactory(email="org2@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     open_fest = _make_festival(org1, status="OPEN")
     closed_fest = _make_festival(org2, status="CLOSED")
 
@@ -141,14 +142,14 @@ def test_list_open_festivals_excludes_closed(make_user):
 
 
 @pytest.mark.django_db
-def test_list_open_festivals_excludes_applied(make_user):
+def test_list_open_festivals_excludes_applied():
     """
     Given a user who already applied to an open festival
     When list_open_festivals is called
     Then that festival is not returned
     """
-    org = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    org = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
     apply_to_festival(volunteer, festival)
 
@@ -158,7 +159,7 @@ def test_list_open_festivals_excludes_applied(make_user):
 
 
 @pytest.mark.django_db
-def test_list_my_applications(make_user):
+def test_list_my_applications():
     """
     Given a user who applied to two festivals
     When list_my_applications is called
@@ -166,10 +167,10 @@ def test_list_my_applications(make_user):
     """
     from crewlybase.apps.applications.services import list_my_applications
 
-    org = make_user(email="org@test.com")
-    volunteer = make_user(email="vol@test.com")
+    org = UserFactory(email="org@test.com")
+    volunteer = UserFactory(email="vol@test.com")
     f1 = _make_festival(org, status="OPEN")
-    org2 = make_user(email="org2@test.com")
+    org2 = UserFactory(email="org2@test.com")
     f2 = _make_festival(org2, status="OPEN")
 
     apply_to_festival(volunteer, f1)
@@ -184,7 +185,7 @@ def test_list_my_applications(make_user):
 
 
 @pytest.mark.django_db
-def test_list_festival_applications_as_organizer(make_user):
+def test_list_festival_applications_as_organizer():
     """
     Given an organizer with two applicants
     When list_festival_applications is called by the organizer
@@ -192,9 +193,9 @@ def test_list_festival_applications_as_organizer(make_user):
     """
     from crewlybase.apps.applications.services import list_festival_applications
 
-    org = make_user(email="org@test.com")
-    vol1 = make_user(email="vol1@test.com")
-    vol2 = make_user(email="vol2@test.com")
+    org = UserFactory(email="org@test.com")
+    vol1 = UserFactory(email="vol1@test.com")
+    vol2 = UserFactory(email="vol2@test.com")
     festival = _make_festival(org, status="OPEN")
     apply_to_festival(vol1, festival)
     apply_to_festival(vol2, festival)
@@ -204,7 +205,7 @@ def test_list_festival_applications_as_organizer(make_user):
 
 
 @pytest.mark.django_db
-def test_list_festival_applications_non_organizer_raises(make_user):
+def test_list_festival_applications_non_organizer_raises():
     """
     Given a festival owned by another user
     When list_festival_applications is called by a non-organizer
@@ -214,8 +215,8 @@ def test_list_festival_applications_non_organizer_raises(make_user):
 
     from crewlybase.apps.applications.services import list_festival_applications
 
-    org = make_user(email="org@test.com")
-    other = make_user(email="other@test.com")
+    org = UserFactory(email="org@test.com")
+    other = UserFactory(email="other@test.com")
     festival = _make_festival(org, status="OPEN")
 
     with pytest.raises(ValidationError):
@@ -223,7 +224,7 @@ def test_list_festival_applications_non_organizer_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_review_application_accept(make_user):
+def test_review_application_accept():
     """
     Given a REVIEWING festival and a PENDING application
     When the organizer accepts it
@@ -231,8 +232,8 @@ def test_review_application_accept(make_user):
     """
     from crewlybase.apps.applications.services import review_application
 
-    org = make_user(email="org@test.com")
-    vol = make_user(email="vol@test.com")
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
     application = apply_to_festival(vol, festival)
     transition_festival(festival, "REVIEWING")
@@ -242,7 +243,7 @@ def test_review_application_accept(make_user):
 
 
 @pytest.mark.django_db
-def test_review_application_wrong_status_raises(make_user):
+def test_review_application_wrong_status_raises():
     """
     Given a festival still in OPEN status
     When the organizer tries to review an application
@@ -252,8 +253,8 @@ def test_review_application_wrong_status_raises(make_user):
 
     from crewlybase.apps.applications.services import review_application
 
-    org = make_user(email="org@test.com")
-    vol = make_user(email="vol@test.com")
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
     application = apply_to_festival(vol, festival)
 
@@ -262,7 +263,7 @@ def test_review_application_wrong_status_raises(make_user):
 
 
 @pytest.mark.django_db
-def test_review_application_already_reviewed_raises(make_user):
+def test_review_application_already_reviewed_raises():
     """
     Given an already-accepted application
     When the organizer tries to review it again
@@ -272,8 +273,8 @@ def test_review_application_already_reviewed_raises(make_user):
 
     from crewlybase.apps.applications.services import review_application
 
-    org = make_user(email="org@test.com")
-    vol = make_user(email="vol@test.com")
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
     application = apply_to_festival(vol, festival)
     transition_festival(festival, "REVIEWING")

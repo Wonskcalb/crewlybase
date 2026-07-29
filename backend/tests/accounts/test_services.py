@@ -9,6 +9,7 @@ from crewlybase.apps.accounts.services import (
     register_user,
     revoke_token,
 )
+from tests.factories import TokenFactory, UserFactory
 
 
 @pytest.mark.django_db
@@ -72,74 +73,74 @@ def test_register_short_password(db):
 
 
 @pytest.mark.django_db
-def test_get_token_creates_token(make_user):
+def test_get_token_creates_token():
     """
     Given a registered user
     When get_token is called
     Then a Token is created and returned
     """
-    user = make_user()
+    user = UserFactory()
     token = get_token(user)
     assert token.user == user
     assert Token.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-def test_get_token_replaces_existing(make_user, make_token):
+def test_get_token_replaces_existing():
     """
     Given a user with an existing token
     When get_token is called again
     Then the old token is replaced with a new one
     """
-    user = make_user()
-    old = make_token(user)
+    user = UserFactory()
+    old = TokenFactory(user=user)
     new = get_token(user)
     assert new.token != old.token
     assert Token.objects.filter(user=user).count() == 1
 
 
 @pytest.mark.django_db
-def test_authenticate_user_success(make_user):
+def test_authenticate_user_success():
     """
     Given a registered user
     When they authenticate with correct credentials
     Then the User object is returned
     """
-    user = make_user(email="ada@festival.com", password="securepass")
+    user = UserFactory(email="ada@festival.com", password="securepass")
     result = authenticate_user("ada@festival.com", "securepass")
     assert result == user
 
 
 @pytest.mark.django_db
-def test_authenticate_user_wrong_password(make_user):
+def test_authenticate_user_wrong_password():
     """
     Given a registered user
     When they authenticate with incorrect password
     Then None is returned
     """
-    make_user(email="ada@festival.com", password="securepass")
+    UserFactory(email="ada@festival.com", password="securepass")
     assert authenticate_user("ada@festival.com", "wrongpass") is None
 
 
 @pytest.mark.django_db
-def test_revoke_token_removes_token(make_user, make_token):
+def test_revoke_token_removes_token():
     """
     Given a user with an active token
     When revoke_token is called
     Then the token no longer exists
     """
-    user = make_user()
-    make_token(user)
+    user = UserFactory()
+    TokenFactory(user=user)
     revoke_token(user)
     assert not Token.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-def test_revoke_token_noop_when_none(make_user):
+def test_revoke_token_noop_when_none():
     """
     Given a user with no token
     When revoke_token is called
     Then no error is raised
     """
-    user = make_user()
+    user = UserFactory()
     revoke_token(user)  # must not raise

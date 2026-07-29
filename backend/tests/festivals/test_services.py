@@ -11,16 +11,17 @@ from crewlybase.apps.festivals.services import (
     transition_festival,
     update_festival,
 )
+from tests.factories import UserFactory
 
 
 @pytest.mark.django_db
-def test_create_festival_success(make_user):
+def test_create_festival_success():
     """
     Given an authenticated organizer
     When they submit valid festival details
     Then a festival is created, linked to that user, and the user becomes an organizer
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user=user,
         name="SunFest 2026",
@@ -37,13 +38,13 @@ def test_create_festival_success(make_user):
 
 
 @pytest.mark.django_db
-def test_create_festival_end_before_start(make_user):
+def test_create_festival_end_before_start():
     """
     Given an organizer
     When end_date is before start_date
     Then a ValidationError is raised and no festival is created
     """
-    user = make_user()
+    user = UserFactory()
     with pytest.raises(ValidationError, match="end_date"):
         create_festival(
             user=user,
@@ -56,14 +57,14 @@ def test_create_festival_end_before_start(make_user):
 
 
 @pytest.mark.django_db
-def test_list_festivals_returns_own(make_user):
+def test_list_festivals_returns_own():
     """
     Given two organizers each with festivals
     When list_festivals is called for one organizer
     Then only their festivals are returned
     """
-    user1 = make_user(email="alice@test.com")
-    user2 = make_user(email="bob@test.com")
+    user1 = UserFactory(email="alice@test.com")
+    user2 = UserFactory(email="bob@test.com")
     create_festival(user1, "Fest A", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon")
     create_festival(
         user2, "Fest B", "desc", date(2026, 8, 1), date(2026, 8, 3), "Paris"
@@ -75,24 +76,24 @@ def test_list_festivals_returns_own(make_user):
 
 
 @pytest.mark.django_db
-def test_list_festivals_empty(make_user):
+def test_list_festivals_empty():
     """
     Given an organizer with no festivals
     When list_festivals is called
     Then an empty list is returned
     """
-    user = make_user()
+    user = UserFactory()
     assert list(list_festivals(user)) == []
 
 
 @pytest.mark.django_db
-def test_get_festival_success(make_user):
+def test_get_festival_success():
     """
     Given an organizer with a festival
     When get_festival is called with the correct user
     Then the festival is returned
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -101,25 +102,25 @@ def test_get_festival_success(make_user):
 
 
 @pytest.mark.django_db
-def test_get_festival_not_found(make_user):
+def test_get_festival_not_found():
     """
     Given an organizer
     When get_festival is called with a nonexistent ID
     Then None is returned
     """
-    user = make_user()
+    user = UserFactory()
     assert get_festival(user, 99999) is None
 
 
 @pytest.mark.django_db
-def test_get_festival_wrong_organizer(make_user):
+def test_get_festival_wrong_organizer():
     """
     Given two organizers and a festival belonging to one
     When the other organizer calls get_festival
     Then None is returned (not their festival)
     """
-    user1 = make_user(email="alice@test.com")
-    user2 = make_user(email="bob@test.com")
+    user1 = UserFactory(email="alice@test.com")
+    user2 = UserFactory(email="bob@test.com")
     festival = create_festival(
         user1, "SunFest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -127,13 +128,13 @@ def test_get_festival_wrong_organizer(make_user):
 
 
 @pytest.mark.django_db
-def test_update_festival_success(make_user):
+def test_update_festival_success():
     """
     Given an organizer with a festival
     When update_festival is called with new data
     Then the festival fields are updated
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Old Name", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -150,13 +151,13 @@ def test_update_festival_success(make_user):
 
 
 @pytest.mark.django_db
-def test_update_festival_end_before_start(make_user):
+def test_update_festival_end_before_start():
     """
     Given a festival
     When update_festival is called with end_date before start_date
     Then a ValidationError is raised
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -172,7 +173,7 @@ def test_update_festival_end_before_start(make_user):
 
 
 @pytest.mark.django_db
-def test_delete_festival(make_user):
+def test_delete_festival():
     """
     Given an organizer with a festival
     When delete_festival is called
@@ -180,7 +181,7 @@ def test_delete_festival(make_user):
     """
     from crewlybase.apps.festivals.models import Festival
 
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Gone Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -189,13 +190,13 @@ def test_delete_festival(make_user):
 
 
 @pytest.mark.django_db
-def test_transition_draft_to_open(make_user):
+def test_transition_draft_to_open():
     """
     Given a festival in DRAFT status
     When transitioned to OPEN
     Then status becomes OPEN
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -204,13 +205,13 @@ def test_transition_draft_to_open(make_user):
 
 
 @pytest.mark.django_db
-def test_transition_open_to_reviewing(make_user):
+def test_transition_open_to_reviewing():
     """
     Given a festival in OPEN status
     When transitioned to REVIEWING
     Then status becomes REVIEWING
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -220,13 +221,13 @@ def test_transition_open_to_reviewing(make_user):
 
 
 @pytest.mark.django_db
-def test_transition_reviewing_to_closed(make_user):
+def test_transition_reviewing_to_closed():
     """
     Given a festival in REVIEWING status
     When transitioned to CLOSED
     Then status becomes CLOSED
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
@@ -237,13 +238,13 @@ def test_transition_reviewing_to_closed(make_user):
 
 
 @pytest.mark.django_db
-def test_transition_invalid_raises(make_user):
+def test_transition_invalid_raises():
     """
     Given a festival in CLOSED status
     When transitioned back to OPEN
     Then a ValidationError is raised
     """
-    user = make_user()
+    user = UserFactory()
     festival = create_festival(
         user, "Fest", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
