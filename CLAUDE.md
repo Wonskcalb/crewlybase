@@ -74,6 +74,10 @@ Single `NinjaAPI` instance in `src/crewlybase/urls.py`. Routers imported and mou
 
 Default `auth.User` (username = email) + `OneToOne` `Account` (adds `is_organizer`). Do **not** use `AbstractUser` or a custom user model. `Token` has a UUID PK — one per user, replaced on each login.
 
+### Planning rule (NON-NEGOTIABLE)
+
+Before implementing any feature or significant change: write a plan listing every file touched and every decision made, then wait for explicit approval. Never write code before the user approves the plan.
+
 ### Django admin rules
 
 - `actions` must be a tuple, not a list: `actions = ("my_action",)` not `actions = ["my_action"]`.
