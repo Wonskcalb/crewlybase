@@ -104,6 +104,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
 
   if (!res.ok) {
+    if (res.status === 401) clearToken()
     const body = await res.json().catch(() => ({}))
     throw { status: res.status, detail: body.detail ?? 'Something went wrong' }
   }
