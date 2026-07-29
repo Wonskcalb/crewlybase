@@ -11,6 +11,7 @@ from crewlybase.apps.festivals.models import (
     FestivalCoAdmin,
     FestivalSeries,
     FestivalStatus,
+    FestivalTeam,
 )
 
 PASSWORD = "testpass123"
@@ -33,6 +34,10 @@ CREW_PROFILES = [
     ("olivia.chen", "Olivia", "Chen", "Shanghai, China", "1993-11-16"),
 ]
 
+ES_TEAMS = ["Son", "Lumière", "Scène", "Bar", "Accueil", "Sécurité", "Camping"]
+SS_TEAMS = ["Son", "Bar", "Accueil", "Logistique", "Sécurité"]
+DG_TEAMS = ["Son", "Scène", "Décoration", "Bar", "Accueil"]
+
 SERIES_DATA = [
     {
         "organizer_email": "organizer1@example.com",
@@ -46,6 +51,7 @@ SERIES_DATA = [
                 "location": "Forêt de Brocéliande, France",
                 "status": FestivalStatus.CLOSED,
                 "access_code": None,
+                "teams": ES_TEAMS,
             },
             {
                 "name": "Électro Sauvage 2024",
@@ -55,6 +61,7 @@ SERIES_DATA = [
                 "location": "Forêt de Brocéliande, France",
                 "status": FestivalStatus.CLOSED,
                 "access_code": None,
+                "teams": ES_TEAMS,
             },
             {
                 "name": "Électro Sauvage 2025",
@@ -64,6 +71,7 @@ SERIES_DATA = [
                 "location": "Forêt de Brocéliande, France",
                 "status": FestivalStatus.REVIEWING,
                 "access_code": "ES25-CREW-001",
+                "teams": ES_TEAMS,
             },
             {
                 "name": "Électro Sauvage 2026",
@@ -73,6 +81,7 @@ SERIES_DATA = [
                 "location": "Forêt de Brocéliande, France",
                 "status": FestivalStatus.OPEN,
                 "access_code": "ES26-CREW-002",
+                "teams": ES_TEAMS,
             },
         ],
     },
@@ -88,6 +97,7 @@ SERIES_DATA = [
                 "location": "Brussels, Belgium",
                 "status": FestivalStatus.CLOSED,
                 "access_code": None,
+                "teams": SS_TEAMS,
             },
             {
                 "name": "Solstice Sounds Summer 2025",
@@ -97,6 +107,7 @@ SERIES_DATA = [
                 "location": "Lake Genval, Belgium",
                 "status": FestivalStatus.CLOSED,
                 "access_code": None,
+                "teams": SS_TEAMS,
             },
             {
                 "name": "Solstice Sounds Winter 2025",
@@ -106,6 +117,7 @@ SERIES_DATA = [
                 "location": "Antwerp, Belgium",
                 "status": FestivalStatus.OPEN,
                 "access_code": "SS-WIN25-CREW",
+                "teams": SS_TEAMS,
             },
             {
                 "name": "Solstice Sounds Summer 2026",
@@ -115,6 +127,7 @@ SERIES_DATA = [
                 "location": "Belgium",
                 "status": FestivalStatus.DRAFT,
                 "access_code": None,
+                "teams": [],
             },
         ],
     },
@@ -130,6 +143,7 @@ SERIES_DATA = [
                 "location": "Merzouga, Morocco",
                 "status": FestivalStatus.CLOSED,
                 "access_code": None,
+                "teams": DG_TEAMS,
             },
             {
                 "name": "Désert Groove II",
@@ -139,6 +153,7 @@ SERIES_DATA = [
                 "location": "Merzouga, Morocco",
                 "status": FestivalStatus.REVIEWING,
                 "access_code": "DG2-CREW-2025",
+                "teams": DG_TEAMS,
             },
             {
                 "name": "Désert Groove III",
@@ -148,6 +163,7 @@ SERIES_DATA = [
                 "location": "Merzouga, Morocco",
                 "status": FestivalStatus.DRAFT,
                 "access_code": None,
+                "teams": [],
             },
         ],
     },
@@ -186,7 +202,10 @@ class Command(BaseCommand):
 
         organizers = [
             _make_user(
-                f"organizer{i}@example.com", f"Organizer{i}", "Crewly", is_organizer=True
+                f"organizer{i}@example.com",
+                f"Organizer{i}",
+                "Crewly",
+                is_organizer=True,
             )
             for i in range(1, 4)
         ]
@@ -226,6 +245,10 @@ class Command(BaseCommand):
                     },
                 )
                 all_festivals.append(festival)
+                for i, team_name in enumerate(f_def.get("teams", [])):
+                    FestivalTeam.objects.get_or_create(
+                        festival=festival, name=team_name, defaults={"order": i}
+                    )
 
         self.stdout.write("Creating applications...")
 
@@ -339,6 +362,7 @@ class Command(BaseCommand):
             f"  {User.objects.count()} users · "
             f"{FestivalSeries.objects.count()} series · "
             f"{Festival.objects.count()} festivals · "
+            f"{FestivalTeam.objects.count()} teams · "
             f"{app_count} applications · "
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins"
