@@ -3,13 +3,13 @@
 {% block object-tools-items %}
   {% if can_rotate_code and original %}
     <li>
-      <form method="post" action="{{ rotate_code_url }}" style="display:inline">
+      <form id="rotate-code-form" method="post" action="{{ rotate_code_url }}" style="display:none">
         {% csrf_token %}
-        <button type="submit" class="button"
-                onclick="return confirm('Rotate access code for this festival? The old code will stop working immediately.')">
-          Rotate access code
-        </button>
       </form>
+      <a href="#"
+         onclick="if(confirm('Rotate access code? The old code will stop working immediately.')){document.getElementById('rotate-code-form').submit()}return false;">
+        Rotate access code
+      </a>
     </li>
   {% endif %}
   {{ block.super }}

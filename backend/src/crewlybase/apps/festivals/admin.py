@@ -74,7 +74,6 @@ class FestivalAdmin(admin.ModelAdmin):
     date_hierarchy = "start_date"
     readonly_fields = ("created_at", "access_code")
     inlines = (FestivalCoAdminInline,)
-    change_form_template = "admin/festivals/festival/change_form.html"
 
     def get_urls(self):
         return [
