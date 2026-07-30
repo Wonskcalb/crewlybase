@@ -6,13 +6,16 @@ from crewlybase.apps.applications.models import Application
 from crewlybase.apps.applications.schemas import (
     ApplicationIn,
     ApplicationOut,
+    FormAnswerOut,
     MyApplicationOut,
     OpenFestivalOut,
+    UpdateAnswersIn,
 )
 from crewlybase.apps.applications.services import (
     apply_to_festival,
     list_my_applications,
     list_open_festivals,
+    update_answers,
     withdraw_application,
 )
 from crewlybase.apps.festivals.models import Festival
@@ -49,6 +52,28 @@ def withdraw(request, application_id: int):
         return 422, {"detail": detail}
 
 
+@router.put(
+    "/{application_id}/answers",
+    response={200: list[FormAnswerOut], 403: dict, 404: dict, 422: dict},
+)
+def update_application_answers(request, application_id: int, payload: UpdateAnswersIn):
+    application = (
+        Application.objects.filter(pk=application_id)
+        .select_related("festival__series")
+        .first()
+    )
+    if application is None:
+        return 404, {"detail": "Application not found."}
+    try:
+        result = update_answers(request.auth, application, payload.answers)
+        return 200, result
+    except ValidationError as e:
+        detail = " ".join(msg for msgs in e.message_dict.values() for msg in msgs)
+        if "not your" in detail:
+            return 403, {"detail": detail}
+        return 422, {"detail": detail}
+
+
 @router.post(
     "/festivals/{festival_id}/apply",
     response={201: ApplicationOut, 403: dict, 404: dict, 409: dict, 422: dict},
@@ -59,7 +84,11 @@ def apply(request, festival_id: int, payload: ApplicationIn):
         return 404, {"detail": "Festival not found."}
     try:
         application = apply_to_festival(
-            request.auth, festival, payload.team_ids, payload.teammate_preference
+            request.auth,
+            festival,
+            payload.team_ids,
+            payload.teammate_preference,
+            payload.answers or None,
         )
         return 201, application
     except ValidationError as e:

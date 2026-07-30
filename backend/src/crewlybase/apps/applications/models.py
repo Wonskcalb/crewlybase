@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.db import models
 
-from crewlybase.apps.festivals.models import Festival, FestivalTeam
+from crewlybase.apps.festivals.models import Festival, FestivalTeam, FormQuestion
 
 
 class ApplicationStatus(models.TextChoices):
@@ -40,7 +40,9 @@ class ApplicationTeamChoice(models.Model):
     application = models.ForeignKey(
         Application, on_delete=models.CASCADE, related_name="team_choices"
     )
-    team = models.ForeignKey(FestivalTeam, on_delete=models.CASCADE)
+    team = models.ForeignKey(
+        FestivalTeam, on_delete=models.CASCADE, related_name="applications"
+    )
     order = models.PositiveIntegerField()
 
     class Meta:
@@ -49,5 +51,23 @@ class ApplicationTeamChoice(models.Model):
             models.UniqueConstraint(
                 fields=["application", "team"],
                 name="unique_team_choice_per_application",
+            )
+        ]
+
+
+class FormAnswer(models.Model):
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="answers"
+    )
+    question = models.ForeignKey(
+        FormQuestion, on_delete=models.CASCADE, related_name="answers"
+    )
+    answer = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application", "question"],
+                name="unique_answer_per_question",
             )
         ]

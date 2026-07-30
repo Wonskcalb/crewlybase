@@ -12,6 +12,7 @@ from crewlybase.apps.festivals.models import (
     FestivalCoAdmin,
     FestivalSeries,
     FestivalTeam,
+    FormQuestion,
 )
 from crewlybase.apps.festivals.services import (
     create_festival_edition,
@@ -125,6 +126,13 @@ class FestivalSeriesAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/festivals/add_edition.html", context)
 
 
+class FormQuestionInline(admin.TabularInline):
+    model = FormQuestion
+    extra = 1
+    fields = ("order", "text", "type", "required")
+    ordering = ("order",)
+
+
 class FestivalTeamInline(admin.TabularInline):
     model = FestivalTeam
     extra = 1
@@ -145,7 +153,7 @@ class TeamApplicationChoiceInline(admin.TabularInline):
         return super().get_queryset(request).select_related("application__applicant")
 
     def preference_rank(self, obj):
-        return f"#{obj.order + 1}"
+        return f"#{(obj.order or 0) + 1}"
 
     preference_rank.short_description = "Rank"
 
@@ -172,7 +180,7 @@ class FestivalTeamAdmin(admin.ModelAdmin):
     inlines = (TeamApplicationChoiceInline,)
 
     def applicant_count(self, obj):
-        return obj.applicationteamchoice_set.count()
+        return obj.applications.count()
 
     applicant_count.short_description = "Applicants"
 
@@ -208,6 +216,7 @@ class FestivalAdmin(admin.ModelAdmin):
     date_hierarchy = "start_date"
     readonly_fields = ("created_at", "access_code")
     inlines = (
+        FormQuestionInline,
         FestivalTeamInline,
         FestivalCoAdminInline,
     )

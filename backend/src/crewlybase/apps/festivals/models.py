@@ -97,6 +97,32 @@ class FestivalTeam(models.Model):
         return f"{self.name} @ {self.festival.name}"
 
 
+class QuestionType(models.TextChoices):
+    SHORT_TEXT = "short_text", "Short text"
+    LONG_TEXT = "long_text", "Long text"
+    YES_NO = "yes_no", "Yes / No"
+    SELECT = "select", "Single choice"
+
+
+class FormQuestion(models.Model):
+    festival = models.ForeignKey(
+        Festival, on_delete=models.CASCADE, related_name="questions"
+    )
+    text = models.CharField(max_length=500)
+    type = models.CharField(
+        max_length=20, choices=QuestionType.choices, default=QuestionType.SHORT_TEXT
+    )
+    choices = models.JSONField(default=list, blank=True)
+    required = models.BooleanField(default=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"{self.text[:60]} ({self.festival.name})"
+
+
 class FestivalCoAdmin(models.Model):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="co_admins"

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from django.utils import timezone as dj_dt
-from ninja import Schema
+from ninja import Field, Schema
 
 
 class OpenFestivalOut(Schema):
@@ -66,6 +66,25 @@ class ApplicationTeamChoiceOut(Schema):
         return obj.team.name
 
 
+class FormAnswerOut(Schema):
+    question_id: int
+    question_text: str
+    question_type: str
+    answer: str
+
+    @staticmethod
+    def resolve_question_id(obj):
+        return obj.question_id
+
+    @staticmethod
+    def resolve_question_text(obj):
+        return obj.question.text
+
+    @staticmethod
+    def resolve_question_type(obj):
+        return obj.question.type
+
+
 class ApplicationAdminOut(Schema):
     id: int
     applied_at: datetime
@@ -76,6 +95,7 @@ class ApplicationAdminOut(Schema):
     team_choices: list[ApplicationTeamChoiceOut]
     teammate_preference: str
     prior_accepted_count: int = 0
+    answers: list[FormAnswerOut]
 
     @staticmethod
     def resolve_applicant_id(obj):
@@ -89,11 +109,20 @@ class ApplicationAdminOut(Schema):
     def resolve_teammate_preference(obj):
         return obj.teammate_preference
 
+    @staticmethod
+    def resolve_answers(obj):
+        return list(obj.answers.select_related("question").order_by("question__order"))
+
 
 class ApplicationReviewIn(Schema):
     status: str
 
 
+class UpdateAnswersIn(Schema):
+    answers: dict[int, str]
+
+
 class ApplicationIn(Schema):
     team_ids: list[int]
     teammate_preference: str = ""
+    answers: dict[int, str] = Field(default_factory=dict)

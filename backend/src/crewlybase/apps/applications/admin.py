@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.html import format_html, mark_safe
 
 from crewlybase.apps.applications.models import (
     Application,
@@ -40,6 +41,7 @@ class ApplicationAdmin(admin.ModelAdmin):
         "applied_at",
         "teammate_preference",
         "prior_accepted_count",
+        "answers_display",
     )
     inlines = (ApplicationTeamChoiceInline,)
     ordering = ("-applied_at",)
@@ -60,6 +62,19 @@ class ApplicationAdmin(admin.ModelAdmin):
         )
 
     teams_display.short_description = "Team preferences"
+
+    def answers_display(self, obj):
+        answers = obj.answers.select_related("question").order_by("question__order")
+        if not answers.exists():
+            return "—"
+        rows = "".join(
+            f"<dt style='font-weight:600;margin-top:10px'>{a.question.text}</dt>"
+            f"<dd style='margin-left:0;color:#374151'>{a.answer or '<em>No answer</em>'}</dd>"
+            for a in answers
+        )
+        return format_html("<dl style='margin:0'>{}</dl>", mark_safe(rows))
+
+    answers_display.short_description = "Form answers"
 
     def accept_applications(self, request, queryset):
         updated = queryset.filter(status=ApplicationStatus.PENDING).update(

@@ -7,12 +7,14 @@ from crewlybase.apps.applications.models import (
     Application,
     ApplicationStatus,
     ApplicationTeamChoice,
+    FormAnswer,
 )
 from crewlybase.apps.festivals.models import (
     Festival,
     FestivalCoAdmin,
     FestivalStatus,
     FestivalTeam,
+    FormQuestion,
 )
 from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 
@@ -76,11 +78,35 @@ def _create_team_choices(application: Application, team_ids: list[int]) -> None:
     )
 
 
+def _validate_and_save_answers(
+    application: Application, festival: Festival, answers: dict[int, str]
+) -> None:
+    questions = list(FormQuestion.objects.filter(festival=festival))
+    required_ids = {q.pk for q in questions if q.required}
+    provided_ids = set(answers.keys())
+    missing = required_ids - provided_ids
+    if missing:
+        missing_texts = [q.text for q in questions if q.pk in missing]
+        raise ValidationError(
+            {"answers": f"Required questions not answered: {', '.join(missing_texts)}"}
+        )
+    valid_ids = {q.pk for q in questions}
+    FormAnswer.objects.filter(application=application).delete()
+    FormAnswer.objects.bulk_create(
+        [
+            FormAnswer(application=application, question_id=qid, answer=answer)
+            for qid, answer in answers.items()
+            if qid in valid_ids
+        ]
+    )
+
+
 def apply_to_festival(
     user: User,
     festival: Festival,
     team_ids: list[int],
     teammate_preference: str = "",
+    answers: dict[int, str] | None = None,
 ) -> Application:
     if festival.status != FestivalStatus.OPEN:
         raise ValidationError(
@@ -121,6 +147,8 @@ def apply_to_festival(
         )
         ApplicationTeamChoice.objects.filter(application=withdrawn).delete()
         _create_team_choices(withdrawn, team_ids)
+        if answers is not None:
+            _validate_and_save_answers(withdrawn, festival, answers)
         return withdrawn
     try:
         application = Application.objects.create(
@@ -134,7 +162,28 @@ def apply_to_festival(
             {"festival": "You have already applied to this festival."}
         )
     _create_team_choices(application, team_ids)
+    if answers is not None:
+        _validate_and_save_answers(application, festival, answers)
     return application
+
+
+def update_answers(
+    user: User, application: Application, answers: dict[int, str]
+) -> list[FormAnswer]:
+    if application.applicant_id != user.pk:
+        raise ValidationError({"application": "This is not your application."})
+    if application.status != ApplicationStatus.PENDING:
+        raise ValidationError(
+            {"application": "Answers can only be updated on pending applications."}
+        )
+    if application.festival.status != FestivalStatus.OPEN:
+        raise ValidationError(
+            {"application": "Answers can only be updated while the festival is open."}
+        )
+    _validate_and_save_answers(application, application.festival, answers)
+    return list(
+        FormAnswer.objects.filter(application=application).select_related("question")
+    )
 
 
 def withdraw_application(user: User, application: Application) -> Application:

@@ -24,7 +24,10 @@ from crewlybase.apps.festivals.schemas import (
     FestivalStatusIn,
     FestivalTeamIn,
     FestivalTeamOut,
+    FormQuestionIn,
+    FormQuestionOut,
     JoinAdminIn,
+    ReorderQuestionsIn,
     ReorderTeamsIn,
     SeriesOut,
     TeamMemberOut,
@@ -32,10 +35,13 @@ from crewlybase.apps.festivals.schemas import (
 )
 from crewlybase.apps.festivals.services import (
     ban_user,
+    copy_questions_from_previous_edition,
     create_festival,
     create_festival_edition,
+    create_question,
     create_team,
     delete_festival,
+    delete_question,
     delete_team,
     get_festival_team,
     is_festival_admin,
@@ -46,12 +52,14 @@ from crewlybase.apps.festivals.services import (
     list_festivals,
     list_teams,
     remove_co_admin,
+    reorder_questions,
     reorder_teams,
     rotate_access_code,
     transfer_ownership,
     transition_festival,
     unban_user,
     update_festival,
+    update_question,
     update_team,
 )
 
@@ -452,17 +460,177 @@ def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
 # ── Application form ──────────────────────────────────────────────────────────
 
 
+def _previous_edition_with_questions(festival: Festival):
+    return (
+        Festival.objects.filter(
+            series=festival.series,
+            start_date__lt=festival.start_date,
+        )
+        .exclude(pk=festival.pk)
+        .filter(questions__isnull=False)
+        .order_by("-start_date")
+        .distinct()
+        .first()
+    )
+
+
+def _form_response(festival: Festival) -> dict:
+    teams = list(FestivalTeam.objects.filter(festival=festival).order_by("order"))
+    questions = list(festival.questions.all())
+    prev = _previous_edition_with_questions(festival)
+    return {
+        "id": festival.id,
+        "name": festival.name,
+        "teams": teams,
+        "questions": questions,
+        "previous_edition_name": prev.name if prev else None,
+    }
+
+
 @router.get(
     "/{festival_id}/form", response={200: FestivalFormOut, 404: dict, 422: dict}
 )
 def festival_form(request, festival_id: int):
-    festival = Festival.objects.filter(pk=festival_id).first()
+    festival = (
+        Festival.objects.filter(pk=festival_id)
+        .select_related("series")
+        .prefetch_related("questions")
+        .first()
+    )
     if festival is None:
         return 404, {"detail": "Not Found"}
     if festival.status != FestivalStatus.OPEN:
         return 422, {"detail": "This festival is not open for applications."}
-    teams = list(FestivalTeam.objects.filter(festival=festival).order_by("order"))
-    return 200, {"id": festival.id, "name": festival.name, "teams": teams}
+    return 200, _form_response(festival)
+
+
+@router.get(
+    "/{festival_id}/form/manage",
+    response={200: FestivalFormOut, 403: dict, 404: dict},
+)
+def festival_form_manage(request, festival_id: int):
+    """Organizer/co-admin view: returns form data for any festival status."""
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    festival = (
+        Festival.objects.filter(pk=festival_id)
+        .select_related("series")
+        .prefetch_related("questions")
+        .first()
+    )
+    return 200, _form_response(festival)
+
+
+@router.post(
+    "/{festival_id}/form/questions",
+    response={201: FormQuestionOut, 403: dict, 404: dict, 422: dict},
+)
+def create_form_question(request, festival_id: int, payload: FormQuestionIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    try:
+        question = create_question(
+            request.auth,
+            festival,
+            payload.text,
+            payload.type,
+            payload.choices,
+            payload.required,
+        )
+        return 201, question
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.patch(
+    "/{festival_id}/form/questions/{question_id}",
+    response={200: FormQuestionOut, 403: dict, 404: dict, 422: dict},
+)
+def update_form_question(
+    request, festival_id: int, question_id: int, payload: FormQuestionIn
+):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    from crewlybase.apps.festivals.models import FormQuestion
+
+    question = FormQuestion.objects.filter(pk=question_id, festival=festival).first()
+    if question is None:
+        return 404, {"detail": "Question not found"}
+    try:
+        question = update_question(
+            request.auth,
+            festival,
+            question,
+            payload.text,
+            payload.type,
+            payload.choices,
+            payload.required,
+        )
+        return 200, question
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.delete(
+    "/{festival_id}/form/questions/{question_id}",
+    response={204: None, 403: dict, 404: dict},
+)
+def delete_form_question(request, festival_id: int, question_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    from crewlybase.apps.festivals.models import FormQuestion
+
+    question = FormQuestion.objects.filter(pk=question_id, festival=festival).first()
+    if question is None:
+        return 404, {"detail": "Question not found"}
+    delete_question(request.auth, festival, question)
+    return 204, None
+
+
+@router.post(
+    "/{festival_id}/form/questions/reorder",
+    response={200: list[FormQuestionOut], 403: dict, 404: dict, 422: dict},
+)
+def reorder_form_questions(request, festival_id: int, payload: ReorderQuestionsIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    try:
+        return 200, reorder_questions(request.auth, festival, payload.ids)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.post(
+    "/{festival_id}/form/copy-from-previous",
+    response={200: list[FormQuestionOut], 403: dict, 404: dict, 422: dict},
+)
+def copy_form_from_previous(request, festival_id: int, overwrite: bool = False):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "Forbidden"}
+    try:
+        return 200, copy_questions_from_previous_edition(
+            request.auth, festival, overwrite
+        )
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
 
 
 # ── Applications ──────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from ninja import Schema
+from ninja import Field, Schema
 
 
 class FestivalIn(Schema):
@@ -102,10 +102,32 @@ class ReorderTeamsIn(Schema):
     ids: list[int]
 
 
+class FormQuestionOut(Schema):
+    id: int
+    text: str
+    type: str
+    choices: list[str]
+    required: bool
+    order: int
+
+
+class FormQuestionIn(Schema):
+    text: str
+    type: str = "short_text"
+    choices: list[str] = Field(default_factory=list)
+    required: bool = True
+
+
+class ReorderQuestionsIn(Schema):
+    ids: list[int]
+
+
 class FestivalFormOut(Schema):
     id: int
     name: str
     teams: list[FestivalTeamOut]
+    questions: list[FormQuestionOut]
+    previous_edition_name: str | None
 
 
 class BanIn(Schema):
