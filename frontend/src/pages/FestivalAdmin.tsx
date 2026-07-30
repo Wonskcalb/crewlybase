@@ -1321,18 +1321,38 @@ export default function FestivalAdmin() {
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
       <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors shrink-0">
-            ← My festivals
+        <div className="flex items-center gap-2 min-w-0 text-sm">
+          <Link to="/dashboard" className="text-gray-400 hover:text-gray-700 transition-colors shrink-0">
+            Dashboard
           </Link>
           <span className="text-gray-300">/</span>
-          <h1 className="text-sm font-semibold text-gray-900 truncate">{festival.name}</h1>
+          <button
+            onClick={() => setSection('overview')}
+            className="text-gray-500 hover:text-gray-800 transition-colors truncate max-w-[200px]"
+          >
+            {festival.name}
+          </button>
+          <span className="text-gray-300">/</span>
+          <h1 className="text-sm font-semibold text-gray-900 shrink-0">
+            {NAV_ITEMS.find(i => i.id === section)?.label}
+          </h1>
         </div>
         <UserMenu />
       </header>
 
       <div className="flex flex-1 overflow-hidden">
-        <aside className="w-52 bg-white border-r border-gray-200 flex-shrink-0 py-4">
+        <aside className="w-52 bg-white border-r border-gray-200 flex-shrink-0 flex flex-col py-4">
+          <div className="px-4 pb-3 mb-1 border-b border-gray-100">
+            <Link
+              to="/dashboard"
+              className="text-xs text-gray-400 hover:text-gray-700 transition-colors flex items-center gap-1"
+            >
+              ← Dashboard
+            </Link>
+            <p className="mt-1.5 text-xs font-semibold text-gray-700 truncate" title={festival.name}>
+              {festival.name}
+            </p>
+          </div>
           <nav className="space-y-0.5 px-2">
             {NAV_ITEMS.map(item => (
               <button
