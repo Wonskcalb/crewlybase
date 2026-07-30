@@ -141,6 +141,9 @@ class TeamApplicationChoiceInline(admin.TabularInline):
     verbose_name = "applicant"
     verbose_name_plural = "applicants who chose this team"
 
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related("application__applicant")
+
     def preference_rank(self, obj):
         return f"#{obj.order + 1}"
 
@@ -169,7 +172,7 @@ class FestivalTeamAdmin(admin.ModelAdmin):
     inlines = (TeamApplicationChoiceInline,)
 
     def applicant_count(self, obj):
-        return obj.team_choices.count()
+        return obj.applicationteamchoice_set.count()
 
     applicant_count.short_description = "Applicants"
 
