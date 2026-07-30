@@ -75,6 +75,7 @@ class ApplicationAdminOut(Schema):
     applicant: ApplicantOut
     team_choices: list[ApplicationTeamChoiceOut]
     teammate_preference: str
+    prior_accepted_count: int = 0
 
     @staticmethod
     def resolve_applicant_id(obj):

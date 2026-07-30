@@ -99,19 +99,35 @@ def apply_to_festival(
         raise ValidationError(
             {"teams": "One or more selected teams do not belong to this festival."}
         )
+    prior_accepted_count = (
+        Application.objects.filter(
+            applicant=user,
+            festival__series=festival.series,
+            status=ApplicationStatus.ACCEPTED,
+        )
+        .exclude(festival=festival)
+        .count()
+    )
+
     withdrawn = Application.objects.filter(
         festival=festival, applicant=user, status=ApplicationStatus.WITHDRAWN
     ).first()
     if withdrawn:
         withdrawn.status = ApplicationStatus.PENDING
         withdrawn.teammate_preference = teammate_preference
-        withdrawn.save(update_fields=["status", "teammate_preference"])
+        withdrawn.prior_accepted_count = prior_accepted_count
+        withdrawn.save(
+            update_fields=["status", "teammate_preference", "prior_accepted_count"]
+        )
         ApplicationTeamChoice.objects.filter(application=withdrawn).delete()
         _create_team_choices(withdrawn, team_ids)
         return withdrawn
     try:
         application = Application.objects.create(
-            festival=festival, applicant=user, teammate_preference=teammate_preference
+            festival=festival,
+            applicant=user,
+            teammate_preference=teammate_preference,
+            prior_accepted_count=prior_accepted_count,
         )
     except IntegrityError:
         raise ValidationError(

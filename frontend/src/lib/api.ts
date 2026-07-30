@@ -79,6 +79,7 @@ export type ApplicationAdmin = {
   applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
   team_choices: ApplicationTeamChoice[]
   teammate_preference: string
+  prior_accepted_count: number
 }
 
 function getToken() {

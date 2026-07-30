@@ -22,6 +22,7 @@ class Application(models.Model):
         max_length=10, choices=ApplicationStatus, default=ApplicationStatus.PENDING
     )
     teammate_preference = models.CharField(max_length=500, blank=True, default="")
+    prior_accepted_count = models.PositiveIntegerField(default=0)
     applied_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

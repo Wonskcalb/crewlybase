@@ -24,7 +24,7 @@ import type { ApplicationAdmin, Ban, Festival, FestivalTeam, TeamMember } from '
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type Confirm = { title: string; message: string; label: string; onConfirm: () => void }
+type Confirm = { title: string; message: string; label: string; onConfirm: () => Promise<void> }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -366,8 +366,6 @@ function OverviewSection({
 }) {
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [transitioning, setTransitioning] = useState(false)
-  const [transitionError, setTransitionError] = useState('')
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [error, setError] = useState('')
 
@@ -395,38 +393,29 @@ function OverviewSection({
   }
 
   async function doTransition() {
-    setConfirm(null); setTransitioning(true); setTransitionError('')
-    try {
-      onTransitioned(await api.transitionFestival(festival.id, nextStatus!))
-    } catch (err: any) {
-      setTransitionError(err?.detail ?? 'Transition failed.')
-    } finally {
-      setTransitioning(false)
-    }
+    onTransitioned(await api.transitionFestival(festival.id, nextStatus!))
+    setConfirm(null)
   }
 
   return (
     <div className="space-y-8">
 
       {/* Status + transition */}
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-3">
-          <span className={`text-sm font-medium px-3 py-1 rounded-full ${STATUS_STYLES[festival.status]}`}>
-            {festival.status}
-          </span>
-          {nextStatus && (
-            <button onClick={() => setConfirm({
-              title: TRANSITION_LABEL[festival.status],
-              message: TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?',
-              label: TRANSITION_LABEL[festival.status],
-              onConfirm: doTransition,
-            })} disabled={transitioning}
-              className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors disabled:opacity-50">
-              {transitioning ? '…' : TRANSITION_LABEL[festival.status]}
-            </button>
-          )}
-        </div>
-        {transitionError && <p className="text-sm text-red-600">{transitionError}</p>}
+      <div className="flex items-center gap-3">
+        <span className={`text-sm font-medium px-3 py-1 rounded-full ${STATUS_STYLES[festival.status]}`}>
+          {festival.status}
+        </span>
+        {nextStatus && (
+          <button onClick={() => setConfirm({
+            title: TRANSITION_LABEL[festival.status],
+            message: TRANSITION_CONFIRM[festival.status] ?? 'Are you sure?',
+            label: TRANSITION_LABEL[festival.status],
+            onConfirm: doTransition,
+          })}
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+            {TRANSITION_LABEL[festival.status]}
+          </button>
+        )}
       </div>
 
       {/* Stats */}
@@ -560,12 +549,25 @@ function ReviewBoard({
   onUnbanned: (userId: number) => void
 }) {
   const [pendingOnly, setPendingOnly] = useState(true)
+  const [acceptingAll, setAcceptingAll] = useState<number | null>(null)
   const [banTarget, setBanTarget] = useState<{ appId: number; userId: number; name: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
 
   async function handleReview(app: ApplicationAdmin, status: 'ACCEPTED' | 'REJECTED') {
     const updated = await api.reviewApplication(festival.id, app.id, status)
-    onReviewed({ ...updated, applicant: app.applicant, is_banned: app.is_banned, team_choices: app.team_choices, teammate_preference: app.teammate_preference })
+    onReviewed({ ...app, status: updated.status })
+  }
+
+  async function handleAcceptAll(teamId: number, pending: ApplicationAdmin[]) {
+    setAcceptingAll(teamId)
+    try {
+      for (const app of pending) {
+        const updated = await api.reviewApplication(festival.id, app.id, 'ACCEPTED')
+        onReviewed({ ...app, status: updated.status })
+      }
+    } finally {
+      setAcceptingAll(null)
+    }
   }
 
   async function handleBan(reason: string) {
@@ -611,21 +613,33 @@ function ReviewBoard({
       </div>
 
       {festivalTeams.map(team => {
-        const teamApps = apps
-          .filter(a => a.team_choices.some(tc => tc.team_id === team.id))
-          .filter(a => !pendingOnly || a.status === 'PENDING')
+        const allTeamApps = apps.filter(a => a.team_choices.some(tc => tc.team_id === team.id))
+        const pendingApps = allTeamApps.filter(a => a.status === 'PENDING' && !a.is_banned)
+        const teamApps = (pendingOnly ? pendingApps : allTeamApps)
           .sort((a, b) => {
             const oA = a.team_choices.find(tc => tc.team_id === team.id)!.order
             const oB = b.team_choices.find(tc => tc.team_id === team.id)!.order
             return oA - oB
           })
-        const accepted = apps.filter(a => a.status === 'ACCEPTED' && a.team_choices.some(tc => tc.team_id === team.id)).length
+        const accepted = allTeamApps.filter(a => a.status === 'ACCEPTED').length
+        const isAcceptingAll = acceptingAll === team.id
 
         return (
           <div key={team.id} className="space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h3 className="font-semibold text-gray-900">{team.name}</h3>
-              <CapacityGauge accepted={accepted} capacity={team.capacity} />
+              <div className="flex items-center gap-3">
+                {isOrganizer && pendingApps.length > 0 && (
+                  <button
+                    onClick={() => handleAcceptAll(team.id, pendingApps)}
+                    disabled={isAcceptingAll}
+                    className="text-xs font-medium text-green-700 hover:text-green-900 transition-colors disabled:opacity-50"
+                  >
+                    {isAcceptingAll ? 'Accepting…' : `Accept all pending (${pendingApps.length})`}
+                  </button>
+                )}
+                <CapacityGauge accepted={accepted} capacity={team.capacity} />
+              </div>
             </div>
 
             {teamApps.length === 0 ? (
@@ -646,6 +660,11 @@ function ReviewBoard({
                             <span className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${thisChoice.order === 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
                               {ORDINAL[thisChoice.order] ?? `${thisChoice.order + 1}th`} choice
                             </span>
+                            {app.prior_accepted_count > 0 && (
+                              <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">
+                                Returning · {app.prior_accepted_count}×
+                              </span>
+                            )}
                             {app.is_banned && <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>}
                             <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${APP_STATUS_STYLES[app.status] ?? 'bg-gray-100 text-gray-500'}`}>
                               {app.status}
@@ -827,6 +846,11 @@ function ApplicationsSection({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-medium text-gray-900">{app.applicant.first_name} {app.applicant.last_name}</p>
+                        {app.prior_accepted_count > 0 && (
+                          <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">
+                            Returning · {app.prior_accepted_count}×
+                          </span>
+                        )}
                         {app.is_banned && <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>}
                       </div>
                       <p className="text-xs text-gray-400">

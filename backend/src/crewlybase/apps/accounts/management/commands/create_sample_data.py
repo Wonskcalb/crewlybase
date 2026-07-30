@@ -1,4 +1,5 @@
 import datetime
+import random
 
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
@@ -298,22 +299,39 @@ class Command(BaseCommand):
             ],
         ]
 
+        rng = random.Random(42)
+
         seen = set()
         for applicant, festival, status in app_configs:
             key = (applicant.pk, festival.pk)
             if key in seen:
                 continue
             seen.add(key)
+
+            prior_accepted = (
+                Application.objects.filter(
+                    applicant=applicant,
+                    festival__series=festival.series,
+                    status=ApplicationStatus.ACCEPTED,
+                )
+                .exclude(festival=festival)
+                .count()
+            )
+
             app, created = Application.objects.get_or_create(
                 festival=festival,
                 applicant=applicant,
-                defaults={"status": status},
+                defaults={"status": status, "prior_accepted_count": prior_accepted},
             )
             if created:
-                first_team = FestivalTeam.objects.filter(festival=festival).first()
-                if first_team:
-                    ApplicationTeamChoice.objects.get_or_create(
-                        application=app, team=first_team, defaults={"order": 0}
+                teams = list(FestivalTeam.objects.filter(festival=festival))
+                if teams:
+                    chosen = rng.sample(teams, k=min(len(teams), rng.randint(1, 3)))
+                    ApplicationTeamChoice.objects.bulk_create(
+                        [
+                            ApplicationTeamChoice(application=app, team=t, order=i)
+                            for i, t in enumerate(chosen)
+                        ]
                     )
 
         self.stdout.write("Creating bans...")

@@ -383,6 +383,71 @@ def test_review_application_wrong_status_raises():
 
 
 @pytest.mark.django_db
+def test_prior_accepted_count_zero_for_new_volunteer():
+    """
+    Given a volunteer with no history in the series
+    When they apply to a festival
+    Then prior_accepted_count is 0
+    """
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
+    festival = _make_festival(org, status="OPEN")
+
+    app = apply_to_festival(vol, festival, _team_ids(festival))
+
+    assert app.prior_accepted_count == 0
+
+
+@pytest.mark.django_db
+def test_prior_accepted_count_reflects_series_history():
+    """
+    Given a volunteer accepted in a previous edition of the same series
+    When they apply to the next edition
+    Then prior_accepted_count equals the number of prior accepted apps in the series
+    """
+    from crewlybase.apps.applications.services import review_application
+    from crewlybase.apps.festivals.models import FestivalSeries
+
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
+
+    # Two festivals in the same series
+    series = FestivalSeries.objects.create(name="Test Series", organizer=org)
+    from crewlybase.apps.festivals.models import Festival, FestivalStatus
+
+    f1 = Festival.objects.create(
+        series=series,
+        name="Ed 1",
+        description="d",
+        start_date=date(2024, 8, 1),
+        end_date=date(2024, 8, 3),
+        location="Lyon",
+        status=FestivalStatus.OPEN,
+    )
+    create_team(org, f1, "General")
+    f2 = Festival.objects.create(
+        series=series,
+        name="Ed 2",
+        description="d",
+        start_date=date(2025, 8, 1),
+        end_date=date(2025, 8, 3),
+        location="Lyon",
+        status=FestivalStatus.OPEN,
+    )
+    create_team(org, f2, "General")
+
+    # Volunteer is accepted in first edition
+    app1 = apply_to_festival(vol, f1, _team_ids(f1))
+    transition_festival(f1, "REVIEWING")
+    review_application(org, app1, "ACCEPTED")
+
+    # Apply to second edition
+    app2 = apply_to_festival(vol, f2, _team_ids(f2))
+
+    assert app2.prior_accepted_count == 1
+
+
+@pytest.mark.django_db
 def test_review_application_already_reviewed_raises():
     """
     Given an already-accepted application
