@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 
+from crewlybase.apps.applications.models import ApplicationTeamChoice
 from crewlybase.apps.festivals.models import (
     Festival,
     FestivalBan,
@@ -129,6 +130,48 @@ class FestivalTeamInline(admin.TabularInline):
     extra = 1
     fields = ("name", "order", "capacity")
     ordering = ("order",)
+
+
+class TeamApplicationChoiceInline(admin.TabularInline):
+    model = ApplicationTeamChoice
+    extra = 0
+    fields = ("preference_rank", "applicant_name", "app_status")
+    readonly_fields = ("preference_rank", "applicant_name", "app_status")
+    can_delete = False
+    verbose_name = "applicant"
+    verbose_name_plural = "applicants who chose this team"
+
+    def preference_rank(self, obj):
+        return f"#{obj.order + 1}"
+
+    preference_rank.short_description = "Rank"
+
+    def applicant_name(self, obj):
+        a = obj.application.applicant
+        return f"{a.first_name} {a.last_name} ({a.email})"
+
+    applicant_name.short_description = "Applicant"
+
+    def app_status(self, obj):
+        return obj.application.status
+
+    app_status.short_description = "Status"
+
+
+@admin.register(FestivalTeam)
+class FestivalTeamAdmin(admin.ModelAdmin):
+    list_display = ("name", "festival", "order", "capacity", "applicant_count")
+    list_filter = ("festival__series", "festival__status")
+    search_fields = ("name", "festival__name", "festival__series__name")
+    list_select_related = ("festival", "festival__series")
+    raw_id_fields = ("festival",)
+    ordering = ("festival", "order")
+    inlines = (TeamApplicationChoiceInline,)
+
+    def applicant_count(self, obj):
+        return obj.team_choices.count()
+
+    applicant_count.short_description = "Applicants"
 
 
 class FestivalCoAdminInline(admin.TabularInline):
