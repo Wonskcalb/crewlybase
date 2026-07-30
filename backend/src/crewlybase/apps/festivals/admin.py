@@ -127,7 +127,7 @@ class FestivalSeriesAdmin(admin.ModelAdmin):
 class FestivalTeamInline(admin.TabularInline):
     model = FestivalTeam
     extra = 1
-    fields = ("name", "order")
+    fields = ("name", "order", "capacity")
     ordering = ("order",)
 
 

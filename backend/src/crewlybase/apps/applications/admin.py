@@ -1,22 +1,32 @@
 from django.contrib import admin
 
-from crewlybase.apps.applications.models import Application, ApplicationTeamChoice
+from crewlybase.apps.applications.models import (
+    Application,
+    ApplicationStatus,
+    ApplicationTeamChoice,
+)
 
 
 class ApplicationTeamChoiceInline(admin.TabularInline):
     model = ApplicationTeamChoice
     extra = 0
-    fields = ("team", "order")
+    fields = ("order", "team")
     ordering = ("order",)
-    raw_id_fields = ("team",)
-    readonly_fields = ("team",)
+    readonly_fields = ("order", "team")
     can_delete = False
 
 
 @admin.register(Application)
 class ApplicationAdmin(admin.ModelAdmin):
-    list_display = ("applicant", "festival", "status", "applied_at")
-    list_filter = ("status", "festival")
+    list_display = (
+        "applicant_name",
+        "festival",
+        "status",
+        "teams_display",
+        "prior_accepted_count",
+        "applied_at",
+    )
+    list_filter = ("status", "festival__status", "festival__series")
     search_fields = (
         "applicant__email",
         "applicant__first_name",
@@ -24,5 +34,45 @@ class ApplicationAdmin(admin.ModelAdmin):
         "festival__name",
     )
     raw_id_fields = ("applicant", "festival")
-    readonly_fields = ("teammate_preference",)
+    readonly_fields = (
+        "applicant",
+        "festival",
+        "applied_at",
+        "teammate_preference",
+        "prior_accepted_count",
+    )
     inlines = (ApplicationTeamChoiceInline,)
+    ordering = ("-applied_at",)
+    date_hierarchy = "applied_at"
+    list_select_related = ("applicant", "festival")
+    actions = ("accept_applications", "reject_applications")
+
+    def applicant_name(self, obj):
+        return f"{obj.applicant.first_name} {obj.applicant.last_name} ({obj.applicant.email})"
+
+    applicant_name.short_description = "Applicant"
+    applicant_name.admin_order_field = "applicant__last_name"
+
+    def teams_display(self, obj):
+        choices = obj.team_choices.select_related("team").order_by("order")
+        return (
+            ", ".join(f"{i + 1}. {tc.team.name}" for i, tc in enumerate(choices)) or "—"
+        )
+
+    teams_display.short_description = "Team preferences"
+
+    def accept_applications(self, request, queryset):
+        updated = queryset.filter(status=ApplicationStatus.PENDING).update(
+            status=ApplicationStatus.ACCEPTED
+        )
+        self.message_user(request, f"{updated} application(s) accepted.")
+
+    accept_applications.short_description = "Accept selected (pending only)"
+
+    def reject_applications(self, request, queryset):
+        updated = queryset.filter(status=ApplicationStatus.PENDING).update(
+            status=ApplicationStatus.REJECTED
+        )
+        self.message_user(request, f"{updated} application(s) rejected.")
+
+    reject_applications.short_description = "Reject selected (pending only)"
