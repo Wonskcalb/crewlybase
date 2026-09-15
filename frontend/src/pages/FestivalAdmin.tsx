@@ -17,7 +17,7 @@ import {
   arrayMove,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { api, getUser } from '../lib/api'
+import { api, getUser, onMutation } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
@@ -1835,18 +1835,20 @@ function RulesSection({ seriesId }: { seriesId: number }) {
 
 // ── Undo / redo ───────────────────────────────────────────────────────────────
 
-function UndoControls({ festivalId, stackTick, onApplied }: {
+function UndoControls({ festivalId, onApplied }: {
   festivalId: number
-  /** Bumped by any action that lands in the stack, so the labels stay honest. */
-  stackTick: number
   onApplied: (message: string) => void
 }) {
   const [state, setState] = useState<UndoState | null>(null)
   const [busy, setBusy] = useState(false)
 
+  // Re-read the stack after any mutation anywhere in the app, so both buttons
+  // light up and go dark on their own.
   useEffect(() => {
-    api.undoState(festivalId).then(setState).catch(() => {})
-  }, [festivalId, stackTick])
+    const refresh = () => api.undoState(festivalId).then(setState).catch(() => {})
+    refresh()
+    return onMutation(refresh)
+  }, [festivalId])
 
   const canUndo = !!state?.can_undo && !busy
   const canRedo = !!state?.can_redo && !busy
@@ -1990,9 +1992,7 @@ export default function FestivalAdmin() {
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [section, setSection] = useState<Section>('overview')
-  // stackTick: any action that lands in the undo stack. reloadKey: an undo or
-  // redo actually moved data, so every section has to re-read it.
-  const [stackTick, setStackTick] = useState(0)
+  // Bumped when an undo or redo moved data, so every section re-reads it.
   const [reloadKey, setReloadKey] = useState(0)
   const [historyNote, setHistoryNote] = useState('')
 
@@ -2026,7 +2026,6 @@ export default function FestivalAdmin() {
 
   function handleHistoryApplied(message: string) {
     setHistoryNote(message)
-    setStackTick(t => t + 1)
     setReloadKey(k => k + 1)
   }
 
@@ -2081,11 +2080,7 @@ export default function FestivalAdmin() {
         </div>
         <div className="flex items-center gap-3 shrink-0">
           {isAdmin && (
-            <UndoControls
-              festivalId={festival.id}
-              stackTick={stackTick}
-              onApplied={handleHistoryApplied}
-            />
+            <UndoControls festivalId={festival.id} onApplied={handleHistoryApplied} />
           )}
           <UserMenu />
         </div>
@@ -2208,7 +2203,6 @@ export default function FestivalAdmin() {
                 teams={festivalTeams}
                 isAdmin={isAdmin}
                 onFestivalChange={setFestival}
-                onMutated={() => setStackTick(t => t + 1)}
               />
             )}
           </div>

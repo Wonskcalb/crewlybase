@@ -217,6 +217,23 @@ export function setUser(user: User) {
   localStorage.setItem('user', JSON.stringify(user))
 }
 
+const mutationListeners = new Set<() => void>()
+
+/**
+ * Run `fn` after every successful non-GET request, from anywhere in the app.
+ * Returns the unsubscribe function, so it drops straight into a useEffect.
+ *
+ * Exists so the undo/redo buttons stay honest without every section having to
+ * remember to announce its own mutations — the one thing that would silently
+ * rot the moment someone adds an endpoint.
+ */
+export function onMutation(fn: () => void) {
+  mutationListeners.add(fn)
+  return () => {
+    mutationListeners.delete(fn)
+  }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken()
   const res = await fetch(`${BASE}${path}`, {
@@ -232,6 +249,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (res.status === 401) clearToken()
     const body = await res.json().catch(() => ({}))
     throw { status: res.status, detail: body.detail ?? 'Something went wrong' }
+  }
+
+  // Every mutation in the app funnels through here, so this is the one place
+  // that can notice one without each caller remembering to say so.
+  if ((options.method ?? 'GET').toUpperCase() !== 'GET') {
+    mutationListeners.forEach(fn => fn())
   }
 
   if (res.status === 204) return undefined as T
