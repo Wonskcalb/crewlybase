@@ -43,6 +43,7 @@ cd frontend
 
 npm install
 npm run dev
+npm test             # vitest — pure helpers only, no component rendering
 npm run build        # also what Capacitor packages for mobile
 ```
 

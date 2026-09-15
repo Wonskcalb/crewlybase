@@ -1,53 +1,17 @@
 import type { FestivalTeam, Shift } from '../../lib/api'
+import type { Placed } from './utils'
 import {
   FILL_BLOCK,
+  daySegment,
   fillLevel,
+  layout,
   formatShortDay,
   formatTime,
-  hoursFromMidnight,
   shiftLabel,
 } from './utils'
 
 const PX_PER_HOUR = 56
 const NO_TEAM = -1
-
-/** Where a shift sits within one local day, in fractional hours. Null if absent that day. */
-function daySegment(shift: Shift, day: string): { from: number; to: number; clipped: boolean } | null {
-  const dayStart = new Date(`${day}T00:00`)
-  const dayEnd = new Date(dayStart)
-  dayEnd.setDate(dayEnd.getDate() + 1)
-
-  const start = new Date(shift.start)
-  const end = new Date(shift.end)
-  if (end <= dayStart || start >= dayEnd) return null
-
-  return {
-    from: start <= dayStart ? 0 : hoursFromMidnight(start),
-    to: end >= dayEnd ? 24 : hoursFromMidnight(end),
-    clipped: start < dayStart || end > dayEnd,
-  }
-}
-
-type Placed = { shift: Shift; from: number; to: number; clipped: boolean; lane: number; lanes: number }
-
-/** Side-by-side placement for overlapping blocks, Google-Calendar style. */
-function layout(items: { shift: Shift; from: number; to: number; clipped: boolean }[]): Placed[] {
-  const sorted = [...items].sort((a, b) => a.from - b.from || a.to - b.to)
-  const laneEnds: number[] = []
-  const placed = sorted.map(item => {
-    let lane = laneEnds.findIndex(end => end <= item.from)
-    if (lane === -1) { lane = laneEnds.length; laneEnds.push(item.to) }
-    else laneEnds[lane] = item.to
-    return { ...item, lane, lanes: 1 }
-  })
-  // Width is driven by the busiest moment each block lives through.
-  for (const p of placed) {
-    const overlapping = placed.filter(o => o.from < p.to && o.to > p.from)
-    const lanes = Math.max(...overlapping.map(o => o.lane)) + 1
-    for (const o of overlapping) o.lanes = Math.max(o.lanes, lanes)
-  }
-  return placed
-}
 
 function hourRange(segments: { from: number; to: number }[]): [number, number] {
   if (segments.length === 0) return [8, 20]
