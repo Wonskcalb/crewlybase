@@ -109,6 +109,17 @@ API endpoint = request parsing → one service call → response. All domain log
 
 Tests in `tests/<app>/test_services.py`. Each test has a `Given / When / Then` docstring. No `.feature` files, no step definitions. Test the service layer directly — no HTTP client.
 
+### Sample data rule (NON-NEGOTIABLE)
+
+Every DDL change — new model, new field, changed constraint — must be reflected in
+`src/crewlybase/apps/accounts/management/commands/create_sample_data.py` in the same
+change. The command must stay idempotent (running it twice produces identical counts)
+and the closing summary line must count the new models.
+
+```bash
+DJANGO_CONFIGURATION=Dev uv run python src/manage.py create_sample_data
+```
+
 ### New app checklist
 
 1. `src/crewlybase/apps/<name>/` with `__init__.py apps.py models.py services.py schemas.py api.py admin.py`
@@ -117,6 +128,7 @@ Tests in `tests/<app>/test_services.py`. Each test has a `Given / When / Then` d
 4. Run `makemigrations`
 5. Mount router in `src/crewlybase/urls.py`
 6. `tests/<name>/__init__.py` + `test_services.py`
+7. Add sample data to `create_sample_data.py`
 
 ## Mobile (Capacitor)
 

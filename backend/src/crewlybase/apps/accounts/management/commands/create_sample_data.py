@@ -2,7 +2,9 @@ import datetime
 import random
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand
+from django.utils import timezone as dj_tz
 
 from crewlybase.apps.accounts.models import Account, Token
 from crewlybase.apps.applications.models import (
@@ -20,6 +22,8 @@ from crewlybase.apps.festivals.models import (
     FestivalTeam,
     FormQuestion,
 )
+from crewlybase.apps.scheduling.models import Assignment, Shift
+from crewlybase.apps.scheduling.services import assign_volunteer, create_shift
 
 PASSWORD = "testpass123"
 
@@ -657,6 +661,79 @@ class Command(BaseCommand):
         for festival, user in co_admin_configs:
             FestivalCoAdmin.objects.get_or_create(festival=festival, user=user)
 
+        self.stdout.write("Creating shifts and assignments...")
+
+        # Reviewing festivals get a widened working window (build-up + tear-down),
+        # a handful of accepted applicants, shifts, and assignments.
+        reviewing = [f for f in all_festivals if f.status == FestivalStatus.REVIEWING]
+        rng3 = random.Random(7)
+
+        for festival in reviewing:
+            organizer = festival.series.organizer
+            festival.ops_start_date = festival.start_date - datetime.timedelta(days=2)
+            festival.ops_end_date = festival.end_date + datetime.timedelta(days=1)
+            festival.save(update_fields=["ops_start_date", "ops_end_date"])
+
+            Application.objects.filter(
+                pk__in=list(
+                    Application.objects.filter(
+                        festival=festival, status=ApplicationStatus.PENDING
+                    ).values_list("pk", flat=True)[:6]
+                )
+            ).update(status=ApplicationStatus.ACCEPTED)
+
+            teams = list(FestivalTeam.objects.filter(festival=festival))
+            build_up = festival.ops_start_date
+            tear_down = festival.ops_end_date
+
+            shift_defs = [
+                (build_up, 8, 18, None, "Montage site", 6),
+                (build_up + datetime.timedelta(days=1), 8, 18, None, "Montage site", 6),
+                (tear_down, 9, 17, None, "Démontage", 6),
+            ]
+            day = festival.start_date
+            while day <= festival.end_date:
+                for team in teams:
+                    shift_defs.append((day, 10, 16, team, "", 3))
+                    shift_defs.append((day, 16, 22, team, "", 3))
+                day += datetime.timedelta(days=1)
+
+            for when, start_h, end_h, team, title, capacity in shift_defs:
+                start = datetime.datetime.combine(
+                    when,
+                    datetime.time(start_h, 0),
+                    tzinfo=dj_tz.get_current_timezone(),
+                )
+                if Shift.objects.filter(
+                    festival=festival, start=start, team=team
+                ).exists():
+                    continue
+                create_shift(
+                    organizer,
+                    festival,
+                    start=start,
+                    end=start + datetime.timedelta(hours=end_h - start_h),
+                    team_id=team.pk if team else None,
+                    title=title,
+                    capacity=capacity,
+                )
+
+            # Fill shifts partially so the schedule shows empty, short and full ones.
+            accepted = list(
+                Application.objects.filter(
+                    festival=festival, status=ApplicationStatus.ACCEPTED
+                )
+            )
+            for shift in Shift.objects.filter(festival=festival):
+                target = rng3.randint(0, shift.capacity)
+                for application in rng3.sample(accepted, k=len(accepted)):
+                    if shift.assignments.count() >= target:
+                        break
+                    try:
+                        assign_volunteer(organizer, shift, application.pk)
+                    except ValidationError:
+                        continue  # full, overlapping, or already on it
+
         self.stdout.write(
             self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")
         )
@@ -677,5 +754,7 @@ class Command(BaseCommand):
             f"{FormQuestion.objects.count()} questions · "
             f"{FormAnswer.objects.count()} answers · "
             f"{FestivalBan.objects.count()} bans · "
-            f"{FestivalCoAdmin.objects.count()} co-admins"
+            f"{FestivalCoAdmin.objects.count()} co-admins · "
+            f"{Shift.objects.count()} shifts · "
+            f"{Assignment.objects.count()} assignments"
         )
