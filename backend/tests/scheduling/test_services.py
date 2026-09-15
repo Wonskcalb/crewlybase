@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
+from crewlybase.apps.festivals.models import FestivalStatus
 from crewlybase.apps.festivals.services import (
     create_festival,
     create_team,
@@ -13,9 +14,11 @@ from crewlybase.apps.festivals.services import (
 from crewlybase.apps.scheduling.models import Assignment
 from crewlybase.apps.scheduling.services import (
     assign_volunteer,
+    build_ics,
     create_shift,
     delete_shift,
     list_assignable,
+    list_my_shifts,
     list_shifts,
     unassign_volunteer,
     update_shift,
@@ -416,3 +419,113 @@ def test_deleting_shift_drops_assignments():
     delete_shift(user, shift)
 
     assert Assignment.objects.count() == 0
+
+
+# ── Closed festivals ──────────────────────────────────────────────────────────
+
+
+def _close(festival):
+    festival.status = FestivalStatus.CLOSED
+    festival.save(update_fields=["status"])
+
+
+@pytest.mark.django_db
+def test_cannot_create_shift_on_closed_festival():
+    """
+    Given a festival that has been closed
+    When an admin creates a shift
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    _close(festival)
+
+    with pytest.raises(ValidationError):
+        create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))
+
+
+@pytest.mark.django_db
+def test_cannot_assign_on_closed_festival():
+    """
+    Given a shift on a festival that is later closed
+    When an admin assigns a volunteer
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    application = _accepted(festival)
+    _close(festival)
+    shift.refresh_from_db()
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(user, shift, application.pk)
+
+
+@pytest.mark.django_db
+def test_cannot_set_ops_window_on_closed_festival():
+    """
+    Given a festival that has been closed
+    When an admin widens the operational window
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    _close(festival)
+
+    with pytest.raises(ValidationError):
+        set_ops_window(user, festival, date(2026, 7, 29), date(2026, 8, 5))
+
+
+# ── Volunteer's own schedule ──────────────────────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_list_my_shifts_returns_only_own_assignments():
+    """
+    Given two volunteers assigned to different shifts
+    When one of them lists their schedule
+    Then only their own shift comes back
+    """
+    admin = UserFactory()
+    festival = _festival(admin)
+    morning = create_shift(admin, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    afternoon = create_shift(admin, festival, start=_dt(1, 14), end=_dt(1, 18))[0]
+    mine = _accepted(festival)
+    theirs = _accepted(festival)
+    assign_volunteer(admin, morning, mine.pk)
+    assign_volunteer(admin, afternoon, theirs.pk)
+
+    result = list(list_my_shifts(mine.applicant))
+
+    assert result == [morning]
+
+
+@pytest.mark.django_db
+def test_build_ics_contains_one_event_per_shift():
+    """
+    Given a volunteer assigned to two shifts
+    When their calendar is exported
+    Then it holds one VEVENT per shift with escaped text
+    """
+    admin = UserFactory()
+    festival = _festival(admin)
+    first = create_shift(
+        admin, festival, start=_dt(1, 9), end=_dt(1, 13), title="Bar, front"
+    )[0]
+    create_shift(admin, festival, start=_dt(1, 14), end=_dt(1, 18))[0]
+    application = _accepted(festival)
+    assign_volunteer(admin, first, application.pk)
+    assign_volunteer(
+        admin,
+        create_shift(admin, festival, start=_dt(2, 9), end=_dt(2, 13))[0],
+        application.pk,
+    )
+
+    ics = build_ics(list_my_shifts(application.applicant))
+
+    assert ics.startswith("BEGIN:VCALENDAR")
+    assert ics.rstrip().endswith("END:VCALENDAR")
+    assert ics.count("BEGIN:VEVENT") == 2
+    # The comma in the title must be escaped, not treated as a field separator.
+    assert "SUMMARY:Bar\\, front" in ics

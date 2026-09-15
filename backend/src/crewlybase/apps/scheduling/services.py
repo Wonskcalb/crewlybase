@@ -6,7 +6,7 @@ from django.db import transaction
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
-from crewlybase.apps.festivals.models import Festival, FestivalTeam
+from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
 from crewlybase.apps.festivals.services import is_festival_admin
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
@@ -16,6 +16,8 @@ MAX_REPEAT_DAYS = 60
 def _check_admin(user: User, festival: Festival) -> None:
     if not is_festival_admin(user, festival):
         raise ValidationError({"festival": "You are not an admin of this festival."})
+    if festival.status == FestivalStatus.CLOSED:
+        raise ValidationError({"festival": "This festival is closed."})
 
 
 def _check_window(festival: Festival, start: datetime.datetime, end: datetime.datetime):
@@ -201,3 +203,56 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
 def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
     _check_admin(user, shift.festival)
     Assignment.objects.filter(shift=shift, application_id=application_id).delete()
+
+
+# ── Volunteer view ────────────────────────────────────────────────────────────
+
+
+def list_my_shifts(user: User):
+    """Every shift this user is assigned to, across all festivals, soonest first."""
+    return (
+        Shift.objects.filter(assignments__application__applicant=user)
+        .select_related("team", "festival")
+        .order_by("start", "id")
+    )
+
+
+def _ics_escape(text: str) -> str:
+    return (
+        text.replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\n", "\\n")
+    )
+
+
+def _ics_stamp(value: datetime.datetime) -> str:
+    return value.astimezone(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
+
+
+def build_ics(shifts) -> str:
+    """Minimal RFC 5545 calendar — enough for Apple, Google and Outlook to import."""
+    now = _ics_stamp(dj_tz.now())
+    lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Crewlybase//Schedule//EN",
+        "CALSCALE:GREGORIAN",
+    ]
+    for shift in shifts:
+        label = shift.title or (shift.team.name if shift.team_id else "Shift")
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:shift-{shift.pk}@crewlybase",
+            f"DTSTAMP:{now}",
+            f"DTSTART:{_ics_stamp(shift.start)}",
+            f"DTEND:{_ics_stamp(shift.end)}",
+            f"SUMMARY:{_ics_escape(f'{label} — {shift.festival.name}')}",
+        ]
+        if shift.location:
+            lines.append(f"LOCATION:{_ics_escape(shift.location)}")
+        if shift.notes:
+            lines.append(f"DESCRIPTION:{_ics_escape(shift.notes)}")
+        lines.append("END:VEVENT")
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines) + "\r\n"

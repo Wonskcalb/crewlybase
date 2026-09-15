@@ -216,6 +216,8 @@ def set_ops_window(
     """Widen (or reset) the window volunteers actually work — build-up, tear-down."""
     if not is_festival_admin(user, festival):
         raise ValidationError({"festival": "You are not an admin of this festival."})
+    if festival.status == FestivalStatus.CLOSED:
+        raise ValidationError({"festival": "This festival is closed."})
     if ops_start_date and ops_end_date and ops_end_date < ops_start_date:
         raise ValidationError(
             {"ops_end_date": "ops_end_date must be on or after ops_start_date."}
