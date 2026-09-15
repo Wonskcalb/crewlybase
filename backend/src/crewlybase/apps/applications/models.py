@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 
 from crewlybase.apps.festivals.models import Festival, FestivalTeam, FormQuestion
+from crewlybase.softdelete import SoftDeleteModel
 
 
 class ApplicationStatus(models.TextChoices):
@@ -36,7 +37,7 @@ class Application(models.Model):
         return f"Application({self.applicant.email} → {self.festival.name})"
 
 
-class ApplicationTeamChoice(models.Model):
+class ApplicationTeamChoice(SoftDeleteModel):
     application = models.ForeignKey(
         Application, on_delete=models.CASCADE, related_name="team_choices"
     )
@@ -45,7 +46,7 @@ class ApplicationTeamChoice(models.Model):
     )
     order = models.PositiveIntegerField()
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         ordering = ["order"]
         constraints = [
             models.UniqueConstraint(
@@ -55,7 +56,7 @@ class ApplicationTeamChoice(models.Model):
         ]
 
 
-class FormAnswer(models.Model):
+class FormAnswer(SoftDeleteModel):
     application = models.ForeignKey(
         Application, on_delete=models.CASCADE, related_name="answers"
     )
@@ -64,7 +65,7 @@ class FormAnswer(models.Model):
     )
     answer = models.TextField(blank=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         constraints = [
             models.UniqueConstraint(
                 fields=["application", "question"],

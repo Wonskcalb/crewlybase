@@ -140,6 +140,7 @@ def test_update_festival_success():
         user, "Old Name", "desc", date(2026, 8, 1), date(2026, 8, 3), "Lyon"
     )
     updated = update_festival(
+        user=user,
         festival=festival,
         name="New Name",
         description="new desc",
@@ -164,6 +165,7 @@ def test_update_festival_end_before_start():
     )
     with pytest.raises(ValidationError, match="end_date"):
         update_festival(
+            user=user,
             festival=festival,
             name="Fest",
             description="desc",

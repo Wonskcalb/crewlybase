@@ -22,24 +22,28 @@ from django.utils import timezone as dj_tz
 from crewlybase.apps.festivals.models import Festival, FestivalStatus
 from crewlybase.apps.journal.models import JournalEntry
 
-# A model belongs here if and only if it inherits SoftDeleteModel.
+# Fully tracked: creation, edit and deletion are all undoable. A model belongs
+# here if and only if it inherits SoftDeleteModel — undo restores a row under
+# the pk it had, which a hard delete makes impossible.
 TRACKED = {
-    "scheduling.shift",
-    "scheduling.assignment",
-}
-
-# Back-office models that will join TRACKED once their services are wrapped.
-# Kept explicit so the drift test below stays exhaustive in the meantime.
-NOT_YET_TRACKED = {
-    "applications.application",
     "applications.applicationteamchoice",
     "applications.formanswer",
-    "festivals.festival",
     "festivals.festivalban",
     "festivals.festivalcoadmin",
     "festivals.festivalteam",
     "festivals.formquestion",
     "festivals.seriesrule",
+    "scheduling.assignment",
+    "scheduling.shift",
+}
+
+# Edits are undoable, creation and deletion are not. These rows are never
+# created or removed by a back-office action — only their fields change — so
+# they buy nothing from soft delete and would cost a cascade across most of the
+# schema. Deleting a whole festival stays a deliberate, hard, confirmed act.
+TRACKED_UPDATES = {
+    "applications.application",  # accept / reject
+    "festivals.festival",  # name, dates, status, ops window, access code
 }
 
 # Deliberately outside the stack, with the reason.
@@ -49,6 +53,8 @@ EXEMPT = {
     "festivals.festivalseries": "no endpoint mutates a series row itself",
     "journal.journalentry": "the stack cannot undo itself",
 }
+
+_WATCHED = TRACKED | TRACKED_UPDATES
 
 MAX_ENTRIES = 200
 """# ponytail: fixed cap. Make it configurable when someone actually asks."""
@@ -78,14 +84,20 @@ def _tracked_fields(model) -> list[str]:
 
 
 def _db_state(model, pk) -> dict | None:
+    """Row as it stands in the database, deleted or not.
+
+    _base_manager rather than objects: on a SoftDeleteModel that resolves to
+    all_objects (see Meta.base_manager_name), and on an update-only model it is
+    just the plain manager. One accessor, both tiers.
+    """
     if pk is None:
         return None
-    return model.all_objects.filter(pk=pk).values(*_tracked_fields(model)).first()
+    return model._base_manager.filter(pk=pk).values(*_tracked_fields(model)).first()
 
 
 def _on_pre_save(sender, instance, **kwargs):
     collector = _active.get()
-    if collector is None or sender._meta.label_lower not in TRACKED:
+    if collector is None or sender._meta.label_lower not in _WATCHED:
         return
     collector.originals[id(instance)] = _db_state(sender, instance.pk)
 
@@ -93,11 +105,13 @@ def _on_pre_save(sender, instance, **kwargs):
 def _on_post_save(sender, instance, **kwargs):
     collector = _active.get()
     label = sender._meta.label_lower
-    if collector is None or label not in TRACKED:
+    if collector is None or label not in _WATCHED:
         return
 
     before = collector.originals.pop(id(instance), None)
     if before is None:
+        if label in TRACKED_UPDATES:
+            return  # no deleted_at to flip — creation is not undoable here
         # New row. Undo soft-deletes it, redo brings it back — same shape as
         # every other change, so nothing downstream needs a special case.
         back, forward = {"deleted_at": dj_tz.now()}, {"deleted_at": None}
@@ -204,7 +218,9 @@ def _apply(entry: JournalEntry, side: str) -> None:
     for row in entry.rows:
         if row[side]:
             model = apps.get_model(row["model"])
-            model.all_objects.filter(pk=row["pk"]).update(**row[side])
+            # update() rather than save(): it emits no signals, so replaying
+            # history never records history of its own.
+            model._base_manager.filter(pk=row["pk"]).update(**row[side])
 
 
 def undo(user: User, festival: Festival) -> JournalEntry:
@@ -263,4 +279,4 @@ def classified_models() -> tuple[set[str], set[str]]:
         for m in apps.get_models()
         if m._meta.app_config.name.startswith("crewlybase.apps.")
     }
-    return project, TRACKED | NOT_YET_TRACKED | set(EXEMPT)
+    return project, _WATCHED | set(EXEMPT)

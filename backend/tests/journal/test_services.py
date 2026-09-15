@@ -4,8 +4,27 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone as dj_tz
 
-from crewlybase.apps.applications.models import ApplicationStatus
-from crewlybase.apps.festivals.services import create_festival
+from crewlybase.apps.applications.models import (
+    ApplicationStatus,
+    ApplicationTeamChoice,
+    FormAnswer,
+)
+from crewlybase.apps.applications.services import review_application
+from crewlybase.apps.festivals.models import FestivalBan, FestivalStatus
+from crewlybase.apps.festivals.services import (
+    ban_user,
+    banned_user_ids_for_festival,
+    create_festival,
+    create_question,
+    create_team,
+    delete_question,
+    delete_team,
+    list_questions,
+    list_teams,
+    rule_value,
+    set_rule,
+    update_festival,
+)
 from crewlybase.apps.journal.models import JournalEntry
 from crewlybase.apps.journal.services import (
     classified_models,
@@ -346,3 +365,148 @@ def test_every_project_model_is_classified():
         "New model(s) not classified in journal.services — add them to TRACKED "
         "(and SoftDeleteModel) or to EXEMPT with a reason."
     )
+
+
+# ── The rest of the back-office ───────────────────────────────────────────────
+
+
+@pytest.mark.django_db
+def test_undo_a_team_deletion_restores_its_shifts_and_choices():
+    """
+    Given a team with a shift and a volunteer's team choice pointing at it
+    When an admin deletes the team and then undoes
+    Then the team, its shift and the choice are all back
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    team = create_team(user, festival, "Bar")
+    shift = create_shift(
+        user, festival, start=_dt(1, 9), end=_dt(1, 13), team_id=team.pk
+    )[0]
+    application = _accepted(festival)
+    choice = ApplicationTeamChoice.objects.create(
+        application=application, team=team, order=0
+    )
+
+    delete_team(user, festival, team)
+    assert list_teams(festival).count() == 0
+    assert list_shifts(festival).count() == 0
+    assert ApplicationTeamChoice.objects.filter(pk=choice.pk).exists() is False
+
+    undo(user, festival)
+
+    assert [t.pk for t in list_teams(festival)] == [team.pk]
+    assert [s.pk for s in list_shifts(festival)] == [shift.pk]
+    assert ApplicationTeamChoice.objects.filter(pk=choice.pk).exists()
+
+
+@pytest.mark.django_db
+def test_undo_a_question_deletion_restores_its_answers():
+    """
+    Given a form question that a volunteer already answered
+    When an admin deletes the question and undoes
+    Then both the question and the answer come back
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    question = create_question(user, festival, "Any allergies?", "short_text", [], True)
+    application = _accepted(festival)
+    answer = FormAnswer.objects.create(
+        application=application, question=question, answer="Peanuts"
+    )
+
+    delete_question(user, festival, question)
+    assert FormAnswer.objects.filter(pk=answer.pk).exists() is False
+
+    undo(user, festival)
+
+    assert list_questions(festival).count() == 1
+    assert FormAnswer.objects.get(pk=answer.pk).answer == "Peanuts"
+
+
+@pytest.mark.django_db
+def test_undo_a_review_puts_the_application_back_to_pending():
+    """
+    Given an application an admin rejected by mistake
+    When they undo
+    Then it is PENDING again and can be reviewed properly
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    create_team(user, festival, "Bar")
+    festival.status = FestivalStatus.REVIEWING
+    festival.save(update_fields=["status"])
+    application = festival.applications.create(
+        applicant=UserFactory(), status=ApplicationStatus.PENDING
+    )
+    review_application(user, application, ApplicationStatus.REJECTED)
+
+    undo(user, festival)
+
+    application.refresh_from_db()
+    assert application.status == ApplicationStatus.PENDING
+
+
+@pytest.mark.django_db
+def test_undo_a_ban_lifts_it_and_redo_reinstates_it():
+    """
+    Given a volunteer banned from the series
+    When the admin undoes then redoes
+    Then the ban disappears and comes back, reusing the same row
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    volunteer = UserFactory()
+    ban = ban_user(user, festival, volunteer.pk, reason="Wrong person")
+
+    undo(user, festival)
+    assert banned_user_ids_for_festival(festival) == set()
+
+    redo(user, festival)
+    assert banned_user_ids_for_festival(festival) == {volunteer.pk}
+    assert FestivalBan.objects.get(pk=ban.pk).reason == "Wrong person"
+
+
+@pytest.mark.django_db
+def test_undo_restores_the_festival_details():
+    """
+    Given a draft festival whose dates were edited
+    When the admin undoes
+    Then the original name and dates are back
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    update_festival(
+        user=user,
+        festival=festival,
+        name="Renamed",
+        description="new",
+        start_date=datetime.date(2026, 9, 1),
+        end_date=datetime.date(2026, 9, 3),
+        location="Paris",
+    )
+
+    undo(user, festival)
+
+    festival.refresh_from_db()
+    assert festival.name == "SunFest 2026"
+    assert festival.start_date == datetime.date(2026, 8, 1)
+
+
+@pytest.mark.django_db
+def test_a_series_rule_change_shows_up_in_every_edition_stack():
+    """
+    Given a rule toggled on a series
+    When we look at the undo stack of one of its festivals
+    Then the rule change is there — it applies to that edition too
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    set_rule(user, festival.series, "max_assignments_per_day", True, {"max": 3})
+
+    assert stack_state(user, festival)["can_undo"] is True
+
+    undo(user, festival)
+
+    assert rule_value(festival.series_id, "max_assignments_per_day") is None

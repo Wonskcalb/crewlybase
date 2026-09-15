@@ -1,9 +1,9 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
 
 from crewlybase.apps.festivals.models import Festival, FestivalBan, FestivalSeries
 from crewlybase.apps.festivals.services.core import is_festival_admin
+from crewlybase.apps.journal.services import journal
 
 
 def _require_series(festival: Festival) -> FestivalSeries:
@@ -40,16 +40,26 @@ def ban_user(
     series = _require_series(festival)
     if banned_user_id == festival.series.organizer_id:
         raise ValidationError({"user": "Cannot ban the festival organizer."})
-    try:
+    # all_objects: a lifted ban still holds the unique (series, user) slot.
+    existing = FestivalBan.all_objects.filter(
+        series=series, banned_user_id=banned_user_id
+    ).first()
+    if existing is not None and existing.deleted_at is None:
+        raise ValidationError(
+            {"user": "This user is already banned from this festival series."}
+        )
+    with journal(requesting_user, "Banned a volunteer", festival=festival):
+        if existing is not None:
+            existing.deleted_at = None
+            existing.banned_by = requesting_user
+            existing.reason = reason
+            existing.save(update_fields=["deleted_at", "banned_by", "reason"])
+            return existing
         return FestivalBan.objects.create(
             series=series,
             banned_user_id=banned_user_id,
             banned_by=requesting_user,
             reason=reason,
-        )
-    except IntegrityError:
-        raise ValidationError(
-            {"user": "This user is already banned from this festival series."}
         )
 
 
@@ -57,10 +67,12 @@ def unban_user(requesting_user: User, festival: Festival, banned_user_id: int) -
     if not is_festival_admin(requesting_user, festival):
         raise ValidationError({"festival": "You do not have access to this festival."})
     series = _require_series(festival)
-    deleted, _ = FestivalBan.objects.filter(
+    ban = FestivalBan.objects.filter(
         series=series, banned_user_id=banned_user_id
-    ).delete()
-    if deleted == 0:
+    ).first()
+    if ban is None:
         raise ValidationError(
             {"user": "This user is not banned from this festival series."}
         )
+    with journal(requesting_user, "Lifted a ban", festival=festival):
+        ban.delete()

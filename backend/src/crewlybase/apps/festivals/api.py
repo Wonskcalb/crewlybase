@@ -252,6 +252,7 @@ def replace(request, festival_id: int, payload: FestivalIn):
         return 403, {"detail": "You do not have permission to access this festival."}
     try:
         updated = update_festival(
+            user=request.auth,
             festival=festival,
             name=payload.name,
             description=payload.description,
@@ -276,6 +277,7 @@ def partial_update(request, festival_id: int, payload: FestivalPatchIn):
     data = payload.model_dump(exclude_unset=True)
     try:
         updated = update_festival(
+            user=request.auth,
             festival=festival,
             name=data.get("name", festival.name),
             description=data.get("description", festival.description),

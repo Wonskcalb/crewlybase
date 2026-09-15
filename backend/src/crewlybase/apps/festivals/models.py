@@ -3,6 +3,8 @@ import datetime
 from django.contrib.auth.models import User
 from django.db import models
 
+from crewlybase.softdelete import SoftDeleteModel
+
 
 class FestivalStatus(models.TextChoices):
     DRAFT = "DRAFT"
@@ -31,7 +33,7 @@ class FestivalSeries(models.Model):
         return self.name
 
 
-class SeriesRule(models.Model):
+class SeriesRule(SoftDeleteModel):
     """One opt-in automation for a series.
 
     Key/value rows instead of columns on FestivalSeries: a new rule needs no
@@ -47,7 +49,7 @@ class SeriesRule(models.Model):
     value = models.JSONField(default=dict)
     updated_at = models.DateTimeField(auto_now=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         ordering = ["key"]
         constraints = [
             models.UniqueConstraint(
@@ -95,7 +97,7 @@ class Festival(models.Model):
         return self.name
 
 
-class FestivalBan(models.Model):
+class FestivalBan(SoftDeleteModel):
     series = models.ForeignKey(
         FestivalSeries, on_delete=models.CASCADE, related_name="bans"
     )
@@ -108,7 +110,7 @@ class FestivalBan(models.Model):
     reason = models.TextField()
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         constraints = [
             models.UniqueConstraint(
                 fields=["series", "banned_user"], name="unique_series_ban"
@@ -119,7 +121,7 @@ class FestivalBan(models.Model):
         return f"{self.banned_user.email} banned from {self.series.name}"
 
 
-class FestivalTeam(models.Model):
+class FestivalTeam(SoftDeleteModel):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="teams"
     )
@@ -127,7 +129,7 @@ class FestivalTeam(models.Model):
     order = models.PositiveIntegerField(default=0)
     capacity = models.PositiveIntegerField(default=0)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         constraints = [
             models.UniqueConstraint(
                 fields=["festival", "name"], name="unique_team_name_per_festival"
@@ -147,7 +149,7 @@ class QuestionType(models.TextChoices):
     MULTI_SELECT = "multi_select", "Multiple choice"
 
 
-class FormQuestion(models.Model):
+class FormQuestion(SoftDeleteModel):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="questions"
     )
@@ -159,14 +161,14 @@ class FormQuestion(models.Model):
     required = models.BooleanField(default=True)
     order = models.PositiveIntegerField(default=0)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         ordering = ["order"]
 
     def __str__(self):
         return f"{self.text[:60]} ({self.festival.name})"
 
 
-class FestivalCoAdmin(models.Model):
+class FestivalCoAdmin(SoftDeleteModel):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="co_admins"
     )
@@ -175,7 +177,7 @@ class FestivalCoAdmin(models.Model):
     )
     joined_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         constraints = [
             models.UniqueConstraint(
                 fields=["festival", "user"], name="unique_festival_co_admin"

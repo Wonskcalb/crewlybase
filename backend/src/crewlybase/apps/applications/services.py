@@ -20,6 +20,7 @@ from crewlybase.apps.festivals.services import (
     banned_user_ids_for_festival,
     rule_value,
 )
+from crewlybase.apps.journal.services import journal
 
 
 def list_open_festivals(user: User):
@@ -74,12 +75,12 @@ def list_festival_applications(user: User, festival: Festival):
 
 
 def _create_team_choices(application: Application, team_ids: list[int]) -> None:
-    ApplicationTeamChoice.objects.bulk_create(
-        [
-            ApplicationTeamChoice(application=application, team_id=tid, order=i)
-            for i, tid in enumerate(team_ids)
-        ]
-    )
+    # One save per row rather than bulk_create, which emits no signals and so
+    # would be invisible to the journal when an admin action reaches this code.
+    for i, tid in enumerate(team_ids):
+        ApplicationTeamChoice.objects.create(
+            application=application, team_id=tid, order=i
+        )
 
 
 def _validate_and_save_answers(
@@ -95,14 +96,15 @@ def _validate_and_save_answers(
             {"answers": f"Required questions not answered: {', '.join(missing_texts)}"}
         )
     valid_ids = {q.pk for q in questions}
-    FormAnswer.objects.filter(application=application).delete()
-    FormAnswer.objects.bulk_create(
-        [
-            FormAnswer(application=application, question_id=qid, answer=answer)
-            for qid, answer in answers.items()
-            if qid in valid_ids
-        ]
-    )
+    # Hard delete: the volunteer is replacing their own answers wholesale, so
+    # there is no history worth keeping, and a soft-deleted row would keep
+    # holding the unique (application, question) slot.
+    FormAnswer.all_objects.filter(application=application).delete()
+    for qid, answer in answers.items():
+        if qid in valid_ids:
+            FormAnswer.objects.create(
+                application=application, question_id=qid, answer=answer
+            )
 
 
 def _initial_status(user: User, festival: Festival, prior_accepted_count: int) -> str:
@@ -162,7 +164,9 @@ def apply_to_festival(
         withdrawn.save(
             update_fields=["status", "teammate_preference", "prior_accepted_count"]
         )
-        ApplicationTeamChoice.objects.filter(application=withdrawn).delete()
+        # Hard delete, same reasoning as the answers above: the volunteer is
+        # replacing their own picks, and the unique slot has to come free.
+        ApplicationTeamChoice.all_objects.filter(application=withdrawn).delete()
         _create_team_choices(withdrawn, team_ids)
         if answers is not None:
             _validate_and_save_answers(withdrawn, festival, answers)
@@ -260,6 +264,9 @@ def review_application(
         )
     if new_status not in (ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED):
         raise ValidationError({"application": "Status must be ACCEPTED or REJECTED."})
-    application.status = new_status
-    application.save(update_fields=["status"])
+    name = application.applicant.get_full_name() or application.applicant.email
+    verb = "Accepted" if new_status == ApplicationStatus.ACCEPTED else "Rejected"
+    with journal(user, f"{verb} {name}", festival=application.festival):
+        application.status = new_status
+        application.save(update_fields=["status"])
     return application

@@ -8,6 +8,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 
 from crewlybase.apps.festivals.models import FestivalSeries, SeriesRule
+from crewlybase.apps.journal.services import journal
 
 RULES: dict[str, dict] = {
     "auto_accept_returning": {
@@ -86,9 +87,11 @@ def set_rule(
     if key not in RULES:
         raise ValidationError({"key": f"Unknown rule '{key}'."})
     cleaned = _clean_value(key, value)
-    rule, _ = SeriesRule.objects.update_or_create(
-        series=series, key=key, defaults={"enabled": enabled, "value": cleaned}
-    )
+    state = "on" if enabled else "off"
+    with journal(user, f"Turned {state} the rule {RULES[key]['label']}", series=series):
+        rule, _ = SeriesRule.objects.update_or_create(
+            series=series, key=key, defaults={"enabled": enabled, "value": cleaned}
+        )
     return _as_dict(key, rule)
 
 

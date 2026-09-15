@@ -14,6 +14,7 @@ from crewlybase.apps.festivals.models import (
     FestivalStatus,
     FestivalTeam,
 )
+from crewlybase.apps.journal.services import journal
 
 _TRANSITIONS: dict[str, list[str]] = {
     FestivalStatus.DRAFT: [FestivalStatus.OPEN],
@@ -158,6 +159,7 @@ def get_festival(user: User, festival_id: int) -> Festival | None:
 
 
 def update_festival(
+    user: User,
     festival: Festival,
     name: str,
     description: str,
@@ -170,20 +172,27 @@ def update_festival(
             {"status": "Festival can only be edited in DRAFT status."}
         )
     _validate_dates(start_date, end_date)
-    festival.name = name
-    festival.description = description
-    festival.start_date = start_date
-    festival.end_date = end_date
-    festival.location = location
-    festival.save()
+    with journal(user, "Edited the festival details", festival=festival):
+        festival.name = name
+        festival.description = description
+        festival.start_date = start_date
+        festival.end_date = end_date
+        festival.location = location
+        festival.save()
     return festival
 
 
 def delete_festival(festival: Festival) -> None:
+    # Hard delete, on purpose, and outside the undo stack: it is a confirmed,
+    # one-way act, and making it reversible would mean soft-deleting most of
+    # the schema behind it.
     festival.delete()
 
 
 def transition_festival(festival: Festival, new_status: str) -> Festival:
+    # Not journalled: _TRANSITIONS is deliberately one-way, and an undo would
+    # be a backdoor around it. Same reasoning for rotate_access_code below —
+    # undoing a rotation would hand back a code that was just invalidated.
     allowed = _TRANSITIONS.get(festival.status, [])
     if new_status not in allowed:
         raise ValidationError(
@@ -222,7 +231,8 @@ def set_ops_window(
         raise ValidationError(
             {"ops_end_date": "ops_end_date must be on or after ops_start_date."}
         )
-    festival.ops_start_date = ops_start_date
-    festival.ops_end_date = ops_end_date
-    festival.save(update_fields=["ops_start_date", "ops_end_date"])
+    with journal(user, "Changed the operational window", festival=festival):
+        festival.ops_start_date = ops_start_date
+        festival.ops_end_date = ops_end_date
+        festival.save(update_fields=["ops_start_date", "ops_end_date"])
     return festival

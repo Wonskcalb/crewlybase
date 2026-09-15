@@ -2,9 +2,26 @@ from typing import Literal
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import transaction
 
 from crewlybase.apps.festivals.models import Festival, FestivalCoAdmin
+from crewlybase.apps.journal.services import journal
+
+
+def _grant_co_admin(festival: Festival, user_id: int) -> FestivalCoAdmin:
+    """Add a co-admin, reviving a removed one — the unique slot survives removal."""
+    existing = FestivalCoAdmin.all_objects.filter(
+        festival=festival, user_id=user_id
+    ).first()
+    if existing is None:
+        return FestivalCoAdmin.objects.create(festival=festival, user_id=user_id)
+    if existing.deleted_at is None:
+        raise ValidationError(
+            {"code": "You already have admin access to this festival."}
+        )
+    existing.deleted_at = None
+    existing.save(update_fields=["deleted_at"])
+    return existing
 
 
 class TeamMember:
@@ -66,12 +83,9 @@ def join_festival_as_admin(user: User, code: str) -> Festival:
         raise ValidationError(
             {"code": "You are already the organizer of this festival."}
         )
-    try:
-        FestivalCoAdmin.objects.create(festival=festival, user=user)
-    except IntegrityError:
-        raise ValidationError(
-            {"code": "You already have admin access to this festival."}
-        )
+    # Not journalled: joining with a code is self-service, not a back-office
+    # action the organizer performed. Removal, below, is.
+    _grant_co_admin(festival, user.pk)
     return festival
 
 
@@ -80,11 +94,11 @@ def remove_co_admin(organizer: User, festival: Festival, user_id: int) -> None:
         raise ValidationError({"festival": "Only the organizer can remove co-admins."})
     if user_id == festival.series.organizer_id:
         raise ValidationError({"user": "Cannot remove the series organizer."})
-    deleted, _ = FestivalCoAdmin.objects.filter(
-        festival=festival, user_id=user_id
-    ).delete()
-    if deleted == 0:
+    entry = FestivalCoAdmin.objects.filter(festival=festival, user_id=user_id).first()
+    if entry is None:
         raise ValidationError({"user": "This user is not a co-admin of this festival."})
+    with journal(organizer, "Removed a co-admin", festival=festival):
+        entry.delete()
 
 
 def transfer_ownership(
@@ -102,9 +116,12 @@ def transfer_ownership(
         raise ValidationError(
             {"user": "Target user is not a co-admin of this festival."}
         )
+    # Not journalled: undo would restore the co-admin rows but not the series
+    # owner (FestivalSeries is outside the stack), leaving a half-applied state.
+    # Handing over a festival is a deliberate, confirmed, one-way act.
     with transaction.atomic():
         co_admin_entry.delete()
-        FestivalCoAdmin.objects.create(festival=festival, user=organizer)
+        _grant_co_admin(festival, organizer.pk)
         series.organizer_id = new_owner_id
         series.save(update_fields=["organizer_id"])
     return festival
