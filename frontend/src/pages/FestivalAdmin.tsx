@@ -20,7 +20,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import ScheduleSection from './ScheduleSection'
+import ScheduleSection from './schedule/ScheduleSection'
 import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────

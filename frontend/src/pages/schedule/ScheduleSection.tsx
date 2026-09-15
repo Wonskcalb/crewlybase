@@ -1,47 +1,22 @@
 import { useEffect, useState } from 'react'
-import { api } from '../lib/api'
-import type { Assignable, Festival, FestivalTeam, Shift } from '../lib/api'
-import ConfirmModal from '../components/ConfirmModal'
-
-// ── date helpers ──────────────────────────────────────────────────────────────
-
-function toISODate(d: Date) {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
-/** Every day from `start` to `end` inclusive, as YYYY-MM-DD. */
-function daysBetween(start: string, end: string): string[] {
-  const out: string[] = []
-  const cursor = new Date(`${start}T00:00`)
-  const last = new Date(`${end}T00:00`)
-  while (cursor <= last) {
-    out.push(toISODate(cursor))
-    cursor.setDate(cursor.getDate() + 1)
-  }
-  return out
-}
-
-const DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-const TIME_FMT = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
-
-function formatDay(iso: string) {
-  return DAY_FMT.format(new Date(`${iso}T00:00`))
-}
-
-function formatTime(iso: string) {
-  return TIME_FMT.format(new Date(iso))
-}
-
-/** Combine a local date + time into a UTC ISO string; roll to next day if end <= start. */
-function combine(date: string, time: string, rollOver = false) {
-  const d = new Date(`${date}T${time}`)
-  if (rollOver) d.setDate(d.getDate() + 1)
-  return d.toISOString()
-}
-
-function shiftLabel(s: Shift) {
-  return s.title || s.team_name || 'Shift'
-}
+import { api } from '../../lib/api'
+import type { Assignable, Festival, FestivalTeam, Shift } from '../../lib/api'
+import ConfirmModal from '../../components/ConfirmModal'
+import AssignPanel from './AssignPanel'
+import ScheduleCalendar from './ScheduleCalendar'
+import {
+  FILL_BADGE,
+  FILL_BORDER,
+  FILL_LABEL,
+  type Fill,
+  daysBetween,
+  fillLevel,
+  findGaps,
+  formatDay,
+  formatTime,
+  shiftLabel,
+  toISODate,
+} from './utils'
 
 // ── shift form ────────────────────────────────────────────────────────────────
 
@@ -76,6 +51,13 @@ function formFromShift(s: Shift): FormState {
     notes: s.notes,
     repeatUntil: '',
   }
+}
+
+/** Combine a local date + time into a UTC ISO string; roll to next day if end <= start. */
+function combine(date: string, time: string, rollOver = false) {
+  const d = new Date(`${date}T${time}`)
+  if (rollOver) d.setDate(d.getDate() + 1)
+  return d.toISOString()
 }
 
 function ShiftModal({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
@@ -261,117 +243,30 @@ function OpsWindowEditor({ festival, onChange }: {
   )
 }
 
-// ── assignment panel ──────────────────────────────────────────────────────────
+// ── filter pills ──────────────────────────────────────────────────────────────
 
-function AssignPanel({ shift, assignable, onChange, onClose }: {
-  shift: Shift
-  assignable: Assignable[]
-  onChange: (s: Shift) => void
-  onClose: () => void
+function Pill({ active, onClick, children, tone = 'indigo' }: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+  tone?: 'indigo' | Fill
 }) {
-  const [query, setQuery] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const assignedIds = new Set(shift.assignments.map(a => a.application_id))
-  const full = shift.assignments.length >= shift.capacity
-
-  const candidates = assignable
-    .filter(a => !assignedIds.has(a.application_id))
-    .filter(a => `${a.first_name} ${a.last_name}`.toLowerCase().includes(query.toLowerCase()))
-    // Volunteers who picked this shift's team come first.
-    .sort((a, b) => {
-      const pref = (v: Assignable) => (shift.team_id !== null && v.team_ids.includes(shift.team_id) ? 0 : 1)
-      return pref(a) - pref(b) || a.first_name.localeCompare(b.first_name)
-    })
-
-  async function run(fn: () => Promise<Shift>) {
-    setBusy(true); setError('')
-    try {
-      onChange(await fn())
-    } catch (err: any) {
-      setError(err?.detail ?? 'Something went wrong')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+  const activeClass = tone === 'indigo' ? 'bg-indigo-600 text-white' : FILL_BADGE[tone]
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 max-h-[90vh] flex flex-col">
-        <div>
-          <h2 className="text-lg font-bold text-gray-900">{shiftLabel(shift)}</h2>
-          <p className="text-sm text-gray-500">
-            {formatDay(toISODate(new Date(shift.start)))} · {formatTime(shift.start)}–{formatTime(shift.end)}
-            {shift.team_name && ` · ${shift.team_name}`}
-          </p>
-        </div>
-
-        <div className="space-y-1.5">
-          <p className="text-xs text-gray-500">
-            Assigned {shift.assignments.length}/{shift.capacity}
-          </p>
-          {shift.assignments.length === 0 ? (
-            <p className="text-sm text-gray-400">Nobody yet.</p>
-          ) : (
-            <ul className="space-y-1">
-              {shift.assignments.map(a => (
-                <li key={a.application_id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-xl px-3 py-2">
-                  <span className="text-sm text-gray-900 truncate">{a.first_name} {a.last_name}</span>
-                  <button
-                    onClick={() => run(() => api.unassignFromShift(shift.id, a.application_id))}
-                    disabled={busy}
-                    className="text-xs text-gray-400 hover:text-red-600 transition-colors shrink-0 px-2 py-1"
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <div className="flex-1 min-h-0 flex flex-col gap-2 border-t border-gray-100 pt-3">
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={full ? 'Shift is full — raise its capacity' : 'Search accepted volunteers'}
-            disabled={full}
-            className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-50"
-          />
-          <ul className="overflow-y-auto space-y-1">
-            {candidates.length === 0 && (
-              <li className="text-sm text-gray-400 px-1 py-2">No accepted volunteer left to add.</li>
-            )}
-            {candidates.map(c => {
-              const prefers = shift.team_id !== null && c.team_ids.includes(shift.team_id)
-              return (
-                <li key={c.application_id}>
-                  <button
-                    onClick={() => run(() => api.assignToShift(shift.id, c.application_id))}
-                    disabled={busy || full}
-                    className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-indigo-50 transition-colors disabled:opacity-40"
-                  >
-                    <span className="text-sm text-gray-900 truncate">{c.first_name} {c.last_name}</span>
-                    {prefers && <span className="text-[10px] uppercase tracking-wide text-indigo-600 shrink-0">picked this team</span>}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-
-        <button onClick={onClose} className="rounded-xl border border-gray-300 text-gray-700 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors">
-          Done
-        </button>
-      </div>
-    </div>
+    <button
+      onClick={onClick}
+      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+        active ? activeClass : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+      }`}
+    >
+      {children}
+    </button>
   )
 }
 
 // ── section ───────────────────────────────────────────────────────────────────
+
+type View = 'list' | 'day' | 'week'
 
 export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange }: {
   festival: Festival
@@ -382,11 +277,18 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   const [shifts, setShifts] = useState<Shift[]>([])
   const [assignable, setAssignable] = useState<Assignable[]>([])
   const [loading, setLoading] = useState(true)
+  const [view, setView] = useState<View>('list')
   const [teamFilter, setTeamFilter] = useState<number | null>(null)
+  const [fillFilter, setFillFilter] = useState<Fill | null>(null)
   const [editing, setEditing] = useState<{ form: FormState; shift: Shift | null } | null>(null)
   const [deleting, setDeleting] = useState<Shift | null>(null)
   const [assigning, setAssigning] = useState<Shift | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+
+  const windowStart = festival.ops_start_date ?? festival.start_date
+  const windowEnd = festival.ops_end_date ?? festival.end_date
+  const days = daysBetween(windowStart, windowEnd)
+  const [focusDay, setFocusDay] = useState(days[0])
 
   useEffect(() => {
     Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
@@ -394,16 +296,24 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
       .finally(() => setLoading(false))
   }, [festival.id])
 
-  const windowStart = festival.ops_start_date ?? festival.start_date
-  const windowEnd = festival.ops_end_date ?? festival.end_date
-  const days = daysBetween(windowStart, windowEnd)
+  const visible = shifts
+    .filter(s => teamFilter === null || s.team_id === teamFilter)
+    .filter(s => fillFilter === null || fillLevel(s) === fillFilter)
 
-  const visible = teamFilter === null ? shifts : shifts.filter(s => s.team_id === teamFilter)
   const byDay = new Map<string, Shift[]>()
   for (const s of visible) {
     const key = toISODate(new Date(s.start))
     byDay.set(key, [...(byDay.get(key) ?? []), s])
   }
+
+  const totals = visible.reduce(
+    (acc, s) => ({
+      slots: acc.slots + s.capacity,
+      filled: acc.filled + s.assignments.length,
+      short: acc.short + (s.assignments.length < s.capacity ? 1 : 0),
+    }),
+    { slots: 0, filled: 0, short: 0 },
+  )
 
   async function handleSave(form: FormState) {
     const rollOver = form.endTime <= form.startTime
@@ -428,7 +338,8 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
 
   function toggleDay(day: string) {
     const next = new Set(collapsed)
-    next.has(day) ? next.delete(day) : next.add(day)
+    if (next.has(day)) next.delete(day)
+    else next.add(day)
     setCollapsed(next)
   }
 
@@ -438,105 +349,154 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
     <div className="space-y-4">
       {isAdmin && <OpsWindowEditor festival={festival} onChange={onFestivalChange} />}
 
-      {teams.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setTeamFilter(null)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${teamFilter === null ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
-          >
-            All teams
-          </button>
-          {teams.map(t => (
+      <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-gray-700">
+          <span className="font-semibold text-gray-900">{totals.filled}/{totals.slots}</span> slots filled
+          {totals.short > 0 && <span className="text-red-600"> · {totals.short} shift{totals.short === 1 ? '' : 's'} short</span>}
+        </p>
+        <div className="flex gap-1 bg-gray-100 rounded-full p-0.5">
+          {(['list', 'day', 'week'] as View[]).map(v => (
             <button
-              key={t.id}
-              onClick={() => setTeamFilter(t.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${teamFilter === t.id ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+              key={v}
+              onClick={() => setView(v)}
+              className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                view === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+              }`}
             >
-              {t.name}
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {teams.length > 0 && (
+          <>
+            <Pill active={teamFilter === null} onClick={() => setTeamFilter(null)}>All teams</Pill>
+            {teams.map(t => (
+              <Pill key={t.id} active={teamFilter === t.id} onClick={() => setTeamFilter(t.id)}>{t.name}</Pill>
+            ))}
+          </>
+        )}
+        <span className="w-px bg-gray-200 mx-1" />
+        <Pill active={fillFilter === null} onClick={() => setFillFilter(null)}>Any fill</Pill>
+        {(['empty', 'partial', 'full'] as Fill[]).map(f => (
+          <Pill key={f} tone={f} active={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
+            {FILL_LABEL[f]}
+          </Pill>
+        ))}
+      </div>
+
+      {view === 'day' && (
+        <div className="flex gap-1 overflow-x-auto pb-1">
+          {days.map(d => (
+            <button
+              key={d}
+              onClick={() => setFocusDay(d)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
+                focusDay === d ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              {formatDay(d)}
             </button>
           ))}
         </div>
       )}
 
-      <div className="space-y-2">
-        {days.map(day => {
-          const dayShifts = (byDay.get(day) ?? []).sort((a, b) => a.start.localeCompare(b.start))
-          const isOpen = !collapsed.has(day)
-          const outsidePublic = day < festival.start_date || day > festival.end_date
-          return (
-            <div key={day} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-              <div className="flex items-center justify-between gap-2 px-4 py-3">
-                <button onClick={() => toggleDay(day)} className="flex items-center gap-2 text-left flex-1 min-w-0">
-                  <span className={`text-gray-400 text-xs transition-transform ${isOpen ? 'rotate-90' : ''}`}>▶</span>
-                  <span className="text-sm font-medium text-gray-900">{formatDay(day)}</span>
-                  {outsidePublic && (
-                    <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">
-                      off-festival
-                    </span>
-                  )}
-                  <span className="text-xs text-gray-400">{dayShifts.length || 'no'} shift{dayShifts.length === 1 ? '' : 's'}</span>
-                </button>
-                {isAdmin && (
-                  <button
-                    onClick={() => setEditing({ form: { ...emptyForm(day), teamId: teamFilter }, shift: null })}
-                    className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 text-lg leading-none hover:bg-indigo-100 transition-colors shrink-0"
-                    title="Add a shift"
-                  >
-                    +
+      {view !== 'list' ? (
+        <ScheduleCalendar
+          view={view}
+          day={focusDay}
+          days={days}
+          shifts={visible}
+          teams={teams}
+          onOpen={s => isAdmin && setAssigning(s)}
+        />
+      ) : (
+        <div className="space-y-2">
+          {days.map(day => {
+            const dayShifts = (byDay.get(day) ?? []).sort((a, b) => a.start.localeCompare(b.start))
+            const isOpen = !collapsed.has(day)
+            const outsidePublic = day < festival.start_date || day > festival.end_date
+            const gaps = findGaps(dayShifts)
+            return (
+              <div key={day} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                <div className="flex items-center justify-between gap-2 px-4 py-3">
+                  <button onClick={() => toggleDay(day)} className="flex items-center gap-2 text-left flex-1 min-w-0">
+                    <span className={`text-gray-400 text-xs transition-transform ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+                    <span className="text-sm font-medium text-gray-900">{formatDay(day)}</span>
+                    {outsidePublic && (
+                      <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">
+                        off-festival
+                      </span>
+                    )}
+                    <span className="text-xs text-gray-400">{dayShifts.length || 'no'} shift{dayShifts.length === 1 ? '' : 's'}</span>
                   </button>
+                  {isAdmin && (
+                    <button
+                      onClick={() => setEditing({ form: { ...emptyForm(day), teamId: teamFilter }, shift: null })}
+                      className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 text-lg leading-none hover:bg-indigo-100 transition-colors shrink-0"
+                      title="Add a shift"
+                    >
+                      +
+                    </button>
+                  )}
+                </div>
+
+                {isOpen && gaps.length > 0 && (
+                  <div className="border-t border-gray-100 bg-amber-50 px-4 py-2 space-y-0.5">
+                    {gaps.map((g, i) => (
+                      <p key={i} className="text-xs text-amber-800">
+                        <span className="font-medium">{g.teamName}</span> uncovered {formatTime(g.start)} → {formatTime(g.end)}
+                      </p>
+                    ))}
+                  </div>
+                )}
+
+                {isOpen && dayShifts.length > 0 && (
+                  <ul className="border-t border-gray-100">
+                    {dayShifts.map(s => {
+                      const fill = fillLevel(s)
+                      return (
+                        <li key={s.id} className={`flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0 border-l-4 ${FILL_BORDER[fill]}`}>
+                          <span className="text-sm text-gray-500 tabular-nums shrink-0">
+                            {formatTime(s.start)}–{formatTime(s.end)}
+                          </span>
+                          <span className="text-sm text-gray-900 truncate flex-1">
+                            {shiftLabel(s)}
+                            {s.location && <span className="text-gray-400"> · {s.location}</span>}
+                          </span>
+                          {s.team_name && (
+                            <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full shrink-0 hidden sm:inline">{s.team_name}</span>
+                          )}
+                          <button
+                            onClick={() => isAdmin && setAssigning(s)}
+                            disabled={!isAdmin}
+                            title={isAdmin ? 'Assign volunteers' : undefined}
+                            className={`text-xs font-semibold tabular-nums px-2 py-1 rounded-full shrink-0 transition-all ${FILL_BADGE[fill]} ${isAdmin ? 'hover:brightness-110' : ''}`}
+                          >
+                            {s.assignments.length}/{s.capacity}
+                          </button>
+                          {isAdmin && (
+                            <div className="flex gap-1 shrink-0">
+                              <button onClick={() => setEditing({ form: formFromShift(s), shift: s })} className="px-2 py-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors">
+                                Edit
+                              </button>
+                              <button onClick={() => setDeleting(s)} className="px-2 py-1 text-xs text-gray-400 hover:text-red-600 transition-colors">
+                                ✕
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 )}
               </div>
-
-              {isOpen && dayShifts.length > 0 && (
-                <ul className="border-t border-gray-100">
-                  {dayShifts.map(s => (
-                    <li key={s.id} className="flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0">
-                      <span className="text-sm text-gray-500 tabular-nums shrink-0">
-                        {formatTime(s.start)}–{formatTime(s.end)}
-                      </span>
-                      <span className="text-sm text-gray-900 truncate flex-1">
-                        {shiftLabel(s)}
-                        {s.location && <span className="text-gray-400"> · {s.location}</span>}
-                      </span>
-                      {s.team_name && (
-                        <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full shrink-0 hidden sm:inline">{s.team_name}</span>
-                      )}
-                      <button
-                        onClick={() => isAdmin && setAssigning(s)}
-                        disabled={!isAdmin}
-                        title={isAdmin ? 'Assign volunteers' : undefined}
-                        className={`text-xs tabular-nums px-2 py-1 rounded-full shrink-0 transition-colors ${
-                          s.assignments.length >= s.capacity
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : s.assignments.length === 0
-                            ? 'bg-red-50 text-red-600'
-                            : 'bg-amber-50 text-amber-700'
-                        } ${isAdmin ? 'hover:brightness-95' : ''}`}
-                      >
-                        {s.assignments.length}/{s.capacity}
-                      </button>
-                      {isAdmin && (
-                        <div className="flex gap-1 shrink-0">
-                          <button onClick={() => setEditing({ form: formFromShift(s), shift: s })} className="px-2 py-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors">
-                            Edit
-                          </button>
-                          <button onClick={() => setDeleting(s)} className="px-2 py-1 text-xs text-gray-400 hover:text-red-600 transition-colors">
-                            ✕
-                          </button>
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      <p className="text-xs text-gray-400">
-        Shifts must fall inside the working window. Assigning volunteers comes next.
-      </p>
+            )
+          })}
+        </div>
+      )}
 
       {editing && (
         <ShiftModal
@@ -553,6 +513,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
         <AssignPanel
           shift={shifts.find(s => s.id === assigning.id) ?? assigning}
           assignable={assignable}
+          allShifts={shifts}
           onChange={updated => setShifts(shifts.map(s => (s.id === updated.id ? updated : s)))}
           onClose={() => setAssigning(null)}
         />

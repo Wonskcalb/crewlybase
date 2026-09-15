@@ -1,0 +1,144 @@
+import type { Assignable, Shift } from '../../lib/api'
+
+// ── dates ─────────────────────────────────────────────────────────────────────
+
+export function toISODate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Every day from `start` to `end` inclusive, as YYYY-MM-DD. */
+export function daysBetween(start: string, end: string): string[] {
+  const out: string[] = []
+  const cursor = new Date(`${start}T00:00`)
+  const last = new Date(`${end}T00:00`)
+  while (cursor <= last) {
+    out.push(toISODate(cursor))
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  return out
+}
+
+const DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+const SHORT_DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' })
+const TIME_FMT = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+export function formatDay(iso: string) {
+  return DAY_FMT.format(new Date(`${iso}T00:00`))
+}
+
+export function formatShortDay(iso: string) {
+  return SHORT_DAY_FMT.format(new Date(`${iso}T00:00`))
+}
+
+export function formatTime(iso: string | Date) {
+  return TIME_FMT.format(typeof iso === 'string' ? new Date(iso) : iso)
+}
+
+/** Hours since local midnight — fractional, so 09:30 is 9.5. */
+export function hoursFromMidnight(d: Date) {
+  return d.getHours() + d.getMinutes() / 60
+}
+
+export function shiftLabel(s: Shift) {
+  return s.title || s.team_name || 'Shift'
+}
+
+// ── fill level ────────────────────────────────────────────────────────────────
+
+export type Fill = 'empty' | 'partial' | 'full'
+
+export function fillLevel(s: Shift): Fill {
+  if (s.assignments.length === 0) return 'empty'
+  return s.assignments.length >= s.capacity ? 'full' : 'partial'
+}
+
+/** Saturated on purpose — the pale variants were unreadable at a glance. */
+export const FILL_BADGE: Record<Fill, string> = {
+  empty: 'bg-red-500 text-white',
+  partial: 'bg-amber-500 text-white',
+  full: 'bg-emerald-600 text-white',
+}
+
+export const FILL_BORDER: Record<Fill, string> = {
+  empty: 'border-red-500',
+  partial: 'border-amber-500',
+  full: 'border-emerald-600',
+}
+
+export const FILL_BLOCK: Record<Fill, string> = {
+  empty: 'bg-red-50 border-red-500',
+  partial: 'bg-amber-50 border-amber-500',
+  full: 'bg-emerald-50 border-emerald-600',
+}
+
+export const FILL_LABEL: Record<Fill, string> = {
+  empty: 'Empty',
+  partial: 'Partial',
+  full: 'Full',
+}
+
+// ── gaps ──────────────────────────────────────────────────────────────────────
+
+export type Gap = { teamName: string; start: Date; end: Date }
+
+/**
+ * Uncovered stretches between consecutive shifts of the same team, within one day.
+ * Computed per team — a "gap" across mixed teams would be meaningless.
+ */
+export function findGaps(dayShifts: Shift[]): Gap[] {
+  const byTeam = new Map<string, Shift[]>()
+  for (const s of dayShifts) {
+    const key = s.team_name ?? '—'
+    byTeam.set(key, [...(byTeam.get(key) ?? []), s])
+  }
+
+  const gaps: Gap[] = []
+  for (const [teamName, teamShifts] of byTeam) {
+    const sorted = [...teamShifts].sort((a, b) => a.start.localeCompare(b.start))
+    let covered = new Date(sorted[0].end)
+    for (const s of sorted.slice(1)) {
+      const start = new Date(s.start)
+      if (start > covered) gaps.push({ teamName, start: new Date(covered), end: start })
+      const end = new Date(s.end)
+      if (end > covered) covered = end
+    }
+  }
+  return gaps.sort((a, b) => a.start.getTime() - b.start.getTime())
+}
+
+// ── volunteer workload ────────────────────────────────────────────────────────
+
+export type Workload = { day: number; total: number }
+
+/**
+ * How many shifts each volunteer already has — that day and across the festival.
+ * Derived from the shifts already in memory; no extra request.
+ */
+export function workloadByApplication(shifts: Shift[], day: string): Map<number, Workload> {
+  const out = new Map<number, Workload>()
+  for (const s of shifts) {
+    const sameDay = toISODate(new Date(s.start)) === day
+    for (const a of s.assignments) {
+      const current = out.get(a.application_id) ?? { day: 0, total: 0 }
+      out.set(a.application_id, {
+        day: current.day + (sameDay ? 1 : 0),
+        total: current.total + 1,
+      })
+    }
+  }
+  return out
+}
+
+// ── team preference rank ──────────────────────────────────────────────────────
+
+/** 1-based rank of a shift's team in a volunteer's ordered choices; null if unpicked. */
+export function choiceRank(candidate: Assignable, teamId: number | null): number | null {
+  if (teamId === null) return null
+  const i = candidate.team_ids.indexOf(teamId)
+  return i === -1 ? null : i + 1
+}
+
+export function rankLabel(rank: number | null): string {
+  if (rank === null) return 'not picked'
+  return rank === 1 ? '1st choice' : rank === 2 ? '2nd choice' : rank === 3 ? '3rd choice' : `${rank}th choice`
+}
