@@ -20,7 +20,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -89,6 +89,101 @@ const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'schedule',     label: 'Schedule',  future: true },
   { id: 'messaging',    label: 'Messaging', future: true },
 ]
+
+// ── Festival switcher ─────────────────────────────────────────────────────────
+
+const SWITCHER_LIMIT = 3
+
+function FestivalSwitcher({ currentId, currentName }: { currentId: number; currentName: string }) {
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState<{ series: Series[]; coAdmin: Festival[] } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // ponytail: click-outside copied from UserMenu — extract a hook if a third dropdown shows up
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  function toggle() {
+    setOpen(o => !o)
+    if (!data) {
+      Promise.all([api.listSeries(), api.coAdminFestivals()])
+        .then(([series, coAdmin]) => setData({ series, coAdmin }))
+        .catch(() => setData({ series: [], coAdmin: [] }))
+    }
+  }
+
+  // Editions arrive newest-first; keep the top 3 plus the open one if it fell off.
+  function recent<T extends { id: number }>(items: T[]) {
+    const top = items.slice(0, SWITCHER_LIMIT)
+    const current = items.find(i => i.id === currentId)
+    return current && !top.includes(current) ? [...top, current] : top
+  }
+
+  const groups = data
+    ? [
+        ...data.series.map(s => ({ label: s.name, items: recent(s.editions) })),
+        ...(data.coAdmin.length > 0 ? [{ label: 'Co-admin', items: recent(data.coAdmin) }] : []),
+      ].filter(g => g.items.length > 0)
+    : []
+
+  return (
+    <div className="relative min-w-0" ref={ref}>
+      <button
+        onClick={toggle}
+        className="flex items-center gap-1 min-w-0 text-gray-500 hover:text-gray-800 transition-colors"
+      >
+        <span className="truncate max-w-[200px]">{currentName}</span>
+        <span className="text-xs text-gray-400 shrink-0">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div className="absolute left-0 mt-1 w-72 max-h-80 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-50">
+          {!data ? (
+            <p className="px-4 py-2.5 text-sm text-gray-400">Loading…</p>
+          ) : groups.length === 0 ? (
+            <p className="px-4 py-2.5 text-sm text-gray-400">No other festivals.</p>
+          ) : (
+            groups.map(group => (
+              <div key={group.label}>
+                <p className="px-4 pt-2 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                  {group.label}
+                </p>
+                {group.items.map(item => {
+                  const row = (
+                    <>
+                      <span className="truncate">{item.name}</span>
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full shrink-0 ${STATUS_STYLES[item.status] ?? 'bg-gray-100 text-gray-500'}`}>
+                        {item.status}
+                      </span>
+                    </>
+                  )
+                  return item.id === currentId ? (
+                    <p key={item.id} className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm bg-indigo-50 text-indigo-700 font-medium">
+                      {row}
+                    </p>
+                  ) : (
+                    <Link
+                      key={item.id}
+                      to={`/festivals/${item.id}`}
+                      onClick={() => setOpen(false)}
+                      className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                    >
+                      {row}
+                    </Link>
+                  )
+                })}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 // ── Stat card ─────────────────────────────────────────────────────────────────
 
@@ -1799,12 +1894,7 @@ export default function FestivalAdmin() {
             Dashboard
           </Link>
           <span className="text-gray-300">/</span>
-          <button
-            onClick={() => setSection('overview')}
-            className="text-gray-500 hover:text-gray-800 transition-colors truncate max-w-[200px]"
-          >
-            {festival.name}
-          </button>
+          <FestivalSwitcher currentId={festival.id} currentName={festival.name} />
           <span className="text-gray-300">/</span>
           <h1 className="text-sm font-semibold text-gray-900 shrink-0">
             {NAV_ITEMS.find(i => i.id === section)?.label}
