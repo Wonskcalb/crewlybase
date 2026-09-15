@@ -90,3 +90,23 @@ class OpsWindowOut(Schema):
     @staticmethod
     def resolve_window_end(obj) -> date:
         return obj.ops_window[1]
+
+
+class MyShiftOut(Schema):
+    id: int
+    festival_id: int
+    festival_name: str
+    team_name: str | None
+    title: str
+    start: datetime
+    end: datetime
+    location: str
+    notes: str
+
+    @staticmethod
+    def resolve_festival_name(obj) -> str:
+        return obj.festival.name
+
+    @staticmethod
+    def resolve_team_name(obj) -> str | None:
+        return obj.team.name if obj.team_id else None

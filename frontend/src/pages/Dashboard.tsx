@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
+import MySchedule from './MySchedule'
 import type { ApplicationTeamChoice, Festival, FestivalTeam, FormAnswer, FormQuestion, Series, SeriesEdition } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -49,12 +50,13 @@ function Card({ children }: { children: React.ReactNode }) {
 
 // ── Tab bar ───────────────────────────────────────────────────────────────────
 
-type Tab = 'discover' | 'applications' | 'organizer'
+type Tab = 'discover' | 'applications' | 'schedule' | 'organizer'
 
 function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'discover', label: 'Discover' },
     { id: 'applications', label: 'My applications' },
+    { id: 'schedule', label: 'My schedule' },
     { id: 'organizer', label: 'My festivals' },
   ]
   return (
@@ -910,6 +912,7 @@ export default function Dashboard() {
         {tab === 'applications' && (
           <ApplicationsTab refreshKey={applyRefreshKey} onReapplied={() => setApplyRefreshKey(k => k + 1)} />
         )}
+        {tab === 'schedule' && <MySchedule />}
         {tab === 'organizer' && <OrganizerTab />}
       </main>
     </div>

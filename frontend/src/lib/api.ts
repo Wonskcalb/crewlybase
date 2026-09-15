@@ -89,6 +89,18 @@ export type FestivalForm = {
   previous_edition_name: string | null
 }
 
+export type MyShift = {
+  id: number
+  festival_id: number
+  festival_name: string
+  team_name: string | null
+  title: string
+  start: string
+  end: string
+  location: string
+  notes: string
+}
+
 export type Assignment = {
   application_id: number
   first_name: string
@@ -324,6 +336,17 @@ export const api = {
 
   deleteShift: (shiftId: number) =>
     request<void>(`/festivals/shifts/${shiftId}`, { method: 'DELETE' }),
+
+  myShifts: () => request<MyShift[]>('/my-schedule/shifts'),
+
+  myShiftsIcs: async () => {
+    // Auth lives in a header, so the file has to be fetched and re-exposed as a blob.
+    const res = await fetch('/api/my-schedule/shifts.ics', {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    })
+    if (!res.ok) throw { status: res.status, detail: 'Could not export calendar' }
+    return URL.createObjectURL(await res.blob())
+  },
 
   listAssignable: (festivalId: number) =>
     request<Assignable[]>(`/festivals/${festivalId}/assignable`),

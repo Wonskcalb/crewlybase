@@ -1,6 +1,7 @@
 from datetime import date
 
 from django.core.exceptions import ValidationError
+from django.http import HttpResponse
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -10,6 +11,7 @@ from crewlybase.apps.scheduling.models import Shift
 from crewlybase.apps.scheduling.schemas import (
     AssignableOut,
     AssignIn,
+    MyShiftOut,
     OpsWindowIn,
     OpsWindowOut,
     ShiftIn,
@@ -17,9 +19,11 @@ from crewlybase.apps.scheduling.schemas import (
 )
 from crewlybase.apps.scheduling.services import (
     assign_volunteer,
+    build_ics,
     create_shift,
     delete_shift,
     list_assignable,
+    list_my_shifts,
     list_shifts,
     unassign_volunteer,
     update_shift,
@@ -196,3 +200,22 @@ def unassign_from_shift(request, shift_id: int, application_id: int):
         return 403, _FORBIDDEN
     unassign_volunteer(request.auth, shift, application_id)
     return 200, _reload(shift)
+
+
+# ── Volunteer's own schedule ──────────────────────────────────────────────────
+
+my_router = Router(tags=["my-schedule"], auth=BearerAuth())
+
+
+@my_router.get("/shifts", response={200: list[MyShiftOut]})
+def my_shifts(request):
+    return 200, list(list_my_shifts(request.auth))
+
+
+@my_router.get("/shifts.ics", response={200: None}, include_in_schema=False)
+def my_shifts_ics(request):
+    response = HttpResponse(
+        build_ics(list_my_shifts(request.auth)), content_type="text/calendar"
+    )
+    response["Content-Disposition"] = 'attachment; filename="crewlybase.ics"'
+    return response
