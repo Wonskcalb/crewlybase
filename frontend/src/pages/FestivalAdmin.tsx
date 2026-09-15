@@ -1948,7 +1948,7 @@ export default function FestivalAdmin() {
         </aside>
 
         <main className="flex-1 overflow-y-auto p-8">
-          <div className={(section === 'applications' && festival.status === 'REVIEWING') || section === 'schedule' ? 'max-w-3xl' : 'max-w-2xl'}>
+          <div className={section === 'schedule' ? 'max-w-none' : section === 'applications' && festival.status === 'REVIEWING' ? 'max-w-3xl' : 'max-w-2xl'}>
             {section === 'overview' && (
               <OverviewSection
                 festival={festival}

@@ -56,7 +56,13 @@ function hourRange(segments: { from: number; to: number }[]): [number, number] {
   return [Math.max(0, min), Math.min(24, Math.max(max, min + 4))]
 }
 
-function Block({ placed, offset, onClick }: { placed: Placed; offset: number; onClick: () => void }) {
+function Block({ placed, offset, selected, dimmed, onClick }: {
+  placed: Placed
+  offset: number
+  selected: boolean
+  dimmed: boolean
+  onClick: () => void
+}) {
   const { shift, from, to, clipped, lane, lanes } = placed
   const fill = fillLevel(shift)
   const short = to - from < 1.25
@@ -69,7 +75,9 @@ function Block({ placed, offset, onClick }: { placed: Placed; offset: number; on
         left: `${(lane / lanes) * 100}%`,
         width: `${100 / lanes}%`,
       }}
-      className={`absolute px-1.5 py-0.5 rounded-lg border-l-4 text-left overflow-hidden hover:brightness-95 transition-all ${FILL_BLOCK[fill]}`}
+      className={`absolute px-1.5 py-0.5 rounded-lg border-l-4 text-left overflow-hidden hover:brightness-95 transition-all ${FILL_BLOCK[fill]} ${
+        selected ? 'ring-2 ring-indigo-600 ring-offset-1 z-10' : ''
+      } ${dimmed ? 'opacity-30' : ''}`}
     >
       <span className={`block font-medium text-gray-900 truncate ${short ? 'text-[10px]' : 'text-xs'}`}>
         {shiftLabel(shift)}
@@ -102,12 +110,14 @@ function HourGutter({ from, to }: { from: number; to: number }) {
   )
 }
 
-function Column({ label, sublabel, placed, from, to, onOpen }: {
+function Column({ label, sublabel, placed, from, to, selectedId, highlighted, onOpen }: {
   label: string
   sublabel?: string
   placed: Placed[]
   from: number
   to: number
+  selectedId: number | null
+  highlighted: number | null
   onOpen: (s: Shift) => void
 }) {
   return (
@@ -121,19 +131,28 @@ function Column({ label, sublabel, placed, from, to, onOpen }: {
           <div key={i} className="absolute inset-x-0 border-t border-gray-100" style={{ top: `${i * PX_PER_HOUR}px` }} />
         ))}
         {placed.map(p => (
-          <Block key={p.shift.id} placed={p} offset={from} onClick={() => onOpen(p.shift)} />
+          <Block
+            key={p.shift.id}
+            placed={p}
+            offset={from}
+            selected={p.shift.id === selectedId}
+            dimmed={highlighted !== null && !p.shift.assignments.some(a => a.application_id === highlighted)}
+            onClick={() => onOpen(p.shift)}
+          />
         ))}
       </div>
     </div>
   )
 }
 
-export default function ScheduleCalendar({ view, day, days, shifts, teams, onOpen }: {
+export default function ScheduleCalendar({ view, day, days, shifts, teams, selectedId, highlighted, onOpen }: {
   view: 'day' | 'week'
   day: string
   days: string[]
   shifts: Shift[]
   teams: FestivalTeam[]
+  selectedId: number | null
+  highlighted: number | null
   onOpen: (s: Shift) => void
 }) {
   // ── one day, one column per team ──
@@ -174,6 +193,8 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, onOpe
                 placed={layout(items)}
                 from={from}
                 to={to}
+                selectedId={selectedId}
+                highlighted={highlighted}
                 onOpen={onOpen}
               />
             )
@@ -209,6 +230,8 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, onOpe
             placed={layout(d.items)}
             from={from}
             to={to}
+            selectedId={selectedId}
+            highlighted={highlighted}
             onOpen={onOpen}
           />
         ))}

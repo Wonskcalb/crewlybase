@@ -1,4 +1,4 @@
-import type { Assignable, Shift } from '../../lib/api'
+import type { Assignable, FestivalTeam, Shift } from '../../lib/api'
 
 // ── dates ─────────────────────────────────────────────────────────────────────
 
@@ -141,4 +141,83 @@ export function choiceRank(candidate: Assignable, teamId: number | null): number
 export function rankLabel(rank: number | null): string {
   if (rank === null) return 'not picked'
   return rank === 1 ? '1st choice' : rank === 2 ? '2nd choice' : rank === 3 ? '3rd choice' : `${rank}th choice`
+}
+
+// ── per-volunteer views ───────────────────────────────────────────────────────
+
+export function shiftsForApplication(shifts: Shift[], applicationId: number): Shift[] {
+  return shifts
+    .filter(s => s.assignments.some(a => a.application_id === applicationId))
+    .sort((a, b) => a.start.localeCompare(b.start))
+}
+
+export function durationHours(s: Shift) {
+  return (new Date(s.end).getTime() - new Date(s.start).getTime()) / 3_600_000
+}
+
+const MANY_SHIFTS_PER_DAY = 3
+const LONG_DAY_HOURS = 10
+
+/** Things worth flagging before putting this volunteer on this shift. */
+export function volunteerWarnings(
+  allShifts: Shift[],
+  applicationId: number,
+  shift: Shift,
+  rank: number | null,
+): string[] {
+  const day = toISODate(new Date(shift.start))
+  const sameDay = shiftsForApplication(allShifts, applicationId).filter(
+    s => toISODate(new Date(s.start)) === day,
+  )
+  const hours = sameDay.reduce((n, s) => n + durationHours(s), 0)
+
+  const out: string[] = []
+  if (sameDay.length >= MANY_SHIFTS_PER_DAY) out.push(`${sameDay.length} shifts this day`)
+  if (hours >= LONG_DAY_HOURS) out.push(`${Math.round(hours)}h assigned this day`)
+  if (shift.team_id !== null && rank === null) out.push("didn't pick this team")
+  return out
+}
+
+// ── festival-wide summary ─────────────────────────────────────────────────────
+
+export function coverageByTeam(shifts: Shift[], teams: FestivalTeam[]) {
+  return [...teams, { id: -1, name: 'Cross-team' } as FestivalTeam]
+    .map(t => {
+      const own = shifts.filter(s => (s.team_id ?? -1) === t.id)
+      return {
+        id: t.id,
+        name: t.name,
+        slots: own.reduce((n, s) => n + s.capacity, 0),
+        filled: own.reduce((n, s) => n + s.assignments.length, 0),
+      }
+    })
+    .filter(t => t.slots > 0)
+}
+
+/** Accepted volunteers with no shift at all — the cheapest oversight to catch. */
+export function unassignedVolunteers(shifts: Shift[], assignable: Assignable[]): Assignable[] {
+  const assigned = new Set(shifts.flatMap(s => s.assignments.map(a => a.application_id)))
+  return assignable.filter(a => !assigned.has(a.application_id))
+}
+
+export function busiestVolunteers(shifts: Shift[], limit = 5) {
+  const counts = new Map<number, { name: string; shifts: number; hours: number }>()
+  for (const s of shifts) {
+    for (const a of s.assignments) {
+      const current = counts.get(a.application_id) ?? {
+        name: `${a.first_name} ${a.last_name}`,
+        shifts: 0,
+        hours: 0,
+      }
+      counts.set(a.application_id, {
+        ...current,
+        shifts: current.shifts + 1,
+        hours: current.hours + durationHours(s),
+      })
+    }
+  }
+  return [...counts.entries()]
+    .map(([application_id, v]) => ({ application_id, ...v }))
+    .sort((a, b) => b.hours - a.hours)
+    .slice(0, limit)
 }
