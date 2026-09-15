@@ -14,6 +14,7 @@ from crewlybase.apps.festivals.services.core import (
     list_festival_series,
     list_festivals,
     rotate_access_code,
+    set_ops_window,
     transition_festival,
     update_festival,
 )
@@ -66,6 +67,7 @@ __all__ = [
     "reorder_questions",
     "reorder_teams",
     "rotate_access_code",
+    "set_ops_window",
     "transfer_ownership",
     "transition_festival",
     "unban_user",

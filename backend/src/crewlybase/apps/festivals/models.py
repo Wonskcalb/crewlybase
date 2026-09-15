@@ -1,3 +1,5 @@
+import datetime
+
 from django.contrib.auth.models import User
 from django.db import models
 
@@ -43,11 +45,22 @@ class Festival(models.Model):
     status = models.CharField(
         max_length=10, choices=FestivalStatus, default=FestivalStatus.DRAFT
     )
+    # Volunteers work outside the public dates (build-up, tear-down).
+    # Null falls back to the public dates.
+    ops_start_date = models.DateField(null=True, blank=True)
+    ops_end_date = models.DateField(null=True, blank=True)
     access_code = models.CharField(max_length=13, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         permissions = [("rotate_festival_code", "Can rotate festival access code")]
+
+    @property
+    def ops_window(self) -> tuple[datetime.date, datetime.date]:
+        return (
+            self.ops_start_date or self.start_date,
+            self.ops_end_date or self.end_date,
+        )
 
     def __str__(self):
         return self.name

@@ -20,6 +20,7 @@ class Base(Configuration):
         "crewlybase.apps.accounts",
         "crewlybase.apps.festivals",
         "crewlybase.apps.applications",
+        "crewlybase.apps.scheduling",
     ]
 
     MIDDLEWARE = [

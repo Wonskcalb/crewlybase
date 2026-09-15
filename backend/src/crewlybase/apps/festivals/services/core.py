@@ -205,3 +205,22 @@ def rotate_access_code(festival: Festival) -> Festival:
     festival.access_code = _generate_code()
     festival.save(update_fields=["access_code"])
     return festival
+
+
+def set_ops_window(
+    user: User,
+    festival: Festival,
+    ops_start_date: date | None,
+    ops_end_date: date | None,
+) -> Festival:
+    """Widen (or reset) the window volunteers actually work — build-up, tear-down."""
+    if not is_festival_admin(user, festival):
+        raise ValidationError({"festival": "You are not an admin of this festival."})
+    if ops_start_date and ops_end_date and ops_end_date < ops_start_date:
+        raise ValidationError(
+            {"ops_end_date": "ops_end_date must be on or after ops_start_date."}
+        )
+    festival.ops_start_date = ops_start_date
+    festival.ops_end_date = ops_end_date
+    festival.save(update_fields=["ops_start_date", "ops_end_date"])
+    return festival
