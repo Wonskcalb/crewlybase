@@ -277,6 +277,20 @@ def review_application(
         )
     if new_status not in (ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED):
         raise ValidationError({"application": "Status must be ACCEPTED or REJECTED."})
+    # Rejecting a banned applicant stays allowed — clearing the queue must not jam.
+    if (
+        new_status == ApplicationStatus.ACCEPTED
+        and application.applicant_id
+        in banned_user_ids_for_festival(application.festival)
+    ):
+        raise ValidationError(
+            {
+                "application": (
+                    "This person is banned from this festival series. "
+                    "Lift the ban before accepting them."
+                )
+            }
+        )
     name = application.applicant.get_full_name() or application.applicant.email
     verb = "Accepted" if new_status == ApplicationStatus.ACCEPTED else "Rejected"
     with journal(user, f"{verb} {name}", festival=application.festival):

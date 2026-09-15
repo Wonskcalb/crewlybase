@@ -23,6 +23,7 @@ from crewlybase.apps.festivals.models import (
     FormQuestion,
     SeriesRule,
 )
+from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 from crewlybase.apps.journal.models import JournalEntry
 from crewlybase.apps.scheduling.models import Assignment, Shift
 from crewlybase.apps.scheduling.services import assign_volunteer, create_shift
@@ -743,7 +744,7 @@ class Command(BaseCommand):
 
         self.stdout.write("Creating bans...")
 
-        series_list = list(FestivalSeries.objects.all())
+        series_list = list(FestivalSeries.objects.order_by("pk"))
         ban_configs = [
             (
                 series_list[0],
@@ -804,9 +805,13 @@ class Command(BaseCommand):
             festival.save(update_fields=["ops_start_date", "ops_end_date"])
 
             # Converge on a fixed roster: re-running must not keep accepting more.
+            # Banned people are not candidates at all — bans are seeded above, so
+            # the generator cannot produce an accepted-yet-banned volunteer. They
+            # stay PENDING below, which is what the admin queue flags.
             roster = list(
                 Application.objects.filter(festival=festival)
                 .exclude(status=ApplicationStatus.WITHDRAWN)
+                .exclude(applicant_id__in=banned_user_ids_for_festival(festival))
                 .order_by("pk")
                 .values_list("pk", flat=True)[:ACCEPTED_PER_FESTIVAL]
             )

@@ -199,13 +199,23 @@ def _check_assignable(
     shift: Shift,
     exclude_assignment_ids: tuple[int, ...] = (),
 ) -> None:
-    """Can this volunteer take this shift — capacity, overlap, daily cap.
+    """Can this volunteer take this shift — ban, capacity, overlap, daily cap.
 
     Shared by assigning, moving and swapping. `exclude_assignment_ids` are the
     rows about to be moved off: during a swap each side has to be judged as if
     the other had already stepped aside, or every swap looks like a clash with
     itself.
     """
+    if application.applicant_id in banned_user_ids_for_festival(shift.festival):
+        raise ValidationError(
+            {
+                "application_id": (
+                    f"{_volunteer_name(application)} is banned from this "
+                    f"festival series."
+                )
+            }
+        )
+
     live = Assignment.objects.exclude(pk__in=exclude_assignment_ids)
 
     if live.filter(shift=shift, application=application).exists():
@@ -507,6 +517,8 @@ def take_swap(user: User, assignment: Assignment) -> Assignment:
                 "assignment": "Only accepted volunteers of this festival can take a shift."
             }
         )
+    # _check_assignable below catches this too; kept here for the second person
+    # wording a volunteer should read, and to fail before taking the row lock.
     if taker.applicant_id in banned_user_ids_for_festival(festival):
         raise ValidationError({"assignment": "You are banned from this festival."})
 

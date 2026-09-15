@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import ApplicationStatus
+from crewlybase.apps.festivals.models import FestivalBan
 from crewlybase.apps.festivals.services import (
     ban_user,
     create_festival,
@@ -191,9 +192,9 @@ def test_an_overlapping_offer_is_not_shown_and_cannot_be_taken():
 @pytest.mark.django_db
 def test_a_banned_volunteer_cannot_take_a_shift():
     """
-    Given a volunteer banned from the series
+    Given a volunteer banned from the series but still marked accepted
     When they try to take an offered shift
-    Then it is refused
+    Then they are told they are banned
     """
     admin = UserFactory()
     festival = _festival(admin)
@@ -201,10 +202,37 @@ def test_a_banned_volunteer_cannot_take_a_shift():
     holder, taker = _accepted(festival, "Ada"), _accepted(festival, "Grace")
     assignment = assign_volunteer(admin, shift, holder.pk)
     offer_swap(holder.applicant, assignment, True)
-    ban_user(admin, festival, taker.applicant.pk, reason="No-show last year")
+    # The bare row rather than ban_user: its cascade rejects the taker's
+    # application, and then the earlier "not an accepted volunteer" gate fires
+    # instead of the ban wording this path exists to give.
+    FestivalBan.objects.create(
+        series=festival.series,
+        banned_user=taker.applicant,
+        banned_by=admin,
+        reason="No-show last year",
+    )
 
     with pytest.raises(ValidationError, match="banned"):
         take_swap(taker.applicant, assignment)
+
+
+@pytest.mark.django_db
+def test_banning_a_volunteer_takes_their_offer_off_the_board():
+    """
+    Given a banned volunteer who had put their shift up for grabs
+    When the ban lands
+    Then the offer goes with the assignment
+    """
+    admin = UserFactory()
+    festival = _festival(admin)
+    shift = create_shift(admin, festival, start=_dt(0, 9), end=_dt(0, 13))[0]
+    holder = _accepted(festival, "Ada")
+    assignment = assign_volunteer(admin, shift, holder.pk)
+    offer_swap(holder.applicant, assignment, True)
+
+    ban_user(admin, festival, holder.applicant.pk, reason="No-show last year")
+
+    assert Assignment.objects.filter(pk=assignment.pk).count() == 0
 
 
 @pytest.mark.django_db
