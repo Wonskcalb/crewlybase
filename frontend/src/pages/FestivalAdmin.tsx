@@ -20,6 +20,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
+import ScheduleSection from './ScheduleSection'
 import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -78,7 +79,7 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form'
+type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form' | 'schedule'
 
 const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
@@ -86,7 +87,7 @@ const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'teams',        label: 'Teams' },
   { id: 'applications', label: 'Applications' },
   { id: 'bans',         label: 'Bans' },
-  { id: 'schedule',     label: 'Schedule',  future: true },
+  { id: 'schedule',     label: 'Schedule' },
   { id: 'messaging',    label: 'Messaging', future: true },
 ]
 
@@ -1947,7 +1948,7 @@ export default function FestivalAdmin() {
         </aside>
 
         <main className="flex-1 overflow-y-auto p-8">
-          <div className={section === 'applications' && festival.status === 'REVIEWING' ? 'max-w-3xl' : 'max-w-2xl'}>
+          <div className={(section === 'applications' && festival.status === 'REVIEWING') || section === 'schedule' ? 'max-w-3xl' : 'max-w-2xl'}>
             {section === 'overview' && (
               <OverviewSection
                 festival={festival}
@@ -1995,6 +1996,14 @@ export default function FestivalAdmin() {
                 festivalId={festival.id}
                 bans={bans}
                 onUnbanned={handleUnbanned}
+              />
+            )}
+            {section === 'schedule' && (
+              <ScheduleSection
+                festival={festival}
+                teams={festivalTeams}
+                isAdmin={isAdmin}
+                onFestivalChange={setFestival}
               />
             )}
           </div>

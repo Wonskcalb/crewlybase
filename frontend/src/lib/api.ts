@@ -19,6 +19,8 @@ export type Festival = {
   end_date: string
   location: string
   status: string
+  ops_start_date: string | null
+  ops_end_date: string | null
   organizer_id: number
   created_at: string
 }
@@ -85,6 +87,29 @@ export type FestivalForm = {
   teams: FestivalTeam[]
   questions: FormQuestion[]
   previous_edition_name: string | null
+}
+
+export type Shift = {
+  id: number
+  team_id: number | null
+  team_name: string | null
+  title: string
+  start: string
+  end: string
+  capacity: number
+  location: string
+  notes: string
+}
+
+export type ShiftPayload = {
+  team_id: number | null
+  title: string
+  start: string
+  end: string
+  capacity: number
+  location: string
+  notes: string
+  repeat_until?: string | null
 }
 
 export type FormAnswer = {
@@ -273,6 +298,24 @@ export const api = {
 
   reorderTeams: (festivalId: number, ids: number[]) =>
     request<FestivalTeam[]>(`/festivals/${festivalId}/teams/order`, { method: 'PATCH', body: JSON.stringify({ ids }) }),
+
+  listShifts: (festivalId: number, teamId?: number) =>
+    request<Shift[]>(`/festivals/${festivalId}/shifts${teamId ? `?team_id=${teamId}` : ''}`),
+
+  createShift: (festivalId: number, data: ShiftPayload) =>
+    request<Shift[]>(`/festivals/${festivalId}/shifts`, { method: 'POST', body: JSON.stringify(data) }),
+
+  updateShift: (shiftId: number, data: ShiftPayload) =>
+    request<Shift>(`/festivals/shifts/${shiftId}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  deleteShift: (shiftId: number) =>
+    request<void>(`/festivals/shifts/${shiftId}`, { method: 'DELETE' }),
+
+  setOpsWindow: (festivalId: number, ops_start_date: string | null, ops_end_date: string | null) =>
+    request<{ ops_start_date: string | null; ops_end_date: string | null; window_start: string; window_end: string }>(
+      `/festivals/${festivalId}/ops-window`,
+      { method: 'PUT', body: JSON.stringify({ ops_start_date, ops_end_date }) },
+    ),
 
   devUsers: () =>
     request<{ id: number; email: string; first_name: string; last_name: string }[]>('/dev/users'),

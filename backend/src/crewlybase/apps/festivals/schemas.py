@@ -29,6 +29,8 @@ class FestivalOut(Schema):
     end_date: date
     location: str
     status: str
+    ops_start_date: date | None
+    ops_end_date: date | None
     organizer_id: int
     created_at: datetime
 
