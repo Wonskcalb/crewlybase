@@ -101,7 +101,12 @@ class OpsWindowOut(Schema):
 
 
 class MyShiftOut(Schema):
+    """Resolved from an Assignment: the volunteer acts on their row, not the shift."""
+
     id: int
+    assignment_id: int
+    open_for_swap: bool
+    swappable: bool
     festival_id: int
     festival_name: str
     team_name: str | None
@@ -112,9 +117,97 @@ class MyShiftOut(Schema):
     notes: str
 
     @staticmethod
+    def resolve_id(obj) -> int:
+        return obj.shift_id
+
+    @staticmethod
+    def resolve_assignment_id(obj) -> int:
+        return obj.pk
+
+    @staticmethod
+    def resolve_swappable(obj) -> bool:
+        from crewlybase.apps.scheduling.services import can_offer_swap
+
+        return can_offer_swap(obj.shift)
+
+    @staticmethod
+    def resolve_festival_id(obj) -> int:
+        return obj.shift.festival_id
+
+    @staticmethod
     def resolve_festival_name(obj) -> str:
-        return obj.festival.name
+        return obj.shift.festival.name
 
     @staticmethod
     def resolve_team_name(obj) -> str | None:
-        return obj.team.name if obj.team_id else None
+        return obj.shift.team.name if obj.shift.team_id else None
+
+    @staticmethod
+    def resolve_title(obj) -> str:
+        return obj.shift.title
+
+    @staticmethod
+    def resolve_start(obj):
+        return obj.shift.start
+
+    @staticmethod
+    def resolve_end(obj):
+        return obj.shift.end
+
+    @staticmethod
+    def resolve_location(obj) -> str:
+        return obj.shift.location
+
+    @staticmethod
+    def resolve_notes(obj) -> str:
+        return obj.shift.notes
+
+
+class OpenSwapOut(Schema):
+    """An offered shift, as seen by someone who could take it."""
+
+    assignment_id: int
+    shift_id: int
+    held_by: str
+    team_name: str | None
+    title: str
+    start: datetime
+    end: datetime
+    location: str
+
+    @staticmethod
+    def resolve_assignment_id(obj) -> int:
+        return obj.pk
+
+    @staticmethod
+    def resolve_shift_id(obj) -> int:
+        return obj.shift_id
+
+    @staticmethod
+    def resolve_held_by(obj) -> str:
+        user = obj.application.applicant
+        return user.get_full_name() or user.email
+
+    @staticmethod
+    def resolve_team_name(obj) -> str | None:
+        return obj.shift.team.name if obj.shift.team_id else None
+
+    @staticmethod
+    def resolve_title(obj) -> str:
+        return obj.shift.title
+
+    @staticmethod
+    def resolve_start(obj):
+        return obj.shift.start
+
+    @staticmethod
+    def resolve_end(obj):
+        return obj.shift.end
+
+    @staticmethod
+    def resolve_location(obj) -> str:
+        return obj.shift.location
+
+
+class OfferSwapIn(Schema):
+    open_for_swap: bool

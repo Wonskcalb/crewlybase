@@ -69,11 +69,24 @@ export type TeamMember = {
   joined_at: string
 }
 
+export type OpenSwap = {
+  assignment_id: number
+  shift_id: number
+  held_by: string
+  team_name: string | null
+  title: string
+  start: string
+  end: string
+  location: string
+}
+
 export type FestivalTeam = {
   id: number
   name: string
   order: number
   capacity: number
+  /** Keeps the team off the volunteer-to-volunteer swap board. */
+  swap_locked: boolean
 }
 
 export type ApplicationTeamChoice = {
@@ -110,6 +123,11 @@ export type FestivalForm = {
 
 export type MyShift = {
   id: number
+  /** The row the volunteer acts on when offering the shift up. */
+  assignment_id: number
+  open_for_swap: boolean
+  /** False when the team is locked, the freeze date passed, or it is closed. */
+  swappable: boolean
   festival_id: number
   festival_name: string
   team_name: string | null
@@ -375,8 +393,8 @@ export const api = {
   createTeam: (festivalId: number, name: string, capacity = 0) =>
     request<FestivalTeam>(`/festivals/${festivalId}/teams`, { method: 'POST', body: JSON.stringify({ name, capacity }) }),
 
-  updateTeam: (festivalId: number, teamId: number, name: string, capacity = 0) =>
-    request<FestivalTeam>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'PUT', body: JSON.stringify({ name, capacity }) }),
+  updateTeam: (festivalId: number, teamId: number, name: string, capacity = 0, swapLocked = false) =>
+    request<FestivalTeam>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'PUT', body: JSON.stringify({ name, capacity, swap_locked: swapLocked }) }),
 
   deleteTeam: (festivalId: number, teamId: number) =>
     request<void>(`/festivals/${festivalId}/teams/${teamId}`, { method: 'DELETE' }),
@@ -397,6 +415,15 @@ export const api = {
     request<void>(`/festivals/shifts/${shiftId}`, { method: 'DELETE' }),
 
   myShifts: () => request<MyShift[]>('/my-schedule/shifts'),
+
+  offerShift: (assignmentId: number, openForSwap: boolean) =>
+    request<MyShift>(`/my-schedule/assignments/${assignmentId}/offer`, { method: 'POST', body: JSON.stringify({ open_for_swap: openForSwap }) }),
+
+  openSwaps: (festivalId: number) =>
+    request<OpenSwap[]>(`/my-schedule/festivals/${festivalId}/open-swaps`),
+
+  takeShift: (assignmentId: number) =>
+    request<MyShift>(`/my-schedule/assignments/${assignmentId}/take`, { method: 'POST' }),
 
   myShiftsIcs: async () => {
     // Auth lives in a header, so the file has to be fetched and re-exposed as a blob.

@@ -128,6 +128,9 @@ class FestivalTeam(SoftDeleteModel):
     name = models.CharField(max_length=200)
     order = models.PositiveIntegerField(default=0)
     capacity = models.PositiveIntegerField(default=0)
+    # Some teams need specific training; an admin can keep them off the
+    # volunteer-to-volunteer swap board.
+    swap_locked = models.BooleanField(default=False)
 
     class Meta(SoftDeleteModel.Meta):
         constraints = [

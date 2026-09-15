@@ -470,7 +470,12 @@ def update_festival_team(
         return 404, {"detail": "Team not found."}
     try:
         return 200, update_team(
-            request.auth, festival, team, payload.name, payload.capacity
+            request.auth,
+            festival,
+            team,
+            payload.name,
+            payload.capacity,
+            payload.swap_locked,
         )
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}

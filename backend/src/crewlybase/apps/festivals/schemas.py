@@ -105,6 +105,7 @@ class TeamMemberOut(Schema):
 class FestivalTeamIn(Schema):
     name: str
     capacity: int = 0
+    swap_locked: bool = False
 
 
 class FestivalTeamOut(Schema):
@@ -112,6 +113,7 @@ class FestivalTeamOut(Schema):
     name: str
     order: int
     capacity: int
+    swap_locked: bool
 
 
 class ReorderTeamsIn(Schema):

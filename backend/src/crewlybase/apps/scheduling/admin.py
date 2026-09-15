@@ -8,7 +8,7 @@ class AssignmentInline(admin.TabularInline):
     extra = 0
     raw_id_fields = ("application",)
     readonly_fields = ("created_at",)
-    fields = ("application", "created_at")
+    fields = ("application", "open_for_swap", "created_at")
 
 
 @admin.register(Shift)
@@ -29,7 +29,7 @@ class ShiftAdmin(admin.ModelAdmin):
 
 @admin.register(Assignment)
 class AssignmentAdmin(admin.ModelAdmin):
-    list_display = ("application", "shift", "created_at")
+    list_display = ("application", "shift", "open_for_swap", "created_at")
     list_filter = ("shift__festival", "shift__team")
     search_fields = (
         "application__applicant__email",

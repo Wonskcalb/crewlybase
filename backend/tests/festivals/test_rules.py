@@ -55,6 +55,7 @@ def test_list_rules_returns_every_known_rule_unconfigured():
     assert {r["key"] for r in rules} == {
         "auto_accept_returning",
         "max_assignments_per_day",
+        "swap_freeze_days_before",
     }
     assert all(r["enabled"] is False for r in rules)
     cap = next(r for r in rules if r["key"] == "max_assignments_per_day")

@@ -13,6 +13,8 @@ from crewlybase.apps.scheduling.schemas import (
     AssignIn,
     MoveAssignmentIn,
     MyShiftOut,
+    OfferSwapIn,
+    OpenSwapOut,
     OpsWindowIn,
     OpsWindowOut,
     ShiftIn,
@@ -24,9 +26,13 @@ from crewlybase.apps.scheduling.services import (
     create_shift,
     delete_shift,
     list_assignable,
+    list_my_assignments,
     list_my_shifts,
+    list_open_swaps,
     list_shifts,
     move_assignment,
+    offer_swap,
+    take_swap,
     unassign_volunteer,
     update_shift,
 )
@@ -242,7 +248,55 @@ my_router = Router(tags=["my-schedule"], auth=BearerAuth())
 
 @my_router.get("/shifts", response={200: list[MyShiftOut]})
 def my_shifts(request):
-    return 200, list(list_my_shifts(request.auth))
+    return 200, list(list_my_assignments(request.auth))
+
+
+def _my_assignment_or_404(request, assignment_id: int):
+    return (
+        Assignment.objects.filter(pk=assignment_id)
+        .select_related(
+            "shift__team", "shift__festival__series", "application__applicant"
+        )
+        .first()
+    )
+
+
+@my_router.post(
+    "/assignments/{assignment_id}/offer",
+    response={200: MyShiftOut, 404: dict, 422: dict},
+)
+def offer_my_shift(request, assignment_id: int, payload: OfferSwapIn):
+    assignment = _my_assignment_or_404(request, assignment_id)
+    if assignment is None:
+        return 404, _NOT_FOUND
+    try:
+        return 200, offer_swap(request.auth, assignment, payload.open_for_swap)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@my_router.get(
+    "/festivals/{festival_id}/open-swaps", response={200: list[OpenSwapOut], 404: dict}
+)
+def open_swaps(request, festival_id: int):
+    festival = Festival.objects.filter(pk=festival_id).first()
+    if festival is None:
+        return 404, _NOT_FOUND
+    return 200, list_open_swaps(request.auth, festival)
+
+
+@my_router.post(
+    "/assignments/{assignment_id}/take",
+    response={200: MyShiftOut, 404: dict, 422: dict},
+)
+def take_offered_shift(request, assignment_id: int):
+    assignment = _my_assignment_or_404(request, assignment_id)
+    if assignment is None:
+        return 404, _NOT_FOUND
+    try:
+        return 200, take_swap(request.auth, assignment)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
 
 
 @my_router.get("/shifts.ics", response={200: None}, include_in_schema=False)

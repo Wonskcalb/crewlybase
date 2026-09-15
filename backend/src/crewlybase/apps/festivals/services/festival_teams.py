@@ -37,7 +37,12 @@ def create_team(
 
 
 def update_team(
-    user: User, festival: Festival, team: FestivalTeam, name: str, capacity: int = 0
+    user: User,
+    festival: Festival,
+    team: FestivalTeam,
+    name: str,
+    capacity: int = 0,
+    swap_locked: bool = False,
 ) -> FestivalTeam:
     _check_admin(user, festival)
     if (
@@ -49,7 +54,8 @@ def update_team(
     with journal(user, f"Edited team {team.name}", festival=festival):
         team.name = name
         team.capacity = capacity
-        team.save(update_fields=["name", "capacity"])
+        team.swap_locked = swap_locked
+        team.save(update_fields=["name", "capacity", "swap_locked"])
     return team
 
 

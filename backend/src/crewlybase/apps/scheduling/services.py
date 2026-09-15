@@ -2,11 +2,16 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
-from crewlybase.apps.festivals.services import is_festival_admin, rule_value
+from crewlybase.apps.festivals.services import (
+    banned_user_ids_for_festival,
+    is_festival_admin,
+    rule_value,
+)
 from crewlybase.apps.journal.services import journal
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
@@ -361,13 +366,23 @@ def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
 # ── Volunteer view ────────────────────────────────────────────────────────────
 
 
-def list_my_shifts(user: User):
-    """Every shift this user is assigned to, across all festivals, soonest first."""
+def list_my_assignments(user: User):
+    """Every shift this user is on, across all festivals, soonest first.
+
+    Assignment-shaped rather than Shift-shaped: the volunteer view now needs the
+    row's own state (is it up for grabs?) and its id, which a Shift cannot carry
+    without a second query per row.
+    """
     return (
-        Shift.objects.filter(assignments__application__applicant=user)
-        .select_related("team", "festival")
-        .order_by("start", "id")
+        Assignment.objects.filter(application__applicant=user)
+        .select_related("shift__team", "shift__festival")
+        .order_by("shift__start", "shift_id")
     )
+
+
+def list_my_shifts(user: User):
+    """The same schedule, as plain shifts — what the calendar export wants."""
+    return [a.shift for a in list_my_assignments(user)]
 
 
 def _ics_escape(text: str) -> str:
@@ -409,3 +424,111 @@ def build_ics(shifts) -> str:
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\r\n".join(lines) + "\r\n"
+
+
+# ── Volunteer-to-volunteer swaps ──────────────────────────────────────────────
+
+
+def _own_assignment(user: User, assignment: Assignment) -> Application:
+    if assignment.application.applicant_id != user.pk:
+        raise ValidationError({"assignment": "This is not your shift."})
+    return assignment.application
+
+
+def _check_swappable(shift: Shift) -> None:
+    """Gates that apply to both sides of a swap: team lock, and the freeze date."""
+    festival = shift.festival
+    if festival.status == FestivalStatus.CLOSED:
+        raise ValidationError({"festival": "This festival is closed."})
+    if shift.team_id is not None and shift.team.swap_locked:
+        raise ValidationError(
+            {"shift": f"{shift.team.name} shifts cannot be swapped between volunteers."}
+        )
+    freeze = rule_value(festival.series_id, "swap_freeze_days_before")
+    if freeze is not None:
+        deadline = festival.start_date - datetime.timedelta(days=freeze["days"])
+        if dj_tz.now().date() >= deadline:
+            raise ValidationError(
+                {"shift": f"Swaps closed on {deadline}; ask an admin instead."}
+            )
+
+
+def can_offer_swap(shift: Shift) -> bool:
+    """_check_swappable as a boolean — the UI hides the button rather than
+    letting someone press it into an error."""
+    try:
+        _check_swappable(shift)
+    except ValidationError:
+        return False
+    return True
+
+
+def offer_swap(user: User, assignment: Assignment, open_for_swap: bool) -> Assignment:
+    """The holder puts their shift up for grabs, or takes the offer back."""
+    _own_assignment(user, assignment)
+    _check_swappable(assignment.shift)
+    assignment.open_for_swap = open_for_swap
+    assignment.save(update_fields=["open_for_swap"])
+    return assignment
+
+
+def list_open_swaps(user: User, festival: Festival):
+    """Offered shifts this volunteer could actually take — the rest is noise."""
+    mine = Application.objects.filter(
+        festival=festival, applicant=user, status=ApplicationStatus.ACCEPTED
+    ).first()
+    if mine is None:
+        return []
+    offers = (
+        Assignment.objects.filter(open_for_swap=True, shift__festival=festival)
+        .exclude(application=mine)
+        .select_related("shift__team", "application__applicant")
+    )
+    takeable = []
+    for offer in offers:
+        try:
+            _check_swappable(offer.shift)
+            _check_assignable(mine, offer.shift, exclude_assignment_ids=(offer.pk,))
+        except ValidationError:
+            continue
+        takeable.append(offer)
+    return takeable
+
+
+def take_swap(user: User, assignment: Assignment) -> Assignment:
+    """Take over an offered shift. First come, first served — no approval step."""
+    festival = assignment.shift.festival
+    taker = Application.objects.filter(
+        festival=festival, applicant=user, status=ApplicationStatus.ACCEPTED
+    ).first()
+    if taker is None:
+        raise ValidationError(
+            {
+                "assignment": "Only accepted volunteers of this festival can take a shift."
+            }
+        )
+    if taker.applicant_id in banned_user_ids_for_festival(festival):
+        raise ValidationError({"assignment": "You are banned from this festival."})
+
+    with transaction.atomic():
+        # Lock the row, then re-read the flag: two volunteers clicking at once
+        # must not both walk away thinking they got it.
+        locked = Assignment.objects.select_for_update().filter(pk=assignment.pk).first()
+        if locked is None or not locked.open_for_swap:
+            raise ValidationError(
+                {"assignment": "This shift is no longer up for grabs."}
+            )
+        if locked.application_id == taker.pk:
+            raise ValidationError({"assignment": "This shift is already yours."})
+        _check_swappable(locked.shift)
+        _check_assignable(taker, locked.shift, exclude_assignment_ids=(locked.pk,))
+
+        giver = _volunteer_name(locked.application)
+        label = f"{_volunteer_name(taker)} took over from {giver} on {locked.shift}"
+        # Journalled under the festival even though a volunteer did it: an admin
+        # may well want to undo a swap they disagree with.
+        with journal(user, label, festival=festival):
+            locked.application = taker
+            locked.open_for_swap = False
+            locked.save(update_fields=["application", "open_for_swap"])
+    return locked

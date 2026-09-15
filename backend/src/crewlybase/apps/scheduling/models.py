@@ -47,6 +47,8 @@ class Assignment(SoftDeleteModel):
         "applications.Application", on_delete=models.CASCADE, related_name="assignments"
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    # The holder is giving this slot up; any eligible volunteer may take it.
+    open_for_swap = models.BooleanField(default=False)
 
     class Meta(SoftDeleteModel.Meta):
         ordering = ["created_at", "id"]

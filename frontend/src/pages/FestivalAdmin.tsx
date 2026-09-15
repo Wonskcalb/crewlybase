@@ -1501,13 +1501,14 @@ function SortableTeamRow({
 }: {
   team: FestivalTeam
   isAdmin: boolean
-  onEdit: (team: FestivalTeam, name: string, capacity: number) => Promise<void>
+  onEdit: (team: FestivalTeam, name: string, capacity: number, swapLocked: boolean) => Promise<void>
   onDelete: (team: FestivalTeam) => void
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: team.id })
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(team.name)
   const [capacity, setCapacity] = useState(team.capacity)
+  const [swapLocked, setSwapLocked] = useState(team.swap_locked)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -1515,15 +1516,19 @@ function SortableTeamRow({
   useEffect(() => { if (editing) inputRef.current?.focus() }, [editing])
 
   function cancelEdit() {
-    setEditing(false); setName(team.name); setCapacity(team.capacity); setError('')
+    setEditing(false)
+    setName(team.name); setCapacity(team.capacity); setSwapLocked(team.swap_locked)
+    setError('')
   }
 
   async function handleSave() {
     if (!name.trim()) return
-    if (name.trim() === team.name && capacity === team.capacity) { setEditing(false); return }
+    const unchanged =
+      name.trim() === team.name && capacity === team.capacity && swapLocked === team.swap_locked
+    if (unchanged) { setEditing(false); return }
     setSaving(true); setError('')
     try {
-      await onEdit(team, name.trim(), capacity)
+      await onEdit(team, name.trim(), capacity, swapLocked)
       setEditing(false)
     } catch (err: any) {
       setError(err.detail ?? 'Failed to save')
@@ -1568,6 +1573,15 @@ function SortableTeamRow({
               placeholder="0"
               className="w-20 rounded-lg border border-indigo-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
+            <label className="flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={swapLocked}
+                onChange={e => setSwapLocked(e.target.checked)}
+                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span title="Volunteers cannot hand these shifts to each other">No swaps</span>
+            </label>
             <button onClick={handleSave} disabled={saving}
               className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">
               {saving ? '…' : 'Save'}
@@ -1581,6 +1595,11 @@ function SortableTeamRow({
           <div className="flex items-center gap-2">
             <span className="text-sm text-gray-900">{team.name}</span>
             <span className="text-xs text-gray-400">{team.capacity > 0 ? `${team.capacity} spots` : 'Unlimited'}</span>
+            {team.swap_locked && (
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500" title="Volunteers cannot hand these shifts to each other">
+                no swaps
+              </span>
+            )}
           </div>
         )}
         {error && <p className="text-xs text-red-600 mt-0.5">{error}</p>}
@@ -1647,8 +1666,8 @@ function TeamsSection({ festivalId, teams, isAdmin, onTeamsChange }: {
     }
   }
 
-  async function handleEdit(team: FestivalTeam, name: string, capacity: number) {
-    const updated = await api.updateTeam(festivalId, team.id, name, capacity)
+  async function handleEdit(team: FestivalTeam, name: string, capacity: number, swapLocked: boolean) {
+    const updated = await api.updateTeam(festivalId, team.id, name, capacity, swapLocked)
     onTeamsChange(teams.map(t => t.id === team.id ? updated : t))
   }
 

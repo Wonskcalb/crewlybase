@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { MyShift } from '../lib/api'
+import type { MyShift, OpenSwap } from '../lib/api'
 import { daysBetween, formatDay, formatTime, toISODate } from './schedule/utils'
 
 function label(s: MyShift) {
@@ -11,14 +11,96 @@ function hours(s: MyShift) {
   return (new Date(s.end).getTime() - new Date(s.start).getTime()) / 3_600_000
 }
 
+// ── Swap board ────────────────────────────────────────────────────────────────
+
+function SwapBoard({ festivalId, onTaken }: {
+  festivalId: number
+  onTaken: () => void
+}) {
+  const [offers, setOffers] = useState<OpenSwap[] | null>(null)
+  const [busy, setBusy] = useState(0)
+  const [error, setError] = useState('')
+
+  // The list is already filtered server-side to shifts this volunteer could
+  // actually take, so anything shown here is takeable.
+  function load() {
+    api.openSwaps(festivalId).then(setOffers).catch(() => setOffers([]))
+  }
+  useEffect(load, [festivalId])
+
+  async function take(offer: OpenSwap) {
+    setBusy(offer.assignment_id); setError('')
+    try {
+      await api.takeShift(offer.assignment_id)
+      onTaken()
+      load()
+    } catch (err: any) {
+      setError(err?.detail ?? 'Could not take this shift.')
+      load()
+    } finally {
+      setBusy(0)
+    }
+  }
+
+  if (!offers || offers.length === 0) return null
+
+  return (
+    <div className="border border-amber-200 bg-amber-50/50 rounded-xl overflow-hidden">
+      <p className="px-4 py-2 text-xs font-semibold text-amber-900">
+        {offers.length} shift{offers.length === 1 ? '' : 's'} up for grabs
+      </p>
+      <ul className="divide-y divide-amber-100">
+        {offers.map(offer => (
+          <li key={offer.assignment_id} className="flex items-center gap-3 px-4 py-2.5">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-gray-900 truncate">
+                {offer.title || offer.team_name || 'Shift'}
+              </span>
+              <span className="block text-xs text-gray-500">
+                {formatDay(toISODate(new Date(offer.start)))} · {formatTime(offer.start)}–{formatTime(offer.end)}
+                {offer.location && ` · ${offer.location}`} · held by {offer.held_by}
+              </span>
+            </span>
+            <button
+              onClick={() => take(offer)}
+              disabled={busy === offer.assignment_id}
+              className="shrink-0 min-h-11 rounded-xl bg-amber-600 text-white px-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-40"
+            >
+              {busy === offer.assignment_id ? '…' : 'Take it'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && <p className="px-4 pb-2 text-xs text-red-600">{error}</p>}
+    </div>
+  )
+}
+
 export default function MySchedule() {
   const [shifts, setShifts] = useState<MyShift[]>([])
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
+  const [offering, setOffering] = useState(0)
+  const [error, setError] = useState('')
 
+  function load() {
+    return api.myShifts().then(setShifts)
+  }
   useEffect(() => {
-    api.myShifts().then(setShifts).finally(() => setLoading(false))
+    load().finally(() => setLoading(false))
   }, [])
+
+  async function toggleOffer(shift: MyShift) {
+    setOffering(shift.assignment_id); setError('')
+    try {
+      const updated = await api.offerShift(shift.assignment_id, !shift.open_for_swap)
+      setShifts(prev => prev.map(s => (s.assignment_id === updated.assignment_id ? updated : s)))
+    } catch (err: any) {
+      setError(err?.detail ?? 'Could not change this shift.')
+    } finally {
+      setOffering(0)
+    }
+  }
 
   async function exportIcs() {
     setExporting(true)
@@ -68,6 +150,8 @@ export default function MySchedule() {
         </button>
       </div>
 
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
       {[...byFestival.values()].map(festivalShifts => {
         const first = festivalShifts[0]
         const days = daysBetween(
@@ -77,6 +161,7 @@ export default function MySchedule() {
         return (
           <div key={first.festival_id} className="space-y-2">
             <h2 className="text-sm font-semibold text-gray-900">{first.festival_name}</h2>
+            <SwapBoard festivalId={first.festival_id} onTaken={load} />
             {days.map(day => {
               const dayShifts = festivalShifts.filter(
                 s => toISODate(new Date(s.start)) === day,
@@ -105,6 +190,20 @@ export default function MySchedule() {
                           {s.location && <span className="block text-xs text-gray-400">{s.location}</span>}
                           {s.notes && <span className="block text-xs text-gray-500 mt-0.5">{s.notes}</span>}
                         </span>
+                        {s.swappable && (
+                          <button
+                            onClick={() => toggleOffer(s)}
+                            disabled={offering === s.assignment_id}
+                            title={s.open_for_swap ? 'Keep this shift after all' : 'Offer this shift to another volunteer'}
+                            className={`ml-auto shrink-0 min-h-11 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-40 ${
+                              s.open_for_swap
+                                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                : 'border-gray-300 text-gray-500 hover:bg-gray-50'
+                            }`}
+                          >
+                            {offering === s.assignment_id ? '…' : s.open_for_swap ? 'Offered — take back' : 'Give up'}
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>

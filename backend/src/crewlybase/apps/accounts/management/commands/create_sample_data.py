@@ -928,6 +928,22 @@ class Command(BaseCommand):
                         organizer, shift, application, per_day, caps[application.pk]
                     )
 
+            # Sécurité needs training — keep it off the volunteer swap board.
+            FestivalTeam.objects.filter(festival=festival, name="Sécurité").update(
+                swap_locked=True
+            )
+
+            # A couple of volunteers put their shift up for grabs, so the swap
+            # board is not empty on a fresh install.
+            offered = list(
+                Assignment.objects.filter(
+                    shift__festival=festival, shift__team__swap_locked=False
+                ).order_by("pk")[:2]
+            )
+            Assignment.objects.filter(pk__in=[a.pk for a in offered]).update(
+                open_for_swap=True
+            )
+
             # Seeding is not a back-office action: leave no undo history behind.
             # Also what keeps the command idempotent — otherwise every re-run
             # would stack a fresh set of entries on top.
@@ -956,6 +972,7 @@ class Command(BaseCommand):
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins · "
             f"{Shift.objects.count()} shifts · "
-            f"{Assignment.objects.count()} assignments · "
+            f"{Assignment.objects.count()} assignments "
+            f"({Assignment.objects.filter(open_for_swap=True).count()} offered for swap) · "
             f"{JournalEntry.objects.count()} journal entries"
         )

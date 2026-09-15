@@ -179,8 +179,15 @@ class TeamApplicationChoiceInline(admin.TabularInline):
 
 @admin.register(FestivalTeam)
 class FestivalTeamAdmin(admin.ModelAdmin):
-    list_display = ("name", "festival", "order", "capacity", "applicant_count")
-    list_filter = ("festival__series", "festival__status")
+    list_display = (
+        "name",
+        "festival",
+        "order",
+        "capacity",
+        "swap_locked",
+        "applicant_count",
+    )
+    list_filter = ("festival__series", "festival__status", "swap_locked")
     search_fields = ("name", "festival__name", "festival__series__name")
     list_select_related = ("festival", "festival__series")
     raw_id_fields = ("festival",)

@@ -23,6 +23,17 @@ RULES: dict[str, dict] = {
         },
         "default": {"editions": 2},
     },
+    "swap_freeze_days_before": {
+        "label": "Freeze swaps before the festival",
+        "help": (
+            "Stop volunteers offering or taking each other's shifts this many "
+            "days before the festival starts, so the schedule settles."
+        ),
+        "inputs": {
+            "days": {"label": "Days before the start date", "min": 0},
+        },
+        "default": {"days": 7},
+    },
     "max_assignments_per_day": {
         "label": "Daily shift cap",
         "help": (
