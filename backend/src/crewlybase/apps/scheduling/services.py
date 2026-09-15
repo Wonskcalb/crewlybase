@@ -7,7 +7,7 @@ from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
-from crewlybase.apps.festivals.services import is_festival_admin
+from crewlybase.apps.festivals.services import is_festival_admin, rule_value
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
 MAX_REPEAT_DAYS = 60
@@ -196,6 +196,22 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
         raise ValidationError(
             {"application_id": f"Already on an overlapping shift ({clash.shift})."}
         )
+
+    cap = rule_value(festival.series_id, "max_assignments_per_day")
+    if cap is not None:
+        day = dj_tz.localtime(shift.start).date()
+        same_day = Assignment.objects.filter(
+            application=application, shift__start__date=day
+        ).count()
+        if same_day >= cap["max"]:
+            raise ValidationError(
+                {
+                    "application_id": (
+                        f"Already on {same_day} shift(s) on {day} — the series caps "
+                        f"this at {cap['max']} per day."
+                    )
+                }
+            )
 
     return Assignment.objects.create(shift=shift, application=application)
 

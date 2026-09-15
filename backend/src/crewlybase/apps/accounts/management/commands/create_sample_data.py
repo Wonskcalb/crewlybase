@@ -21,6 +21,7 @@ from crewlybase.apps.festivals.models import (
     FestivalStatus,
     FestivalTeam,
     FormQuestion,
+    SeriesRule,
 )
 from crewlybase.apps.scheduling.models import Assignment, Shift
 from crewlybase.apps.scheduling.services import assign_volunteer, create_shift
@@ -148,6 +149,10 @@ SERIES_DATA = [
     {
         "organizer_email": "organizer1@example.com",
         "name": "Électro Sauvage",
+        "rules": {
+            "auto_accept_returning": (True, {"editions": 2}),
+            "max_assignments_per_day": (True, {"max": 2}),
+        },
         "festivals": [
             {
                 "name": "Électro Sauvage 2023",
@@ -194,6 +199,9 @@ SERIES_DATA = [
     {
         "organizer_email": "organizer2@example.com",
         "name": "Solstice Sounds",
+        "rules": {
+            "max_assignments_per_day": (True, {"max": 1}),
+        },
         "festivals": [
             {
                 "name": "Solstice Sounds Winter 2024",
@@ -240,6 +248,10 @@ SERIES_DATA = [
     {
         "organizer_email": "organizer3@example.com",
         "name": "Désert Groove",
+        # Configured but switched off — the value survives for a later re-enable.
+        "rules": {
+            "auto_accept_returning": (False, {"editions": 3}),
+        },
         "festivals": [
             {
                 "name": "Désert Groove I",
@@ -354,6 +366,12 @@ class Command(BaseCommand):
                 name=series_def["name"],
                 organizer=organizer,
             )
+            for key, (enabled, value) in series_def.get("rules", {}).items():
+                SeriesRule.objects.update_or_create(
+                    series=series,
+                    key=key,
+                    defaults={"enabled": enabled, "value": value},
+                )
             for f_def in series_def["festivals"]:
                 festival, _ = Festival.objects.get_or_create(
                     name=f_def["name"],
@@ -921,6 +939,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f"  {User.objects.count()} users · "
             f"{FestivalSeries.objects.count()} series · "
+            f"{SeriesRule.objects.count()} series rules · "
             f"{Festival.objects.count()} festivals · "
             f"{FestivalTeam.objects.count()} teams · "
             f"{app_count} applications · "

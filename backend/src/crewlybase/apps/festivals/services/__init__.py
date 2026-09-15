@@ -33,6 +33,12 @@ from crewlybase.apps.festivals.services.form_questions import (
     reorder_questions,
     update_question,
 )
+from crewlybase.apps.festivals.services.rules import (
+    RULES,
+    list_rules,
+    rule_value,
+    set_rule,
+)
 from crewlybase.apps.festivals.services.team import (
     TeamMember,
     get_festival_team,
@@ -42,6 +48,7 @@ from crewlybase.apps.festivals.services.team import (
 )
 
 __all__ = [
+    "RULES",
     "TeamMember",
     "ban_user",
     "banned_user_ids_for_festival",
@@ -62,12 +69,15 @@ __all__ = [
     "list_festival_series",
     "list_festivals",
     "list_questions",
+    "list_rules",
     "list_teams",
     "remove_co_admin",
     "reorder_questions",
     "reorder_teams",
     "rotate_access_code",
+    "rule_value",
     "set_ops_window",
+    "set_rule",
     "transfer_ownership",
     "transition_festival",
     "unban_user",

@@ -13,7 +13,12 @@ from crewlybase.apps.applications.services import (
     list_festival_applications,
     review_application,
 )
-from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalSeries,
+    FestivalStatus,
+    FestivalTeam,
+)
 from crewlybase.apps.festivals.schemas import (
     AccessCodeOut,
     BanIn,
@@ -32,6 +37,8 @@ from crewlybase.apps.festivals.schemas import (
     ReorderQuestionsIn,
     ReorderTeamsIn,
     SeriesOut,
+    SeriesRuleIn,
+    SeriesRuleOut,
     TeamMemberOut,
     TransferOwnershipIn,
 )
@@ -52,11 +59,13 @@ from crewlybase.apps.festivals.services import (
     list_festival_bans,
     list_festival_series,
     list_festivals,
+    list_rules,
     list_teams,
     remove_co_admin,
     reorder_questions,
     reorder_teams,
     rotate_access_code,
+    set_rule,
     transfer_ownership,
     transition_festival,
     unban_user,
@@ -130,6 +139,44 @@ def create_edition(request, series_id: int, payload: FestivalEditionIn):
             location=payload.location,
         )
         return 201, festival
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+def _series_or_404(request, series_id: int):
+    series = FestivalSeries.objects.filter(pk=series_id).first()
+    if series is None:
+        return None, "not_found"
+    if series.organizer_id != request.auth.pk:
+        return None, "forbidden"
+    return series, None
+
+
+@router.get(
+    "/series/{series_id}/rules",
+    response={200: list[SeriesRuleOut], 403: dict, 404: dict},
+)
+def series_rules(request, series_id: int):
+    series, error = _series_or_404(request, series_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not own this festival series."}
+    return 200, list_rules(request.auth, series)
+
+
+@router.put(
+    "/series/{series_id}/rules/{key}",
+    response={200: SeriesRuleOut, 403: dict, 404: dict, 422: dict},
+)
+def update_series_rule(request, series_id: int, key: str, payload: SeriesRuleIn):
+    series, error = _series_or_404(request, series_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not own this festival series."}
+    try:
+        return 200, set_rule(request.auth, series, key, payload.enabled, payload.value)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
 

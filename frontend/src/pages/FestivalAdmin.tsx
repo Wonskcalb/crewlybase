@@ -21,7 +21,7 @@ import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -79,15 +79,16 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form' | 'schedule'
+type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form' | 'schedule' | 'rules'
 
-const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
+const NAV_ITEMS: { id: string; label: string; future?: boolean; organizerOnly?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
   { id: 'form',         label: 'Application form' },
   { id: 'teams',        label: 'Teams' },
   { id: 'applications', label: 'Applications' },
   { id: 'bans',         label: 'Bans' },
   { id: 'schedule',     label: 'Schedule' },
+  { id: 'rules',        label: 'Series rules', organizerOnly: true },
   { id: 'messaging',    label: 'Messaging', future: true },
 ]
 
@@ -1735,6 +1736,103 @@ function TeamsSection({ festivalId, teams, isAdmin, onTeamsChange }: {
   )
 }
 
+// ── Series rules section ──────────────────────────────────────────────────────
+
+function RuleRow({ seriesId, rule, onSaved }: {
+  seriesId: number
+  rule: SeriesRule
+  onSaved: (rule: SeriesRule) => void
+}) {
+  const [value, setValue] = useState(rule.value)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function save(enabled: boolean, next: Record<string, number>) {
+    setSaving(true)
+    setError('')
+    try {
+      onSaved(await api.setSeriesRule(seriesId, rule.key, { enabled, value: next }))
+    } catch (err: any) {
+      setError(err?.detail ?? 'Could not save this rule.')
+      setValue(rule.value)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={`border rounded-xl p-4 transition-colors ${rule.enabled ? 'border-indigo-200 bg-indigo-50/40' : 'border-gray-200'}`}>
+      <label className="flex items-start gap-3 cursor-pointer">
+        <input
+          type="checkbox"
+          checked={rule.enabled}
+          disabled={saving}
+          onChange={e => save(e.target.checked, value)}
+          className="mt-0.5 h-5 w-5 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+        />
+        <span>
+          <span className="block text-sm font-medium text-gray-900">{rule.label}</span>
+          <span className="block text-xs text-gray-500 mt-0.5">{rule.help}</span>
+        </span>
+      </label>
+
+      {/* Inputs stay editable while off, so a rule can be tuned before switching it on. */}
+      <div className="mt-3 pl-8 flex flex-wrap items-center gap-3">
+        {Object.entries(rule.inputs).map(([name, spec]) => (
+          <label key={name} className="flex items-center gap-2 text-xs text-gray-500">
+            {spec.label}
+            <input
+              type="number"
+              min={spec.min}
+              value={value[name] ?? spec.min}
+              disabled={saving}
+              onChange={e => setValue({ ...value, [name]: Number(e.target.value) })}
+              onBlur={() => { if (value[name] !== rule.value[name]) save(rule.enabled, value) }}
+              onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+              className="w-20 rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          </label>
+        ))}
+        {!rule.enabled && <span className="text-xs text-gray-400">Off — value kept for later.</span>}
+      </div>
+
+      {error && <p className="mt-2 pl-8 text-xs text-red-600">{error}</p>}
+    </div>
+  )
+}
+
+function RulesSection({ seriesId }: { seriesId: number }) {
+  const [rules, setRules] = useState<SeriesRule[] | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.listSeriesRules(seriesId)
+      .then(setRules)
+      .catch(err => setError(err?.detail ?? 'Could not load the series rules.'))
+  }, [seriesId])
+
+  if (error) return <p className="text-sm text-red-600">{error}</p>
+  if (!rules) return <p className="text-gray-400 text-sm">Loading…</p>
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-500">
+        These apply to every edition of this series, current and future.
+      </p>
+      <div className="space-y-3">
+        {rules.map(rule => (
+          <RuleRow
+            key={rule.key}
+            seriesId={seriesId}
+            rule={rule}
+            onSaved={saved => setRules(rs => rs!.map(r => r.key === saved.key ? saved : r))}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // ── Bans section ──────────────────────────────────────────────────────────────
 
 function BansSection({ festivalId, bans, onUnbanned }: {
@@ -1918,7 +2016,7 @@ export default function FestivalAdmin() {
             </p>
           </div>
           <nav className="space-y-0.5 px-2">
-            {NAV_ITEMS.map(item => (
+            {NAV_ITEMS.filter(item => !item.organizerOnly || isOrganizer).map(item => (
               <button
                 key={item.id}
                 onClick={() => !item.future && setSection(item.id as Section)}
@@ -1997,6 +2095,9 @@ export default function FestivalAdmin() {
                 bans={bans}
                 onUnbanned={handleUnbanned}
               />
+            )}
+            {section === 'rules' && isOrganizer && (
+              <RulesSection seriesId={festival.series_id} />
             )}
             {section === 'schedule' && (
               <ScheduleSection

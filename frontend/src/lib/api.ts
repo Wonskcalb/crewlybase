@@ -41,6 +41,16 @@ export type Series = {
   editions: SeriesEdition[]
 }
 
+export type SeriesRule = {
+  key: string
+  label: string
+  help: string
+  /** Numeric inputs the rule expects, keyed by name — drives the form. */
+  inputs: Record<string, { label: string; min: number }>
+  enabled: boolean
+  value: Record<string, number>
+}
+
 export type TeamMember = {
   user_id: number
   first_name: string
@@ -245,6 +255,12 @@ export const api = {
 
   createEdition: (seriesId: number, data: { name: string; description: string; location: string; start_date: string; end_date: string }) =>
     request<Festival>(`/festivals/series/${seriesId}/editions`, { method: 'POST', body: JSON.stringify(data) }),
+
+  listSeriesRules: (seriesId: number) =>
+    request<SeriesRule[]>(`/festivals/series/${seriesId}/rules`),
+
+  setSeriesRule: (seriesId: number, key: string, data: { enabled: boolean; value: Record<string, number> }) =>
+    request<SeriesRule>(`/festivals/series/${seriesId}/rules/${key}`, { method: 'PUT', body: JSON.stringify(data) }),
 
   coAdminFestivals: () => request<Festival[]>('/festivals/co-admin'),
 

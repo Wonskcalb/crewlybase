@@ -13,6 +13,7 @@ from crewlybase.apps.festivals.models import (
     FestivalSeries,
     FestivalTeam,
     FormQuestion,
+    SeriesRule,
 )
 from crewlybase.apps.festivals.services import (
     create_festival_edition,
@@ -47,13 +48,20 @@ class FestivalEditionAdminForm(forms.Form):
     end_date = forms.DateField(widget=forms.DateInput(attrs={"type": "date"}))
 
 
+class SeriesRuleInline(admin.TabularInline):
+    model = SeriesRule
+    extra = 0
+    fields = ("key", "enabled", "value", "updated_at")
+    readonly_fields = ("updated_at",)
+
+
 @admin.register(FestivalSeries)
 class FestivalSeriesAdmin(admin.ModelAdmin):
     list_display = ("name", "organizer", "edition_count", "ban_count", "created_at")
     search_fields = ("name", "organizer__email")
     raw_id_fields = ("organizer",)
     readonly_fields = ("created_at",)
-    inlines = (FestivalEditionInline, FestivalBanInline)
+    inlines = (FestivalEditionInline, FestivalBanInline, SeriesRuleInline)
 
     def edition_count(self, obj):
         return obj.editions.count()

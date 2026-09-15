@@ -31,6 +31,35 @@ class FestivalSeries(models.Model):
         return self.name
 
 
+class SeriesRule(models.Model):
+    """One opt-in automation for a series.
+
+    Key/value rows instead of columns on FestivalSeries: a new rule needs no
+    migration, and switching a rule off keeps `value`, so it can be switched back
+    on without retyping it. Known keys live in services/rules.py.
+    """
+
+    series = models.ForeignKey(
+        FestivalSeries, on_delete=models.CASCADE, related_name="rules"
+    )
+    key = models.CharField(max_length=50)
+    enabled = models.BooleanField(default=True)
+    value = models.JSONField(default=dict)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["key"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["series", "key"], name="unique_rule_per_series"
+            )
+        ]
+
+    def __str__(self):
+        state = "on" if self.enabled else "off"
+        return f"{self.key} @ {self.series.name} ({state})"
+
+
 class Festival(models.Model):
     series = models.ForeignKey(
         FestivalSeries,

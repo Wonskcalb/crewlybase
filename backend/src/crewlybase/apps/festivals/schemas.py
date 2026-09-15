@@ -55,6 +55,20 @@ class SeriesOut(Schema):
     editions: list[SeriesEditionOut]
 
 
+class SeriesRuleOut(Schema):
+    key: str
+    label: str
+    help: str
+    inputs: dict  # {input_name: {"label": str, "min": int}} — drives the form
+    enabled: bool
+    value: dict
+
+
+class SeriesRuleIn(Schema):
+    enabled: bool
+    value: dict
+
+
 class FestivalEditionIn(Schema):
     name: str
     description: str

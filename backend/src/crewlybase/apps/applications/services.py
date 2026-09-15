@@ -16,7 +16,10 @@ from crewlybase.apps.festivals.models import (
     FestivalTeam,
     FormQuestion,
 )
-from crewlybase.apps.festivals.services import banned_user_ids_for_festival
+from crewlybase.apps.festivals.services import (
+    banned_user_ids_for_festival,
+    rule_value,
+)
 
 
 def list_open_festivals(user: User):
@@ -102,6 +105,17 @@ def _validate_and_save_answers(
     )
 
 
+def _initial_status(user: User, festival: Festival, prior_accepted_count: int) -> str:
+    """PENDING, unless the series auto-accepts returning volunteers."""
+    rule = rule_value(festival.series_id, "auto_accept_returning")
+    if rule is None or prior_accepted_count < rule["editions"]:
+        return ApplicationStatus.PENDING
+    # A ban must never be bypassed by automation — let an admin look at it.
+    if user.pk in banned_user_ids_for_festival(festival):
+        return ApplicationStatus.PENDING
+    return ApplicationStatus.ACCEPTED
+
+
 def apply_to_festival(
     user: User,
     festival: Festival,
@@ -136,11 +150,13 @@ def apply_to_festival(
         .count()
     )
 
+    status = _initial_status(user, festival, prior_accepted_count)
+
     withdrawn = Application.objects.filter(
         festival=festival, applicant=user, status=ApplicationStatus.WITHDRAWN
     ).first()
     if withdrawn:
-        withdrawn.status = ApplicationStatus.PENDING
+        withdrawn.status = status
         withdrawn.teammate_preference = teammate_preference
         withdrawn.prior_accepted_count = prior_accepted_count
         withdrawn.save(
@@ -155,6 +171,7 @@ def apply_to_festival(
         application = Application.objects.create(
             festival=festival,
             applicant=user,
+            status=status,
             teammate_preference=teammate_preference,
             prior_accepted_count=prior_accepted_count,
         )
