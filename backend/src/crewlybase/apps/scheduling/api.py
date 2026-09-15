@@ -7,10 +7,11 @@ from ninja import Router
 from crewlybase.apps.accounts.auth import BearerAuth
 from crewlybase.apps.festivals.models import Festival
 from crewlybase.apps.festivals.services import is_festival_admin, set_ops_window
-from crewlybase.apps.scheduling.models import Shift
+from crewlybase.apps.scheduling.models import Assignment, Shift
 from crewlybase.apps.scheduling.schemas import (
     AssignableOut,
     AssignIn,
+    MoveAssignmentIn,
     MyShiftOut,
     OpsWindowIn,
     OpsWindowOut,
@@ -25,6 +26,7 @@ from crewlybase.apps.scheduling.services import (
     list_assignable,
     list_my_shifts,
     list_shifts,
+    move_assignment,
     unassign_volunteer,
     update_shift,
 )
@@ -200,6 +202,37 @@ def unassign_from_shift(request, shift_id: int, application_id: int):
         return 403, _FORBIDDEN
     unassign_volunteer(request.auth, shift, application_id)
     return 200, _reload(shift)
+
+
+@router.post(
+    "/assignments/{assignment_id}/move",
+    response={200: list[ShiftOut], 403: dict, 404: dict, 422: dict},
+)
+def move_volunteer(request, assignment_id: int, payload: MoveAssignmentIn):
+    assignment = (
+        Assignment.objects.filter(pk=assignment_id)
+        .select_related("shift__festival__series__organizer", "application__applicant")
+        .first()
+    )
+    if assignment is None:
+        return 404, _NOT_FOUND
+    if not is_festival_admin(request.auth, assignment.shift.festival):
+        return 403, _FORBIDDEN
+    target, error = _shift_or_404_admin(request, payload.target_shift_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    origin_id = assignment.shift_id
+    try:
+        move_assignment(
+            request.auth, assignment, target, payload.swap_with_application_id
+        )
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+    # Both shifts changed; returning the pair saves the client a refetch.
+    festival = target.festival
+    return 200, list(list_shifts(festival).filter(pk__in=[origin_id, target.pk]))
 
 
 # ── Volunteer's own schedule ──────────────────────────────────────────────────

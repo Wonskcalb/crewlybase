@@ -170,10 +170,11 @@ def list_assignable(festival: Festival):
     )
 
 
-def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignment:
-    festival = shift.festival
-    _check_admin(user, festival)
+def _volunteer_name(application: Application) -> str:
+    return application.applicant.get_full_name() or application.applicant.email
 
+
+def _resolve_applicant(festival: Festival, application_id: int) -> Application:
     application = Application.objects.filter(
         pk=application_id, festival=festival
     ).first()
@@ -185,20 +186,42 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
         raise ValidationError(
             {"application_id": "Only accepted applicants can be assigned."}
         )
+    return application
 
-    existing = Assignment.all_objects.filter(
-        shift=shift, application=application
-    ).first()
-    if existing is not None and existing.deleted_at is None:
+
+def _check_assignable(
+    application: Application,
+    shift: Shift,
+    exclude_assignment_ids: tuple[int, ...] = (),
+) -> None:
+    """Can this volunteer take this shift — capacity, overlap, daily cap.
+
+    Shared by assigning, moving and swapping. `exclude_assignment_ids` are the
+    rows about to be moved off: during a swap each side has to be judged as if
+    the other had already stepped aside, or every swap looks like a clash with
+    itself.
+    """
+    live = Assignment.objects.exclude(pk__in=exclude_assignment_ids)
+
+    if live.filter(shift=shift, application=application).exists():
         raise ValidationError({"application_id": "Already assigned to this shift."})
 
-    if Assignment.objects.filter(shift=shift).count() >= shift.capacity:
+    if live.filter(shift=shift).count() >= shift.capacity:
+        occupants = ", ".join(
+            _volunteer_name(a.application)
+            for a in live.filter(shift=shift).select_related("application__applicant")
+        )
         raise ValidationError(
-            {"shift": "This shift is full. Raise its capacity to add more."}
+            {
+                "shift": (
+                    f"This shift is full ({occupants}). Raise its capacity, or "
+                    f"swap with someone already on it."
+                )
+            }
         )
 
     clash = (
-        Assignment.objects.filter(
+        live.filter(
             application=application,
             shift__start__lt=shift.end,
             shift__end__gt=shift.start,
@@ -211,12 +234,10 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
             {"application_id": f"Already on an overlapping shift ({clash.shift})."}
         )
 
-    cap = rule_value(festival.series_id, "max_assignments_per_day")
+    cap = rule_value(shift.festival.series_id, "max_assignments_per_day")
     if cap is not None:
         day = dj_tz.localtime(shift.start).date()
-        same_day = Assignment.objects.filter(
-            application=application, shift__start__date=day
-        ).count()
+        same_day = live.filter(application=application, shift__start__date=day).count()
         if same_day >= cap["max"]:
             raise ValidationError(
                 {
@@ -227,15 +248,102 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
                 }
             )
 
-    name = application.applicant.get_full_name() or application.applicant.email
+
+def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignment:
+    festival = shift.festival
+    _check_admin(user, festival)
+    application = _resolve_applicant(festival, application_id)
+
+    # all_objects: a removed assignment still holds the unique (shift, applicant)
+    # slot, so it gets revived rather than duplicated.
+    existing = Assignment.all_objects.filter(
+        shift=shift, application=application
+    ).first()
+    _check_assignable(application, shift)
+
+    name = _volunteer_name(application)
     with journal(user, f"Assigned {name} to {shift}", festival=festival):
         if existing is not None:
-            # Revive rather than re-create: the unique constraint still holds the
-            # slot, and keeping the pk keeps the row's journal history usable.
+            # Reviving keeps the pk, and with it the row's journal history.
             existing.deleted_at = None
             existing.save(update_fields=["deleted_at"])
             return existing
         return Assignment.objects.create(shift=shift, application=application)
+
+
+def _clear_stale_slot(application: Application, shift: Shift, keep_pk: int) -> None:
+    """Drop a dead row holding the unique (shift, applicant) slot we are moving into.
+
+    Someone removed from a shift leaves a soft-deleted row behind; moving them
+    back onto it would hit the unique constraint. That row's history is about to
+    be superseded, so it goes for real — and outside the journal, which refuses
+    hard deletes of tracked rows mid-action.
+    """
+    Assignment.all_objects.filter(
+        shift=shift, application=application, deleted_at__isnull=False
+    ).exclude(pk=keep_pk).delete()
+
+
+def move_assignment(
+    user: User,
+    assignment: Assignment,
+    target_shift: Shift,
+    swap_with_application_id: int | None = None,
+) -> Assignment:
+    """Move a volunteer to another shift, optionally swapping with an occupant.
+
+    No cascading auto-resolution. A solver that shuffles third parties to make
+    room quietly undoes a hand-tuned schedule and is impossible to explain
+    afterwards; a swap the admin named explicitly reads clearly in the journal.
+    When the target is full, the error names its occupants so the UI can offer
+    exactly that.
+    """
+    festival = target_shift.festival
+    _check_admin(user, festival)
+    if assignment.shift.festival_id != festival.pk:
+        raise ValidationError(
+            {"target_shift_id": "Both shifts must belong to the same festival."}
+        )
+    if assignment.shift_id == target_shift.pk:
+        raise ValidationError(
+            {"target_shift_id": "This volunteer is already on that shift."}
+        )
+
+    moving = assignment.application
+    origin = assignment.shift
+
+    if swap_with_application_id is None:
+        _check_assignable(moving, target_shift, exclude_assignment_ids=(assignment.pk,))
+        _clear_stale_slot(moving, target_shift, assignment.pk)
+        label = f"Moved {_volunteer_name(moving)} to {target_shift}"
+        with journal(user, label, festival=festival):
+            assignment.shift = target_shift
+            assignment.save(update_fields=["shift"])
+        return assignment
+
+    counterpart = Assignment.objects.filter(
+        shift=target_shift, application_id=swap_with_application_id
+    ).first()
+    if counterpart is None:
+        raise ValidationError(
+            {"swap_with_application_id": "That volunteer is not on the target shift."}
+        )
+    both = (assignment.pk, counterpart.pk)
+    _check_assignable(moving, target_shift, exclude_assignment_ids=both)
+    _check_assignable(counterpart.application, origin, exclude_assignment_ids=both)
+    _clear_stale_slot(moving, target_shift, assignment.pk)
+    _clear_stale_slot(counterpart.application, origin, counterpart.pk)
+
+    label = (
+        f"Swapped {_volunteer_name(moving)} and "
+        f"{_volunteer_name(counterpart.application)}"
+    )
+    with journal(user, label, festival=festival):
+        assignment.shift = target_shift
+        assignment.save(update_fields=["shift"])
+        counterpart.shift = origin
+        counterpart.save(update_fields=["shift"])
+    return assignment
 
 
 def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
@@ -245,7 +353,7 @@ def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
     ).first()
     if assignment is None:
         return
-    name = assignment.application.applicant.get_full_name() or "volunteer"
+    name = _volunteer_name(assignment.application)
     with journal(user, f"Unassigned {name} from {shift}", festival=shift.festival):
         assignment.delete()
 

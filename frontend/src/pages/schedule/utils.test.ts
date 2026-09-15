@@ -33,7 +33,7 @@ function shift(over: Partial<Shift> & { start: string; end: string }): Shift {
 }
 
 function person(id: number) {
-  return { application_id: id, first_name: `P${id}`, last_name: 'X' }
+  return { id, application_id: id, first_name: `P${id}`, last_name: 'X' }
 }
 
 describe('fillLevel', () => {

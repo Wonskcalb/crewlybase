@@ -15,6 +15,7 @@ class ShiftIn(Schema):
 
 
 class AssignmentOut(Schema):
+    id: int  # the assignment row, not the applicant — needed to move it
     application_id: int
     first_name: str
     last_name: str
@@ -53,6 +54,13 @@ class AssignableOut(Schema):
 
 class AssignIn(Schema):
     application_id: int
+
+
+class MoveAssignmentIn(Schema):
+    target_shift_id: int
+    # Set when the target is full and the admin picked who steps out — the two
+    # trade places atomically. Left null, a full target is simply refused.
+    swap_with_application_id: int | None = None
 
 
 class ShiftOut(Schema):

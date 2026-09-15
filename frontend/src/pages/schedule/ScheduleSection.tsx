@@ -394,7 +394,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
         isAdmin={isAdmin}
         highlighted={highlighted}
         onHighlight={setHighlighted}
-        onShiftChange={updated => setShifts(shifts.map(s => (s.id === updated.id ? updated : s)))}
+        onShiftsChange={updated => setShifts(shifts.map(s => updated.find(u => u.id === s.id) ?? s))}
         onEdit={setEditing}
         onSaveForm={handleSaveForm}
         onDelete={setDeleting}

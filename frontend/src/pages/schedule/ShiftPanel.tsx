@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
-import type { Assignable, Festival, FestivalTeam, Shift } from '../../lib/api'
+import type { Assignable, Assignment, Festival, FestivalTeam, Shift } from '../../lib/api'
 import {
   busiestVolunteers,
   choiceRank,
@@ -191,6 +191,87 @@ function MemberSchedule({ allShifts, applicationId, currentShiftId }: {
 
 // ── empty state: festival-wide summary ────────────────────────────────────────
 
+// ── Move / swap picker ────────────────────────────────────────────────────────
+
+function MovePicker({ assignment, current, allShifts, busy, onMove, onCancel }: {
+  assignment: Assignment
+  current: Shift
+  allShifts: Shift[]
+  busy: boolean
+  onMove: (targetId: number, swapWith?: number) => void
+  onCancel: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<number | null>(null)
+
+  const targets = allShifts
+    .filter(s => s.id !== current.id)
+    .filter(s => `${shiftLabel(s)} ${formatDay(toISODate(new Date(s.start)))}`.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => a.start.localeCompare(b.start))
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-gray-700">
+          Move {assignment.first_name} {assignment.last_name} to…
+        </p>
+        <button onClick={onCancel} className="text-xs text-gray-400 hover:text-gray-700 shrink-0">
+          Cancel
+        </button>
+      </div>
+
+      <input
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Filter shifts"
+        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+
+      <div className="max-h-72 overflow-y-auto space-y-1">
+        {targets.length === 0 && <p className="text-xs text-gray-400 py-2">No other shift matches.</p>}
+        {targets.map(target => {
+          const full = target.assignments.length >= target.capacity
+          const open = expanded === target.id
+          return (
+            <div key={target.id} className="rounded-xl border border-gray-200 overflow-hidden">
+              <button
+                // A full target cannot simply take one more, so it opens its
+                // roster instead: the admin says who steps out.
+                onClick={() => (full ? setExpanded(open ? null : target.id) : onMove(target.id))}
+                disabled={busy}
+                className="w-full text-left px-3 py-2 min-h-11 hover:bg-gray-50 transition-colors disabled:opacity-50"
+              >
+                <span className="block text-sm text-gray-900 truncate">{shiftLabel(target)}</span>
+                <span className="block text-[11px] text-gray-400">
+                  {formatDay(toISODate(new Date(target.start)))} · {formatTime(target.start)}–{formatTime(target.end)}
+                  {' · '}
+                  <span className={full ? 'text-amber-700' : ''}>
+                    {target.assignments.length}/{target.capacity}{full ? ' — full, pick someone to swap' : ''}
+                  </span>
+                </span>
+              </button>
+              {open && (
+                <div className="border-t border-gray-100 bg-gray-50 px-3 py-1.5 space-y-1">
+                  {target.assignments.map(occupant => (
+                    <button
+                      key={occupant.id}
+                      onClick={() => onMove(target.id, occupant.application_id)}
+                      disabled={busy}
+                      className="w-full text-left text-xs text-gray-700 hover:text-indigo-700 transition-colors min-h-11 disabled:opacity-50"
+                    >
+                      ⇄ Swap with {occupant.first_name} {occupant.last_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Summary({ shifts, assignable, teams }: {
   shifts: Shift[]
   assignable: Assignable[]
@@ -255,7 +336,7 @@ function Summary({ shifts, assignable, teams }: {
 
 export default function ShiftPanel({
   shift, editing, open, allShifts, assignable, teams, festival, isAdmin,
-  highlighted, onHighlight, onShiftChange, onEdit, onSaveForm, onDelete, onClose,
+  highlighted, onHighlight, onShiftsChange, onEdit, onSaveForm, onDelete, onClose,
   onBackToOverview,
 }: {
   shift: Shift | null
@@ -268,7 +349,8 @@ export default function ShiftPanel({
   isAdmin: boolean
   highlighted: number | null
   onHighlight: (id: number | null) => void
-  onShiftChange: (s: Shift) => void
+  /** Takes a list: moving someone changes both the origin and the target. */
+  onShiftsChange: (s: Shift[]) => void
   onEdit: (e: { form: ShiftForm; isNew: boolean } | null) => void
   onSaveForm: (f: ShiftForm) => Promise<void>
   onDelete: (s: Shift) => void
@@ -278,6 +360,7 @@ export default function ShiftPanel({
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [moving, setMoving] = useState<Assignment | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => { setPicking(false); setQuery(''); setError('') }, [shift?.id])
@@ -318,12 +401,15 @@ export default function ShiftPanel({
     .map(a => ({ ...a, rank: choiceRank(a, shift.team_id) }))
     .sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99) || a.first_name.localeCompare(b.first_name))
 
-  async function run(fn: () => Promise<Shift>) {
+  async function run(fn: () => Promise<Shift | Shift[]>) {
     setBusy(true); setError('')
     try {
-      onShiftChange(await fn())
+      const result = await fn()
+      onShiftsChange(Array.isArray(result) ? result : [result])
+      return true
     } catch (err: any) {
       setError(err?.detail ?? 'Something went wrong')
+      return false
     } finally {
       setBusy(false)
     }
@@ -372,6 +458,27 @@ export default function ShiftPanel({
 
         {error && <p className="text-sm text-red-600">{error}</p>}
 
+        {moving && (
+          <div className="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3">
+            <MovePicker
+              assignment={moving}
+              current={shift}
+              allShifts={allShifts}
+              busy={busy}
+              onMove={async (targetId, swapWith) => {
+                const ok = await run(() =>
+                  api.moveAssignment(moving.id, {
+                    target_shift_id: targetId,
+                    ...(swapWith ? { swap_with_application_id: swapWith } : {}),
+                  }),
+                )
+                if (ok) setMoving(null)
+              }}
+              onCancel={() => setMoving(null)}
+            />
+          </div>
+        )}
+
         <div className="space-y-1.5">
           {shift.assignments.map(a => {
             const profile = assignable.find(c => c.application_id === a.application_id)
@@ -394,13 +501,23 @@ export default function ShiftPanel({
                     {rankLabel(rank)}
                   </span>
                   {isAdmin && (
-                    <button
-                      onClick={() => run(() => api.unassignFromShift(shift.id, a.application_id))}
-                      disabled={busy}
-                      className="text-xs text-gray-400 hover:text-red-600 transition-colors shrink-0"
-                    >
-                      ✕
-                    </button>
+                    <>
+                      <button
+                        onClick={() => { setMoving(a); setError('') }}
+                        disabled={busy}
+                        title="Move to another shift"
+                        className="text-xs text-gray-400 hover:text-indigo-600 transition-colors shrink-0"
+                      >
+                        ⇄
+                      </button>
+                      <button
+                        onClick={() => run(() => api.unassignFromShift(shift.id, a.application_id))}
+                        disabled={busy}
+                        className="text-xs text-gray-400 hover:text-red-600 transition-colors shrink-0"
+                      >
+                        ✕
+                      </button>
+                    </>
                   )}
                 </div>
                 {warnings.length > 0 && (

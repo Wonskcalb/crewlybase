@@ -121,6 +121,8 @@ export type MyShift = {
 }
 
 export type Assignment = {
+  /** The assignment row itself, not the applicant — that is what moves. */
+  id: number
   application_id: number
   first_name: string
   last_name: string
@@ -410,6 +412,9 @@ export const api = {
 
   assignToShift: (shiftId: number, applicationId: number) =>
     request<Shift>(`/festivals/shifts/${shiftId}/assignments`, { method: 'POST', body: JSON.stringify({ application_id: applicationId }) }),
+
+  moveAssignment: (assignmentId: number, data: { target_shift_id: number; swap_with_application_id?: number }) =>
+    request<Shift[]>(`/festivals/assignments/${assignmentId}/move`, { method: 'POST', body: JSON.stringify(data) }),
 
   unassignFromShift: (shiftId: number, applicationId: number) =>
     request<Shift>(`/festivals/shifts/${shiftId}/assignments/${applicationId}`, { method: 'DELETE' }),
