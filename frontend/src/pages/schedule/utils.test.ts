@@ -6,6 +6,7 @@ import {
   fillLevel,
   findGaps,
   layout,
+  priorEditionsLabel,
   volunteerWarnings,
   workloadByApplication,
 } from './utils'
@@ -174,6 +175,17 @@ describe('choiceRank', () => {
     expect(choiceRank(candidate, 4)).toBe(3)
     expect(choiceRank(candidate, 99)).toBeNull()
     expect(choiceRank(candidate, null)).toBeNull()
+  })
+})
+
+describe('priorEditionsLabel', () => {
+  it('stays silent below two editions and caps the badge at five', () => {
+    expect(priorEditionsLabel(0)).toBeNull()
+    expect(priorEditionsLabel(1)).toBeNull()
+    expect(priorEditionsLabel(2)).toBe('x2')
+    expect(priorEditionsLabel(4)).toBe('x4')
+    expect(priorEditionsLabel(5)).toBe('x5+')
+    expect(priorEditionsLabel(12)).toBe('x5+')
   })
 })
 

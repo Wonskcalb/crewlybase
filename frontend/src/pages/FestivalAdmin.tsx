@@ -18,6 +18,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { api, getUser, onMutation } from '../lib/api'
+import { priorEditionsLabel } from './schedule/utils'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
@@ -866,6 +867,7 @@ function ReviewBoard({
                 {teamApps.map(app => {
                   const thisChoice = app.team_choices.find(tc => tc.team_id === team.id)!
                   const otherChoices = app.team_choices.filter(tc => tc.team_id !== team.id)
+                  const veteran = priorEditionsLabel(app.prior_accepted_count)
                   return (
                     <div key={app.id} className={`px-4 py-3 border-b border-gray-100 last:border-0 transition-colors ${app.is_banned ? 'bg-red-50/40' : 'hover:bg-gray-50'}`}>
                       <div className="flex items-start justify-between gap-3">
@@ -877,9 +879,12 @@ function ReviewBoard({
                             <span className={`text-xs font-medium px-1.5 py-0.5 rounded-full ${thisChoice.order === 0 ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-600'}`}>
                               {ORDINAL[thisChoice.order] ?? `${thisChoice.order + 1}th`} choice
                             </span>
-                            {app.prior_accepted_count > 0 && (
-                              <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">
-                                Returning · {app.prior_accepted_count}×
+                            {veteran && (
+                              <span
+                                className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700"
+                                title={`${app.prior_accepted_count} previous editions of this series`}
+                              >
+                                {veteran}
                               </span>
                             )}
                             {app.is_banned && <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>}

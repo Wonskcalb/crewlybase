@@ -143,6 +143,18 @@ export function rankLabel(rank: number | null): string {
   return rank === 1 ? '1st choice' : rank === 2 ? '2nd choice' : rank === 3 ? '3rd choice' : `${rank}th choice`
 }
 
+/**
+ * Badge text for how many earlier editions of the series an applicant already did.
+ * Null below 2: the badge exists to make veterans pop out of a long list, and a
+ * first-timer or a one-timer is not that.
+ */
+// ponytail: capped at 5 — past that the exact number is noise at list-scan speed,
+// and the application detail view already names every edition.
+export function priorEditionsLabel(count: number): string | null {
+  if (count < 2) return null
+  return count >= 5 ? 'x5+' : `x${count}`
+}
+
 // ── per-volunteer views ───────────────────────────────────────────────────────
 
 export function shiftsForApplication(shifts: Shift[], applicationId: number): Shift[] {
