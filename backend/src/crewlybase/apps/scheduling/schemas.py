@@ -14,6 +14,47 @@ class ShiftIn(Schema):
     repeat_until: date | None = None
 
 
+class AssignmentOut(Schema):
+    application_id: int
+    first_name: str
+    last_name: str
+
+    @staticmethod
+    def resolve_first_name(obj) -> str:
+        return obj.application.applicant.first_name
+
+    @staticmethod
+    def resolve_last_name(obj) -> str:
+        return obj.application.applicant.last_name
+
+
+class AssignableOut(Schema):
+    application_id: int
+    first_name: str
+    last_name: str
+    team_ids: list[int]
+
+    @staticmethod
+    def resolve_application_id(obj) -> int:
+        return obj.pk
+
+    @staticmethod
+    def resolve_first_name(obj) -> str:
+        return obj.applicant.first_name
+
+    @staticmethod
+    def resolve_last_name(obj) -> str:
+        return obj.applicant.last_name
+
+    @staticmethod
+    def resolve_team_ids(obj) -> list[int]:
+        return [tc.team_id for tc in obj.team_choices.all()]
+
+
+class AssignIn(Schema):
+    application_id: int
+
+
 class ShiftOut(Schema):
     id: int
     team_id: int | None
@@ -24,6 +65,7 @@ class ShiftOut(Schema):
     capacity: int
     location: str
     notes: str
+    assignments: list[AssignmentOut]
 
     @staticmethod
     def resolve_team_name(obj) -> str | None:

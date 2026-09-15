@@ -89,6 +89,19 @@ export type FestivalForm = {
   previous_edition_name: string | null
 }
 
+export type Assignment = {
+  application_id: number
+  first_name: string
+  last_name: string
+}
+
+export type Assignable = {
+  application_id: number
+  first_name: string
+  last_name: string
+  team_ids: number[]
+}
+
 export type Shift = {
   id: number
   team_id: number | null
@@ -99,6 +112,7 @@ export type Shift = {
   capacity: number
   location: string
   notes: string
+  assignments: Assignment[]
 }
 
 export type ShiftPayload = {
@@ -310,6 +324,15 @@ export const api = {
 
   deleteShift: (shiftId: number) =>
     request<void>(`/festivals/shifts/${shiftId}`, { method: 'DELETE' }),
+
+  listAssignable: (festivalId: number) =>
+    request<Assignable[]>(`/festivals/${festivalId}/assignable`),
+
+  assignToShift: (shiftId: number, applicationId: number) =>
+    request<Shift>(`/festivals/shifts/${shiftId}/assignments`, { method: 'POST', body: JSON.stringify({ application_id: applicationId }) }),
+
+  unassignFromShift: (shiftId: number, applicationId: number) =>
+    request<Shift>(`/festivals/shifts/${shiftId}/assignments/${applicationId}`, { method: 'DELETE' }),
 
   setOpsWindow: (festivalId: number, ops_start_date: string | null, ops_end_date: string | null) =>
     request<{ ops_start_date: string | null; ops_end_date: string | null; window_start: string; window_end: string }>(

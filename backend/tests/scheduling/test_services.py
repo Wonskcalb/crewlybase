@@ -4,15 +4,20 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone as dj_tz
 
+from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.services import (
     create_festival,
     create_team,
     set_ops_window,
 )
+from crewlybase.apps.scheduling.models import Assignment
 from crewlybase.apps.scheduling.services import (
+    assign_volunteer,
     create_shift,
     delete_shift,
+    list_assignable,
     list_shifts,
+    unassign_volunteer,
     update_shift,
 )
 from tests.factories import UserFactory
@@ -246,3 +251,168 @@ def test_ops_window_falls_back_to_festival_dates():
     festival = _festival(user)
 
     assert festival.ops_window == (date(2026, 8, 1), date(2026, 8, 3))
+
+
+# ── Assignments ───────────────────────────────────────────────────────────────
+
+
+def _accepted(festival, status=ApplicationStatus.ACCEPTED):
+    return Application.objects.create(
+        festival=festival, applicant=UserFactory(), status=status
+    )
+
+
+@pytest.mark.django_db
+def test_assign_accepted_volunteer():
+    """
+    Given a shift with free slots and an accepted applicant
+    When an admin assigns them
+    Then the assignment is stored
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13), capacity=2)[0]
+    application = _accepted(festival)
+
+    assign_volunteer(user, shift, application.pk)
+
+    assert shift.assignments.count() == 1
+    assert list_assignable(festival).count() == 1
+
+
+@pytest.mark.django_db
+def test_assign_pending_applicant_rejected():
+    """
+    Given an applicant who has not been accepted
+    When an admin tries to assign them to a shift
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    application = _accepted(festival, status=ApplicationStatus.PENDING)
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(user, shift, application.pk)
+
+
+@pytest.mark.django_db
+def test_assign_beyond_capacity_rejected():
+    """
+    Given a shift with a single slot already taken
+    When an admin assigns a second volunteer
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13), capacity=1)[0]
+    assign_volunteer(user, shift, _accepted(festival).pk)
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(user, shift, _accepted(festival).pk)
+
+
+@pytest.mark.django_db
+def test_assign_twice_to_same_shift_rejected():
+    """
+    Given a volunteer already on a shift
+    When an admin assigns them to the same shift again
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13), capacity=5)[0]
+    application = _accepted(festival)
+    assign_volunteer(user, shift, application.pk)
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(user, shift, application.pk)
+
+
+@pytest.mark.django_db
+def test_assign_overlapping_shift_rejected():
+    """
+    Given a volunteer already on a 09:00-13:00 shift
+    When an admin assigns them to an overlapping 12:00-16:00 shift
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    morning = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    afternoon = create_shift(user, festival, start=_dt(1, 12), end=_dt(1, 16))[0]
+    application = _accepted(festival)
+    assign_volunteer(user, morning, application.pk)
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(user, afternoon, application.pk)
+
+
+@pytest.mark.django_db
+def test_assign_back_to_back_shifts_allowed():
+    """
+    Given a volunteer on a 09:00-13:00 shift
+    When an admin assigns them to a 13:00-17:00 shift
+    Then the assignment succeeds — touching edges do not overlap
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    morning = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    afternoon = create_shift(user, festival, start=_dt(1, 13), end=_dt(1, 17))[0]
+    application = _accepted(festival)
+    assign_volunteer(user, morning, application.pk)
+
+    assign_volunteer(user, afternoon, application.pk)
+
+    assert afternoon.assignments.count() == 1
+
+
+@pytest.mark.django_db
+def test_non_admin_cannot_assign():
+    """
+    Given a user who is not an admin of the festival
+    When they try to assign a volunteer
+    Then a ValidationError is raised
+    """
+    owner = UserFactory()
+    outsider = UserFactory()
+    festival = _festival(owner)
+    shift = create_shift(owner, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    application = _accepted(festival)
+
+    with pytest.raises(ValidationError):
+        assign_volunteer(outsider, shift, application.pk)
+
+
+@pytest.mark.django_db
+def test_unassign_volunteer():
+    """
+    Given a volunteer assigned to a shift
+    When an admin unassigns them
+    Then the shift has no assignments left
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    application = _accepted(festival)
+    assign_volunteer(user, shift, application.pk)
+
+    unassign_volunteer(user, shift, application.pk)
+
+    assert shift.assignments.count() == 0
+
+
+@pytest.mark.django_db
+def test_deleting_shift_drops_assignments():
+    """
+    Given a shift with an assigned volunteer
+    When the shift is deleted
+    Then its assignments are gone too
+    """
+    user = UserFactory()
+    festival = _festival(user)
+    shift = create_shift(user, festival, start=_dt(1, 9), end=_dt(1, 13))[0]
+    assign_volunteer(user, shift, _accepted(festival).pk)
+
+    delete_shift(user, shift)
+
+    assert Assignment.objects.count() == 0

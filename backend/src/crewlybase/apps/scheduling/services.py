@@ -5,9 +5,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone as dj_tz
 
+from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalTeam
 from crewlybase.apps.festivals.services import is_festival_admin
-from crewlybase.apps.scheduling.models import Shift
+from crewlybase.apps.scheduling.models import Assignment, Shift
 
 MAX_REPEAT_DAYS = 60
 
@@ -46,7 +47,11 @@ def list_shifts(
     date_from: datetime.date | None = None,
     date_to: datetime.date | None = None,
 ):
-    qs = Shift.objects.filter(festival=festival).select_related("team")
+    qs = (
+        Shift.objects.filter(festival=festival)
+        .select_related("team")
+        .prefetch_related("assignments__application__applicant")
+    )
     if team_id is not None:
         qs = qs.filter(team_id=team_id)
     if date_from is not None:
@@ -137,3 +142,62 @@ def update_shift(
 def delete_shift(user: User, shift: Shift) -> None:
     _check_admin(user, shift.festival)
     shift.delete()
+
+
+# ── Assignments ───────────────────────────────────────────────────────────────
+
+
+def list_assignable(festival: Festival):
+    """Accepted applicants — the only people who can be put on a shift."""
+    return (
+        Application.objects.filter(festival=festival, status=ApplicationStatus.ACCEPTED)
+        .select_related("applicant")
+        .prefetch_related("team_choices")
+        .order_by("applicant__first_name", "applicant__last_name")
+    )
+
+
+def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignment:
+    festival = shift.festival
+    _check_admin(user, festival)
+
+    application = Application.objects.filter(
+        pk=application_id, festival=festival
+    ).first()
+    if application is None:
+        raise ValidationError(
+            {"application_id": "Applicant not found in this festival."}
+        )
+    if application.status != ApplicationStatus.ACCEPTED:
+        raise ValidationError(
+            {"application_id": "Only accepted applicants can be assigned."}
+        )
+
+    if Assignment.objects.filter(shift=shift, application=application).exists():
+        raise ValidationError({"application_id": "Already assigned to this shift."})
+
+    if Assignment.objects.filter(shift=shift).count() >= shift.capacity:
+        raise ValidationError(
+            {"shift": "This shift is full. Raise its capacity to add more."}
+        )
+
+    clash = (
+        Assignment.objects.filter(
+            application=application,
+            shift__start__lt=shift.end,
+            shift__end__gt=shift.start,
+        )
+        .select_related("shift")
+        .first()
+    )
+    if clash is not None:
+        raise ValidationError(
+            {"application_id": f"Already on an overlapping shift ({clash.shift})."}
+        )
+
+    return Assignment.objects.create(shift=shift, application=application)
+
+
+def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
+    _check_admin(user, shift.festival)
+    Assignment.objects.filter(shift=shift, application_id=application_id).delete()

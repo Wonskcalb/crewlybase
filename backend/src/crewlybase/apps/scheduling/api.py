@@ -8,19 +8,29 @@ from crewlybase.apps.festivals.models import Festival
 from crewlybase.apps.festivals.services import is_festival_admin, set_ops_window
 from crewlybase.apps.scheduling.models import Shift
 from crewlybase.apps.scheduling.schemas import (
+    AssignableOut,
+    AssignIn,
     OpsWindowIn,
     OpsWindowOut,
     ShiftIn,
     ShiftOut,
 )
 from crewlybase.apps.scheduling.services import (
+    assign_volunteer,
     create_shift,
     delete_shift,
+    list_assignable,
     list_shifts,
+    unassign_volunteer,
     update_shift,
 )
 
 router = Router(tags=["scheduling"], auth=BearerAuth())
+
+
+def _reload(shift: Shift) -> Shift:
+    """Re-fetch with assignments prefetched so ShiftOut renders them."""
+    return list_shifts(shift.festival).get(pk=shift.pk)
 
 
 def _validation_error_detail(e: ValidationError) -> str:
@@ -86,9 +96,10 @@ def create_festival_shift(request, festival_id: int, payload: ShiftIn):
     if error == "forbidden":
         return 403, _FORBIDDEN
     try:
-        return 201, create_shift(request.auth, festival, **payload.dict())
+        created = create_shift(request.auth, festival, **payload.dict())
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+    return 201, list(list_shifts(festival).filter(pk__in=[s.pk for s in created]))
 
 
 @router.put(
@@ -103,9 +114,10 @@ def update_festival_shift(request, shift_id: int, payload: ShiftIn):
     try:
         fields = payload.dict()
         fields.pop("repeat_until", None)
-        return 200, update_shift(request.auth, shift, **fields)
+        update_shift(request.auth, shift, **fields)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+    return 200, _reload(shift)
 
 
 @router.delete(
@@ -137,3 +149,50 @@ def update_ops_window(request, festival_id: int, payload: OpsWindowIn):
         )
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Assignments ───────────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/assignable",
+    response={200: list[AssignableOut], 403: dict, 404: dict},
+)
+def festival_assignable(request, festival_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    return 200, list(list_assignable(festival))
+
+
+@router.post(
+    "/shifts/{shift_id}/assignments",
+    response={201: ShiftOut, 403: dict, 404: dict, 422: dict},
+)
+def assign_to_shift(request, shift_id: int, payload: AssignIn):
+    shift, error = _shift_or_404_admin(request, shift_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    try:
+        assign_volunteer(request.auth, shift, payload.application_id)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+    return 201, _reload(shift)
+
+
+@router.delete(
+    "/shifts/{shift_id}/assignments/{application_id}",
+    response={200: ShiftOut, 403: dict, 404: dict},
+)
+def unassign_from_shift(request, shift_id: int, application_id: int):
+    shift, error = _shift_or_404_admin(request, shift_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    unassign_volunteer(request.auth, shift, application_id)
+    return 200, _reload(shift)

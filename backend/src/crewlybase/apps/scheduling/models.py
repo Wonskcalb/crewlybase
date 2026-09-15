@@ -34,3 +34,26 @@ class Shift(models.Model):
     def __str__(self):
         label = self.title or (self.team.name if self.team_id else "Shift")
         return f"{label} — {self.start:%Y-%m-%d %H:%M}"
+
+
+class Assignment(models.Model):
+    shift = models.ForeignKey(
+        Shift, on_delete=models.CASCADE, related_name="assignments"
+    )
+    # Application, not User: carries the festival scope, ACCEPTED status,
+    # team choices and ban state for free.
+    application = models.ForeignKey(
+        "applications.Application", on_delete=models.CASCADE, related_name="assignments"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shift", "application"], name="unique_assignment_per_shift"
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.application.applicant.email} → {self.shift}"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { Festival, FestivalTeam, Shift } from '../lib/api'
+import type { Assignable, Festival, FestivalTeam, Shift } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 
 // ── date helpers ──────────────────────────────────────────────────────────────
@@ -261,6 +261,116 @@ function OpsWindowEditor({ festival, onChange }: {
   )
 }
 
+// ── assignment panel ──────────────────────────────────────────────────────────
+
+function AssignPanel({ shift, assignable, onChange, onClose }: {
+  shift: Shift
+  assignable: Assignable[]
+  onChange: (s: Shift) => void
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const assignedIds = new Set(shift.assignments.map(a => a.application_id))
+  const full = shift.assignments.length >= shift.capacity
+
+  const candidates = assignable
+    .filter(a => !assignedIds.has(a.application_id))
+    .filter(a => `${a.first_name} ${a.last_name}`.toLowerCase().includes(query.toLowerCase()))
+    // Volunteers who picked this shift's team come first.
+    .sort((a, b) => {
+      const pref = (v: Assignable) => (shift.team_id !== null && v.team_ids.includes(shift.team_id) ? 0 : 1)
+      return pref(a) - pref(b) || a.first_name.localeCompare(b.first_name)
+    })
+
+  async function run(fn: () => Promise<Shift>) {
+    setBusy(true); setError('')
+    try {
+      onChange(await fn())
+    } catch (err: any) {
+      setError(err?.detail ?? 'Something went wrong')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4 max-h-[90vh] flex flex-col">
+        <div>
+          <h2 className="text-lg font-bold text-gray-900">{shiftLabel(shift)}</h2>
+          <p className="text-sm text-gray-500">
+            {formatDay(toISODate(new Date(shift.start)))} · {formatTime(shift.start)}–{formatTime(shift.end)}
+            {shift.team_name && ` · ${shift.team_name}`}
+          </p>
+        </div>
+
+        <div className="space-y-1.5">
+          <p className="text-xs text-gray-500">
+            Assigned {shift.assignments.length}/{shift.capacity}
+          </p>
+          {shift.assignments.length === 0 ? (
+            <p className="text-sm text-gray-400">Nobody yet.</p>
+          ) : (
+            <ul className="space-y-1">
+              {shift.assignments.map(a => (
+                <li key={a.application_id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-xl px-3 py-2">
+                  <span className="text-sm text-gray-900 truncate">{a.first_name} {a.last_name}</span>
+                  <button
+                    onClick={() => run(() => api.unassignFromShift(shift.id, a.application_id))}
+                    disabled={busy}
+                    className="text-xs text-gray-400 hover:text-red-600 transition-colors shrink-0 px-2 py-1"
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <div className="flex-1 min-h-0 flex flex-col gap-2 border-t border-gray-100 pt-3">
+          <input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder={full ? 'Shift is full — raise its capacity' : 'Search accepted volunteers'}
+            disabled={full}
+            className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-50"
+          />
+          <ul className="overflow-y-auto space-y-1">
+            {candidates.length === 0 && (
+              <li className="text-sm text-gray-400 px-1 py-2">No accepted volunteer left to add.</li>
+            )}
+            {candidates.map(c => {
+              const prefers = shift.team_id !== null && c.team_ids.includes(shift.team_id)
+              return (
+                <li key={c.application_id}>
+                  <button
+                    onClick={() => run(() => api.assignToShift(shift.id, c.application_id))}
+                    disabled={busy || full}
+                    className="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-indigo-50 transition-colors disabled:opacity-40"
+                  >
+                    <span className="text-sm text-gray-900 truncate">{c.first_name} {c.last_name}</span>
+                    {prefers && <span className="text-[10px] uppercase tracking-wide text-indigo-600 shrink-0">picked this team</span>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+
+        <button onClick={onClose} className="rounded-xl border border-gray-300 text-gray-700 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors">
+          Done
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ── section ───────────────────────────────────────────────────────────────────
 
 export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange }: {
@@ -270,14 +380,18 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   onFestivalChange: (f: Festival) => void
 }) {
   const [shifts, setShifts] = useState<Shift[]>([])
+  const [assignable, setAssignable] = useState<Assignable[]>([])
   const [loading, setLoading] = useState(true)
   const [teamFilter, setTeamFilter] = useState<number | null>(null)
   const [editing, setEditing] = useState<{ form: FormState; shift: Shift | null } | null>(null)
   const [deleting, setDeleting] = useState<Shift | null>(null)
+  const [assigning, setAssigning] = useState<Shift | null>(null)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
 
   useEffect(() => {
-    api.listShifts(festival.id).then(setShifts).finally(() => setLoading(false))
+    Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
+      .then(([s, a]) => { setShifts(s); setAssignable(a) })
+      .finally(() => setLoading(false))
   }, [festival.id])
 
   const windowStart = festival.ops_start_date ?? festival.start_date
@@ -387,7 +501,20 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                       {s.team_name && (
                         <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full shrink-0 hidden sm:inline">{s.team_name}</span>
                       )}
-                      <span className="text-xs text-gray-400 shrink-0">{s.capacity} slot{s.capacity === 1 ? '' : 's'}</span>
+                      <button
+                        onClick={() => isAdmin && setAssigning(s)}
+                        disabled={!isAdmin}
+                        title={isAdmin ? 'Assign volunteers' : undefined}
+                        className={`text-xs tabular-nums px-2 py-1 rounded-full shrink-0 transition-colors ${
+                          s.assignments.length >= s.capacity
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : s.assignments.length === 0
+                            ? 'bg-red-50 text-red-600'
+                            : 'bg-amber-50 text-amber-700'
+                        } ${isAdmin ? 'hover:brightness-95' : ''}`}
+                      >
+                        {s.assignments.length}/{s.capacity}
+                      </button>
                       {isAdmin && (
                         <div className="flex gap-1 shrink-0">
                           <button onClick={() => setEditing({ form: formFromShift(s), shift: s })} className="px-2 py-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors">
@@ -419,6 +546,15 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
           windowEnd={windowEnd}
           onSave={handleSave}
           onCancel={() => setEditing(null)}
+        />
+      )}
+
+      {assigning && (
+        <AssignPanel
+          shift={shifts.find(s => s.id === assigning.id) ?? assigning}
+          assignable={assignable}
+          onChange={updated => setShifts(shifts.map(s => (s.id === updated.id ? updated : s)))}
+          onClose={() => setAssigning(null)}
         />
       )}
 
