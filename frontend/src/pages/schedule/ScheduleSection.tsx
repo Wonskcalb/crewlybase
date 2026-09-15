@@ -398,6 +398,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
         onEdit={setEditing}
         onSaveForm={handleSaveForm}
         onDelete={setDeleting}
+        onBackToOverview={() => { setSelectedId(null); setEditing(null) }}
         onClose={() => { setPanelOpen(false); setSelectedId(null); setEditing(null) }}
       />
 

@@ -256,6 +256,7 @@ function Summary({ shifts, assignable, teams }: {
 export default function ShiftPanel({
   shift, editing, open, allShifts, assignable, teams, festival, isAdmin,
   highlighted, onHighlight, onShiftChange, onEdit, onSaveForm, onDelete, onClose,
+  onBackToOverview,
 }: {
   shift: Shift | null
   editing: { form: ShiftForm; isNew: boolean } | null
@@ -272,6 +273,7 @@ export default function ShiftPanel({
   onSaveForm: (f: ShiftForm) => Promise<void>
   onDelete: (s: Shift) => void
   onClose: () => void
+  onBackToOverview: () => void
 }) {
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
@@ -335,6 +337,13 @@ export default function ShiftPanel({
   return (
     <PanelShell open={open} onClose={onClose}>
       <div className="space-y-4">
+        <button
+          onClick={onBackToOverview}
+          className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
+        >
+          ← Festival overview
+        </button>
+
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <h2 className="text-base font-bold text-gray-900 truncate">{shiftLabel(shift)}</h2>
