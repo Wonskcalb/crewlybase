@@ -38,6 +38,7 @@ def list_my_applications(user: User):
     return (
         Application.objects.filter(applicant=user)
         .select_related("festival")
+        .prefetch_related("team_choices__team")
         .order_by("-applied_at")
     )
 
@@ -184,6 +185,33 @@ def update_answers(
     return list(
         FormAnswer.objects.filter(application=application).select_related("question")
     )
+
+
+def get_application_detail(user, festival, application: Application) -> Application:
+    if festival.series.organizer_id != user.pk:
+        is_co_admin = FestivalCoAdmin.objects.filter(
+            festival=festival, user=user
+        ).exists()
+        if not is_co_admin:
+            raise ValidationError(
+                {"application": "You do not have access to this festival."}
+            )
+    if application.festival_id != festival.pk:
+        raise ValidationError(
+            {"application": "Application not found in this festival."}
+        )
+    prior = list(
+        Application.objects.filter(
+            applicant=application.applicant,
+            festival__series=festival.series,
+            status=ApplicationStatus.ACCEPTED,
+        )
+        .exclude(festival=festival)
+        .select_related("festival")
+        .order_by("festival__start_date")
+    )
+    application._prior_accepted_festivals = [a.festival.name for a in prior]
+    return application
 
 
 def withdraw_application(user: User, application: Application) -> Application:

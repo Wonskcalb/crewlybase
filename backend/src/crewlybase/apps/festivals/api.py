@@ -5,9 +5,11 @@ from crewlybase.apps.accounts.auth import BearerAuth
 from crewlybase.apps.applications.models import Application
 from crewlybase.apps.applications.schemas import (
     ApplicationAdminOut,
+    ApplicationDetailOut,
     ApplicationReviewIn,
 )
 from crewlybase.apps.applications.services import (
+    get_application_detail,
     list_festival_applications,
     review_application,
 )
@@ -649,6 +651,30 @@ def festival_applications(request, festival_id: int):
     try:
         apps = list_festival_applications(request.auth, festival)
         return 200, list(apps)
+    except ValidationError as e:
+        return 403, {"detail": _validation_error_detail(e)}
+
+
+@router.get(
+    "/{festival_id}/applications/{app_id}/detail",
+    response={200: ApplicationDetailOut, 403: dict, 404: dict},
+)
+def application_detail(request, festival_id: int, app_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    application = (
+        Application.objects.filter(pk=app_id, festival=festival)
+        .select_related("applicant__account", "festival__series")
+        .prefetch_related("team_choices__team")
+        .first()
+    )
+    if application is None:
+        return 404, {"detail": "Application not found."}
+    try:
+        return 200, get_application_detail(request.auth, festival, application)
     except ValidationError as e:
         return 403, {"detail": _validation_error_detail(e)}
 

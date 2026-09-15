@@ -20,7 +20,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { ApplicationAdmin, Ban, Festival, FestivalTeam, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, TeamMember } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -78,12 +78,13 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications' | 'bans' | 'teams'
+type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form'
 
 const NAV_ITEMS: { id: string; label: string; future?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
-  { id: 'applications', label: 'Applications' },
+  { id: 'form',         label: 'Application form' },
   { id: 'teams',        label: 'Teams' },
+  { id: 'applications', label: 'Applications' },
   { id: 'bans',         label: 'Bans' },
   { id: 'schedule',     label: 'Schedule',  future: true },
   { id: 'messaging',    label: 'Messaging', future: true },
@@ -514,6 +515,123 @@ function OverviewSection({
   )
 }
 
+// ── Application detail modal ──────────────────────────────────────────────────
+
+function ApplicationDetailModal({ festivalId, app, onClose }: {
+  festivalId: number
+  app: ApplicationAdmin
+  onClose: () => void
+}) {
+  const [detail, setDetail] = useState<ApplicationDetail | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    api.getApplicationDetail(festivalId, app.id)
+      .then(setDetail)
+      .finally(() => setLoading(false))
+  }, [festivalId, app.id])
+
+  const name = `${app.applicant.first_name} ${app.applicant.last_name}`
+
+  return (
+    <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90dvh] flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="p-5 border-b border-gray-100 flex items-center justify-between shrink-0">
+          <div>
+            <h2 className="font-semibold text-gray-900">{name}</h2>
+            <p className="text-xs text-gray-400 mt-0.5">
+              {app.applicant.age != null ? `${app.applicant.age} y/o` : ''}
+              {app.applicant.age != null && app.applicant.location ? ' · ' : ''}
+              {app.applicant.location ?? ''}
+            </p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
+        </div>
+
+        <div className="overflow-y-auto p-5 space-y-5">
+          {loading && <p className="text-sm text-gray-400">Loading…</p>}
+
+          {detail && (
+            <>
+              {/* Status & history */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${
+                  detail.status === 'ACCEPTED' ? 'bg-green-100 text-green-700'
+                  : detail.status === 'REJECTED' ? 'bg-red-100 text-red-500'
+                  : 'bg-gray-100 text-gray-600'
+                }`}>{detail.status}</span>
+                {detail.is_banned && (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded bg-red-100 text-red-600">Banned</span>
+                )}
+                {detail.prior_accepted_count > 0 && (
+                  <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-700">
+                    Returning · {detail.prior_accepted_count}×
+                  </span>
+                )}
+              </div>
+
+              {detail.prior_accepted_festivals.length > 0 && (
+                <div>
+                  <p className="text-xs font-medium text-gray-400 mb-1">Previous editions</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detail.prior_accepted_festivals.map(name => (
+                      <span key={name} className="text-xs px-2 py-0.5 rounded-full bg-green-50 text-green-700 border border-green-200">{name}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Team choices */}
+              {detail.team_choices.length > 0 && (
+                <div>
+                  <p className="text-xs font-medium text-gray-400 mb-1.5">Team preferences</p>
+                  <div className="flex flex-col gap-1">
+                    {detail.team_choices.sort((a, b) => a.order - b.order).map(tc => (
+                      <div key={tc.team_id} className="flex items-center gap-2 text-sm">
+                        <span className="text-xs text-gray-400 w-6 text-right">{tc.order + 1}.</span>
+                        <span className="text-gray-800">{tc.team_name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Teammate preference */}
+              {detail.teammate_preference && (
+                <div>
+                  <p className="text-xs font-medium text-gray-400 mb-1">Teammate preference</p>
+                  <p className="text-sm text-gray-800 italic">"{detail.teammate_preference}"</p>
+                </div>
+              )}
+
+              {/* Answers */}
+              {detail.answers.length > 0 ? (
+                <div>
+                  <p className="text-xs font-medium text-gray-400 mb-2">Application answers</p>
+                  <dl className="space-y-3">
+                    {detail.answers.map(a => (
+                      <div key={a.question_id} className="border-l-2 border-gray-100 pl-3">
+                        <dt className="text-xs font-medium text-gray-500">{a.question_text}</dt>
+                        <dd className="text-sm text-gray-800 mt-0.5">
+                          {a.answer || <em className="text-gray-400">No answer</em>}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ) : (
+                <p className="text-sm text-gray-400">No answers submitted.</p>
+              )}
+
+              <p className="text-xs text-gray-400 border-t border-gray-100 pt-3">Applied {new Date(detail.applied_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Review board ──────────────────────────────────────────────────────────────
 
 const ORDINAL = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th']
@@ -552,6 +670,7 @@ function ReviewBoard({
   const [acceptingAll, setAcceptingAll] = useState<number | null>(null)
   const [banTarget, setBanTarget] = useState<{ appId: number; userId: number; name: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [detailApp, setDetailApp] = useState<ApplicationAdmin | null>(null)
 
   async function handleReview(app: ApplicationAdmin, status: 'ACCEPTED' | 'REJECTED') {
     const updated = await api.reviewApplication(festival.id, app.id, status)
@@ -684,33 +803,39 @@ function ReviewBoard({
                             <p className="text-xs text-gray-400 mt-1 italic">"{app.teammate_preference}"</p>
                           )}
                         </div>
-                        {isOrganizer && (
-                          <div className="flex gap-2 flex-wrap justify-end shrink-0">
-                            {app.status === 'PENDING' && !app.is_banned && (
-                              <>
-                                <button onClick={() => handleReview(app, 'ACCEPTED')}
-                                  className="px-2.5 py-1 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 transition-colors">
-                                  Accept
+                        <div className="flex gap-2 flex-wrap justify-end shrink-0">
+                          <button onClick={() => setDetailApp(app)}
+                            className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors">
+                            View
+                          </button>
+                          {isOrganizer && (
+                            <>
+                              {app.status === 'PENDING' && !app.is_banned && (
+                                <>
+                                  <button onClick={() => handleReview(app, 'ACCEPTED')}
+                                    className="px-2.5 py-1 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 transition-colors">
+                                    Accept
+                                  </button>
+                                  <button onClick={() => handleReview(app, 'REJECTED')}
+                                    className="px-2.5 py-1 rounded-lg border border-red-300 text-red-600 text-xs font-medium hover:bg-red-50 transition-colors">
+                                    Reject
+                                  </button>
+                                </>
+                              )}
+                              {app.is_banned ? (
+                                <button onClick={() => handleUnban(app)}
+                                  className="px-2.5 py-1 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors">
+                                  Unban
                                 </button>
-                                <button onClick={() => handleReview(app, 'REJECTED')}
-                                  className="px-2.5 py-1 rounded-lg border border-red-300 text-red-600 text-xs font-medium hover:bg-red-50 transition-colors">
-                                  Reject
+                              ) : (
+                                <button onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}
+                                  className="px-2.5 py-1 rounded-lg border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors">
+                                  Ban
                                 </button>
-                              </>
-                            )}
-                            {app.is_banned ? (
-                              <button onClick={() => handleUnban(app)}
-                                className="px-2.5 py-1 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors">
-                                Unban
-                              </button>
-                            ) : (
-                              <button onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}
-                                className="px-2.5 py-1 rounded-lg border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors">
-                                Ban
-                              </button>
-                            )}
-                          </div>
-                        )}
+                              )}
+                            </>
+                          )}
+                        </div>
                       </div>
                     </div>
                   )
@@ -743,6 +868,7 @@ function ReviewBoard({
 
       {banTarget && <BanModal name={banTarget.name} onConfirm={handleBan} onCancel={() => setBanTarget(null)} />}
       {confirm && <ConfirmModal title={confirm.title} message={confirm.message} confirmLabel={confirm.label} onConfirm={confirm.onConfirm} onCancel={() => setConfirm(null)} />}
+      {detailApp && <ApplicationDetailModal festivalId={festival.id} app={detailApp} onClose={() => setDetailApp(null)} />}
     </div>
   )
 }
@@ -764,6 +890,7 @@ function ApplicationsSection({
   const [page, setPage] = useState(0)
   const [banTarget, setBanTarget] = useState<{ appId: number; userId: number; name: string } | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const [detailApp, setDetailApp] = useState<ApplicationAdmin | null>(null)
 
   const canView = ['OPEN', 'REVIEWING', 'CLOSED'].includes(festival.status)
 
@@ -836,7 +963,7 @@ function ApplicationsSection({
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Teams</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Applied</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Status</th>
-                  {isAdmin && <th className="px-4 py-2.5 w-20" />}
+                  <th className="px-4 py-2.5 w-28" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -877,10 +1004,14 @@ function ApplicationsSection({
                         {app.status}
                       </span>
                     </td>
-                    {isAdmin && (
-                      <td className="px-4 py-3">
-                        <div className="flex gap-2 flex-wrap justify-end">
-                          {app.is_banned ? (
+                    <td className="px-4 py-3">
+                      <div className="flex gap-2 flex-wrap justify-end">
+                        <button onClick={() => setDetailApp(app)}
+                          className="px-2.5 py-1 rounded-lg border border-gray-200 text-gray-600 text-xs font-medium hover:bg-gray-50 transition-colors">
+                          View
+                        </button>
+                        {isAdmin && (
+                          app.is_banned ? (
                             <button onClick={() => handleUnban(app)}
                               className="px-2.5 py-1 rounded-lg border border-gray-300 text-gray-500 text-xs font-medium hover:bg-gray-50 transition-colors">
                               Unban
@@ -890,10 +1021,10 @@ function ApplicationsSection({
                               className="px-2.5 py-1 rounded-lg border border-red-200 text-red-500 text-xs font-medium hover:bg-red-50 transition-colors">
                               Ban
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                          )
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -921,6 +1052,346 @@ function ApplicationsSection({
       )}
 
       {banTarget && <BanModal name={banTarget.name} onConfirm={handleBan} onCancel={() => setBanTarget(null)} />}
+      {confirm && <ConfirmModal title={confirm.title} message={confirm.message} confirmLabel={confirm.label} onConfirm={confirm.onConfirm} onCancel={() => setConfirm(null)} />}
+      {detailApp && <ApplicationDetailModal festivalId={festival.id} app={detailApp} onClose={() => setDetailApp(null)} />}
+    </div>
+  )
+}
+
+// ── Form section ──────────────────────────────────────────────────────────────
+
+const QUESTION_TYPE_LABELS: Record<string, string> = {
+  short_text: 'Short text',
+  long_text:  'Long text',
+  yes_no:     'Yes / No',
+  select:     'Single choice',
+  multi_select: 'Multiple choice',
+}
+
+const hasChoices = (type: string) => type === 'select' || type === 'multi_select'
+
+function SortableQuestionRow({
+  question, isAdmin, onEdit, onDelete,
+}: {
+  question: FormQuestion
+  isAdmin: boolean
+  onEdit: (q: FormQuestion, text: string, type: string, choices: string[], required: boolean) => Promise<void>
+  onDelete: (q: FormQuestion) => void
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: question.id })
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(question.text)
+  const [type, setType] = useState(question.type)
+  const [choicesRaw, setChoicesRaw] = useState(question.choices.join('\n'))
+  const [required, setRequired] = useState(question.required)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => { if (editing) inputRef.current?.focus() }, [editing])
+
+  function cancelEdit() {
+    setEditing(false)
+    setText(question.text); setType(question.type)
+    setChoicesRaw(question.choices.join('\n')); setRequired(question.required)
+    setError('')
+  }
+
+  async function handleSave() {
+    if (!text.trim()) return
+    const choices = hasChoices(type) ? choicesRaw.split('\n').map(s => s.trim()).filter(Boolean) : []
+    setSaving(true); setError('')
+    try {
+      await onEdit(question, text.trim(), type, choices, required)
+      setEditing(false)
+    } catch (err: any) {
+      setError(err.detail ?? 'Failed to save')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 }
+
+  return (
+    <div ref={setNodeRef} style={style} className="py-3 border-b border-gray-100 last:border-0">
+      {editing ? (
+        <div className="space-y-2">
+          <input
+            ref={inputRef}
+            value={text}
+            onChange={e => { setText(e.target.value); setError('') }}
+            placeholder="Question text"
+            className="w-full rounded-lg border border-indigo-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <div className="flex items-center gap-3 flex-wrap">
+            <select
+              value={type}
+              onChange={e => setType(e.target.value as FormQuestion['type'])}
+              className="rounded-lg border border-gray-300 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              {Object.entries(QUESTION_TYPE_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer">
+              <input type="checkbox" checked={required} onChange={e => setRequired(e.target.checked)} className="rounded" />
+              Required
+            </label>
+          </div>
+          {hasChoices(type) && (
+            <textarea
+              value={choicesRaw}
+              onChange={e => setChoicesRaw(e.target.value)}
+              placeholder="One choice per line"
+              rows={3}
+              className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          )}
+          {error && <p className="text-xs text-red-600">{error}</p>}
+          <div className="flex gap-3">
+            <button onClick={handleSave} disabled={saving}
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50">
+              {saving ? '…' : 'Save'}
+            </button>
+            <button onClick={cancelEdit}
+              className="text-xs font-medium text-gray-400 hover:text-gray-600">
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-start gap-3">
+          {isAdmin && (
+            <button
+              {...attributes} {...listeners}
+              className="text-gray-300 hover:text-gray-500 cursor-grab active:cursor-grabbing touch-none p-1 mt-0.5"
+              aria-label="Drag to reorder"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                <circle cx="5" cy="4" r="1.5"/><circle cx="5" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>
+                <circle cx="11" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="11" cy="12" r="1.5"/>
+              </svg>
+            </button>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="text-sm text-gray-900">{question.text}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-xs text-gray-400">{QUESTION_TYPE_LABELS[question.type]}</span>
+              {question.required && <span className="text-xs text-red-400">Required</span>}
+              {hasChoices(question.type) && question.choices.length > 0 && (
+                <span className="text-xs text-gray-400">— {question.choices.join(', ')}</span>
+              )}
+            </div>
+          </div>
+          {isAdmin && (
+            <div className="flex items-center gap-3 shrink-0">
+              <button onClick={() => setEditing(true)}
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+                Edit
+              </button>
+              <button onClick={() => onDelete(question)}
+                className="text-xs font-medium text-red-500 hover:text-red-700 transition-colors">
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function FormSection({ festivalId, festivalStatus, isAdmin, form }: {
+  festivalId: number
+  festivalStatus: string
+  isAdmin: boolean
+  form: FestivalForm | null
+}) {
+  const [questions, setQuestions] = useState<FormQuestion[]>(form?.questions ?? [])
+  const [newText, setNewText] = useState('')
+  const [newType, setNewType] = useState('short_text')
+  const [newChoicesRaw, setNewChoicesRaw] = useState('')
+  const [newRequired, setNewRequired] = useState(true)
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
+  const [copyLoading, setCopyLoading] = useState(false)
+  const [copyError, setCopyError] = useState('')
+  const [confirm, setConfirm] = useState<Confirm | null>(null)
+  const locked = festivalStatus !== 'DRAFT'
+
+  useEffect(() => { setQuestions(form?.questions ?? []) }, [form])
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } }),
+  )
+
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+    const oldIndex = questions.findIndex(q => q.id === active.id)
+    const newIndex = questions.findIndex(q => q.id === over.id)
+    const reordered = arrayMove(questions, oldIndex, newIndex)
+    setQuestions(reordered)
+    try {
+      const updated = await api.reorderQuestions(festivalId, reordered.map(q => q.id))
+      setQuestions(updated)
+    } catch {
+      setQuestions(questions)
+    }
+  }
+
+  async function handleAdd() {
+    if (!newText.trim()) return
+    const choices = hasChoices(newType) ? newChoicesRaw.split('\n').map(s => s.trim()).filter(Boolean) : []
+    setAdding(true); setAddError('')
+    try {
+      const q = await api.createQuestion(festivalId, { text: newText.trim(), type: newType, choices, required: newRequired })
+      setQuestions(prev => [...prev, q])
+      setNewText(''); setNewType('short_text'); setNewChoicesRaw(''); setNewRequired(true)
+    } catch (err: any) {
+      setAddError(err.detail ?? 'Failed to add question')
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  async function handleEdit(q: FormQuestion, text: string, type: string, choices: string[], required: boolean) {
+    const updated = await api.updateQuestion(festivalId, q.id, { text, type, choices, required })
+    setQuestions(prev => prev.map(x => x.id === updated.id ? updated : x))
+  }
+
+  function handleDelete(q: FormQuestion) {
+    setConfirm({
+      title: 'Delete question',
+      message: `Delete "${q.text}"? All existing answers will be lost.`,
+      label: 'Delete',
+      onConfirm: async () => {
+        await api.deleteQuestion(festivalId, q.id)
+        setQuestions(prev => prev.filter(x => x.id !== q.id))
+        setConfirm(null)
+      },
+    })
+  }
+
+  async function handleCopy(overwrite = false) {
+    setCopyLoading(true); setCopyError('')
+    try {
+      const qs = await api.copyQuestionsFromPrevious(festivalId, overwrite)
+      setQuestions(qs)
+    } catch (err: any) {
+      if (err.detail?.includes('already has questions')) {
+        setConfirm({
+          title: 'Replace existing questions?',
+          message: `This will replace all ${questions.length} existing question(s) with questions from the previous edition.`,
+          label: 'Replace',
+          onConfirm: async () => { setConfirm(null); await handleCopy(true) },
+        })
+      } else {
+        setCopyError(err.detail ?? 'Failed to copy questions')
+      }
+    } finally {
+      setCopyLoading(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-base font-semibold text-gray-900">Application form</h2>
+        <p className="text-sm text-gray-500 mt-0.5">Questions shown to volunteers when they apply.</p>
+      </div>
+
+      {locked && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 text-sm text-amber-700">
+          Form is locked — festival is {festivalStatus.toLowerCase()}.
+        </div>
+      )}
+
+      {form?.previous_edition_name && !locked && isAdmin && (
+        <div className="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-lg px-4 py-3">
+          <p className="text-sm text-indigo-700">
+            Copy questions from <strong>{form.previous_edition_name}</strong>
+          </p>
+          <button
+            onClick={() => handleCopy(false)}
+            disabled={copyLoading}
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50 shrink-0 ml-4"
+          >
+            {copyLoading ? '…' : 'Copy'}
+          </button>
+        </div>
+      )}
+      {copyError && <p className="text-sm text-red-600">{copyError}</p>}
+
+      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+        {questions.length === 0 ? (
+          <p className="text-sm text-gray-400 px-4 py-6 text-center">No questions yet.</p>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={questions.map(q => q.id)} strategy={verticalListSortingStrategy}>
+              <div className="px-4">
+                {questions.map(q => (
+                  <SortableQuestionRow
+                    key={q.id}
+                    question={q}
+                    isAdmin={isAdmin && !locked}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        )}
+      </div>
+
+      {isAdmin && !locked && (
+        <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
+          <p className="text-sm font-medium text-gray-700">Add question</p>
+          <input
+            value={newText}
+            onChange={e => { setNewText(e.target.value); setAddError('') }}
+            placeholder="Question text"
+            onKeyDown={e => { if (e.key === 'Enter') handleAdd() }}
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <div className="flex items-center gap-3 flex-wrap">
+            <select
+              value={newType}
+              onChange={e => setNewType(e.target.value)}
+              className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              {Object.entries(QUESTION_TYPE_LABELS).map(([v, l]) => (
+                <option key={v} value={v}>{l}</option>
+              ))}
+            </select>
+            <label className="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer">
+              <input type="checkbox" checked={newRequired} onChange={e => setNewRequired(e.target.checked)} className="rounded" />
+              Required
+            </label>
+          </div>
+          {hasChoices(newType) && (
+            <textarea
+              value={newChoicesRaw}
+              onChange={e => setNewChoicesRaw(e.target.value)}
+              placeholder="One choice per line"
+              rows={3}
+              className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+          )}
+          {addError && <p className="text-xs text-red-600">{addError}</p>}
+          <button
+            onClick={handleAdd}
+            disabled={adding || !newText.trim()}
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-50 transition-colors"
+          >
+            {adding ? 'Adding…' : '+ Add question'}
+          </button>
+        </div>
+      )}
+
       {confirm && <ConfirmModal title={confirm.title} message={confirm.message} confirmLabel={confirm.label} onConfirm={confirm.onConfirm} onCancel={() => setConfirm(null)} />}
     </div>
   )
@@ -1252,6 +1723,7 @@ export default function FestivalAdmin() {
   const [bans, setBans] = useState<Ban[]>([])
   const [team, setTeam] = useState<TeamMember[]>([])
   const [festivalTeams, setFestivalTeams] = useState<FestivalTeam[]>([])
+  const [festivalForm, setFestivalForm] = useState<FestivalForm | null>(null)
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [section, setSection] = useState<Section>('overview')
@@ -1272,6 +1744,7 @@ export default function FestivalAdmin() {
           api.festivalTeam(f.id).then(setTeam),
           api.festivalBans(f.id).then(setBans),
           api.listTeams(f.id).then(setFestivalTeams),
+          api.getFormManage(f.id).then(setFestivalForm).catch(() => {}),
         ]
         if (canViewApps(f)) fetches.push(api.festivalApplications(f.id).then(setApps))
         if (f.organizer_id === currentUser?.id) {
@@ -1417,6 +1890,14 @@ export default function FestivalAdmin() {
                 teams={festivalTeams}
                 isAdmin={isAdmin}
                 onTeamsChange={setFestivalTeams}
+              />
+            )}
+            {section === 'form' && (
+              <FormSection
+                festivalId={festival.id}
+                festivalStatus={festival.status}
+                isAdmin={isAdmin}
+                form={festivalForm}
               />
             )}
             {section === 'bans' && (

@@ -70,6 +70,30 @@ export type Ban = {
   created_at: string
 }
 
+export type FormQuestion = {
+  id: number
+  text: string
+  type: 'short_text' | 'long_text' | 'yes_no' | 'select' | 'multi_select'
+  choices: string[]
+  required: boolean
+  order: number
+}
+
+export type FestivalForm = {
+  id: number
+  name: string
+  teams: FestivalTeam[]
+  questions: FormQuestion[]
+  previous_edition_name: string | null
+}
+
+export type FormAnswer = {
+  question_id: number
+  question_text: string
+  question_type: string
+  answer: string
+}
+
 export type ApplicationAdmin = {
   id: number
   applied_at: string
@@ -80,6 +104,21 @@ export type ApplicationAdmin = {
   team_choices: ApplicationTeamChoice[]
   teammate_preference: string
   prior_accepted_count: number
+  answers: FormAnswer[]
+}
+
+export type ApplicationDetail = {
+  id: number
+  applied_at: string
+  status: string
+  is_banned: boolean
+  applicant_id: number
+  applicant: { first_name: string; last_name: string; age: number | null; location: string | null }
+  team_choices: ApplicationTeamChoice[]
+  teammate_preference: string
+  prior_accepted_count: number
+  prior_accepted_festivals: string[]
+  answers: FormAnswer[]
 }
 
 function getToken() {
@@ -191,9 +230,16 @@ export const api = {
     ),
 
   myApplications: () =>
-    request<{ id: number; applied_at: string; status: string; festival: { id: number; name: string; description: string; start_date: string; end_date: string; location: string; status: string } }[]>(
-      '/applications/mine',
-    ),
+    request<{
+      id: number; applied_at: string; status: string
+      festival: { id: number; name: string; description: string; start_date: string; end_date: string; location: string; status: string }
+      team_choices: ApplicationTeamChoice[]
+      teammate_preference: string
+      answers: FormAnswer[]
+    }[]>('/applications/mine'),
+
+  getApplicationDetail: (festivalId: number, appId: number) =>
+    request<ApplicationDetail>(`/festivals/${festivalId}/applications/${appId}/detail`),
 
   festivalApplications: (festivalId: number) =>
     request<ApplicationAdmin[]>(`/festivals/${festivalId}/applications`),
@@ -235,11 +281,30 @@ export const api = {
     request<{ token: string }>(`/dev/impersonate/${userId}`, { method: 'POST' }),
 
   getFestivalForm: (festivalId: number) =>
-    request<{ id: number; name: string; teams: FestivalTeam[] }>(
-      `/festivals/${festivalId}/form`,
-    ),
+    request<FestivalForm>(`/festivals/${festivalId}/form`),
 
-  apply: (festivalId: number, data: { team_ids: number[]; teammate_preference: string }) =>
+  getFormManage: (festivalId: number) =>
+    request<FestivalForm>(`/festivals/${festivalId}/form/manage`),
+
+  createQuestion: (festivalId: number, data: { text: string; type: string; choices: string[]; required: boolean }) =>
+    request<FormQuestion>(`/festivals/${festivalId}/form/questions`, { method: 'POST', body: JSON.stringify(data) }),
+
+  updateQuestion: (festivalId: number, questionId: number, data: { text: string; type: string; choices: string[]; required: boolean }) =>
+    request<FormQuestion>(`/festivals/${festivalId}/form/questions/${questionId}`, { method: 'PATCH', body: JSON.stringify(data) }),
+
+  deleteQuestion: (festivalId: number, questionId: number) =>
+    request<void>(`/festivals/${festivalId}/form/questions/${questionId}`, { method: 'DELETE' }),
+
+  reorderQuestions: (festivalId: number, ids: number[]) =>
+    request<FormQuestion[]>(`/festivals/${festivalId}/form/questions/reorder`, { method: 'POST', body: JSON.stringify({ ids }) }),
+
+  copyQuestionsFromPrevious: (festivalId: number, overwrite = false) =>
+    request<FormQuestion[]>(`/festivals/${festivalId}/form/copy-from-previous?overwrite=${overwrite}`, { method: 'POST' }),
+
+  updateAnswers: (applicationId: number, answers: Record<number, string>) =>
+    request<FormAnswer[]>(`/applications/${applicationId}/answers`, { method: 'PUT', body: JSON.stringify({ answers }) }),
+
+  apply: (festivalId: number, data: { team_ids: number[]; teammate_preference: string; answers: Record<number, string> }) =>
     request<{ id: number; festival_id: number; applied_at: string }>(
       `/applications/festivals/${festivalId}/apply`,
       { method: 'POST', body: JSON.stringify(data) },

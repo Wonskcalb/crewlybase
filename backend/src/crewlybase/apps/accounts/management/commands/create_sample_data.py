@@ -9,6 +9,7 @@ from crewlybase.apps.applications.models import (
     Application,
     ApplicationStatus,
     ApplicationTeamChoice,
+    FormAnswer,
 )
 from crewlybase.apps.festivals.models import (
     Festival,
@@ -17,6 +18,7 @@ from crewlybase.apps.festivals.models import (
     FestivalSeries,
     FestivalStatus,
     FestivalTeam,
+    FormQuestion,
 )
 
 PASSWORD = "testpass123"
@@ -334,6 +336,285 @@ class Command(BaseCommand):
                         ]
                     )
 
+        self.stdout.write("Creating form questions...")
+
+        # Questions keyed by festival name (subset — current + one prior edition per series)
+        QUESTIONS_BY_FESTIVAL = {
+            "Électro Sauvage 2024": [
+                {
+                    "text": "Describe your experience with live event production.",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Have you worked an outdoor festival before?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have a valid first-aid certificate?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+            ],
+            "Électro Sauvage 2025": [
+                {
+                    "text": "Describe your experience with live event production.",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Have you worked an outdoor festival before?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "Which area are you most experienced in?",
+                    "type": "select",
+                    "choices": [
+                        "Son",
+                        "Lumière",
+                        "Scène",
+                        "Bar",
+                        "Accueil",
+                        "Sécurité",
+                        "Camping",
+                    ],
+                    "required": True,
+                },
+            ],
+            "Électro Sauvage 2026": [
+                {
+                    "text": "Describe your experience with live event production.",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Have you worked an outdoor festival before?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "Which area are you most experienced in?",
+                    "type": "select",
+                    "choices": [
+                        "Son",
+                        "Lumière",
+                        "Scène",
+                        "Bar",
+                        "Accueil",
+                        "Sécurité",
+                        "Camping",
+                    ],
+                    "required": True,
+                },
+                {
+                    "text": "Do you have a valid first-aid certificate?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+                {
+                    "text": "Any dietary requirements?",
+                    "type": "multi_select",
+                    "choices": [
+                        "Végétarien",
+                        "Vegan",
+                        "Sans gluten",
+                        "Sans lactose",
+                        "Aucune",
+                    ],
+                    "required": False,
+                },
+            ],
+            "Solstice Sounds Winter 2024": [
+                {
+                    "text": "How many festivals have you crewed?",
+                    "type": "short_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have experience in food & beverage service?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+            ],
+            "Solstice Sounds Winter 2025": [
+                {
+                    "text": "How many festivals have you crewed?",
+                    "type": "short_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have experience in food & beverage service?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+                {
+                    "text": "Are you available for the full duration of the event?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+            ],
+            "Désert Groove I": [
+                {
+                    "text": "Why do you want to crew at Désert Groove?",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have desert/outdoor camping experience?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+            ],
+            "Désert Groove II": [
+                {
+                    "text": "Why do you want to crew at Désert Groove?",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have desert/outdoor camping experience?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "Which role are you applying for?",
+                    "type": "select",
+                    "choices": ["Son", "Scène", "Décoration", "Bar", "Accueil"],
+                    "required": True,
+                },
+            ],
+            "Solstice Sounds Summer 2026": [
+                {
+                    "text": "How many festivals have you crewed?",
+                    "type": "short_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have experience in food & beverage service?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+                {
+                    "text": "Are you available for the full duration of the event?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "What motivates you to volunteer at music festivals?",
+                    "type": "long_text",
+                    "required": False,
+                },
+            ],
+            "Désert Groove III": [
+                {
+                    "text": "Why do you want to crew at Désert Groove?",
+                    "type": "long_text",
+                    "required": True,
+                },
+                {
+                    "text": "Do you have desert/outdoor camping experience?",
+                    "type": "yes_no",
+                    "required": True,
+                },
+                {
+                    "text": "Which role are you applying for?",
+                    "type": "select",
+                    "choices": ["Son", "Scène", "Décoration", "Bar", "Accueil"],
+                    "required": True,
+                },
+                {
+                    "text": "Do you speak Arabic or Berber?",
+                    "type": "yes_no",
+                    "required": False,
+                },
+                {
+                    "text": "Any dietary requirements?",
+                    "type": "multi_select",
+                    "choices": [
+                        "Végétarien",
+                        "Vegan",
+                        "Sans gluten",
+                        "Sans lactose",
+                        "Aucune",
+                    ],
+                    "required": False,
+                },
+            ],
+        }
+
+        festival_by_name = {f.name: f for f in all_festivals}
+        for festival_name, q_defs in QUESTIONS_BY_FESTIVAL.items():
+            festival = festival_by_name.get(festival_name)
+            if not festival:
+                continue
+            for i, q_def in enumerate(q_defs):
+                FormQuestion.objects.get_or_create(
+                    festival=festival,
+                    text=q_def["text"],
+                    defaults={
+                        "type": q_def["type"],
+                        "choices": q_def.get("choices", []),
+                        "required": q_def["required"],
+                        "order": i,
+                    },
+                )
+
+        self.stdout.write("Creating sample answers...")
+
+        SAMPLE_ANSWERS = {
+            "long_text": [
+                "I've been part of production crews for the past four years, mostly handling stage logistics and sound equipment transport.",
+                "Three years helping with sound setup at local events. Comfortable with long shifts and physical work.",
+                "Worked bar and accueil at two medium-sized outdoor festivals. Fast learner, great with people.",
+                "Experienced with stage setup, teardown, and general logistics across five events.",
+            ],
+            "yes_no": ["Yes", "No"],
+            "short_text": ["2", "5", "1", "3", "4"],
+            "select": None,  # handled per question
+        }
+
+        festivals_with_apps = [
+            f
+            for f in all_festivals
+            if f.status in (FestivalStatus.OPEN, FestivalStatus.REVIEWING)
+        ]
+        rng2 = random.Random(99)
+        for festival in festivals_with_apps:
+            questions = list(
+                FormQuestion.objects.filter(festival=festival).order_by("order")
+            )
+            if not questions:
+                continue
+            applications = list(
+                Application.objects.filter(
+                    festival=festival, status=ApplicationStatus.PENDING
+                ).select_related("applicant")[:6]
+            )
+            for app in applications:
+                for question in questions:
+                    if FormAnswer.objects.filter(
+                        application=app, question=question
+                    ).exists():
+                        continue
+                    if question.type == "long_text":
+                        answer = rng2.choice(SAMPLE_ANSWERS["long_text"])
+                    elif question.type == "yes_no":
+                        answer = rng2.choice(SAMPLE_ANSWERS["yes_no"])
+                    elif question.type == "short_text":
+                        answer = rng2.choice(SAMPLE_ANSWERS["short_text"])
+                    elif question.type == "select" and question.choices:
+                        answer = rng2.choice(question.choices)
+                    elif question.type == "multi_select" and question.choices:
+                        picked = rng2.sample(question.choices, k=rng2.randint(1, 2))
+                        answer = ", ".join(c for c in question.choices if c in picked)
+                    else:
+                        answer = ""
+                    FormAnswer.objects.create(
+                        application=app, question=question, answer=answer
+                    )
+
         self.stdout.write("Creating bans...")
 
         series_list = list(FestivalSeries.objects.all())
@@ -393,6 +674,8 @@ class Command(BaseCommand):
             f"{FestivalTeam.objects.count()} teams · "
             f"{app_count} applications · "
             f"{ApplicationTeamChoice.objects.count()} team choices · "
+            f"{FormQuestion.objects.count()} questions · "
+            f"{FormAnswer.objects.count()} answers · "
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins"
         )

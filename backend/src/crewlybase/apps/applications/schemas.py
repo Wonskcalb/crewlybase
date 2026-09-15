@@ -29,13 +29,6 @@ class FestivalBriefOut(Schema):
     status: str
 
 
-class MyApplicationOut(Schema):
-    id: int
-    applied_at: datetime
-    status: str
-    festival: FestivalBriefOut
-
-
 class ApplicantOut(Schema):
     first_name: str
     last_name: str
@@ -85,6 +78,24 @@ class FormAnswerOut(Schema):
         return obj.question.type
 
 
+class MyApplicationOut(Schema):
+    id: int
+    applied_at: datetime
+    status: str
+    festival: FestivalBriefOut
+    team_choices: list[ApplicationTeamChoiceOut]
+    teammate_preference: str
+    answers: list[FormAnswerOut]
+
+    @staticmethod
+    def resolve_team_choices(obj):
+        return list(obj.team_choices.all())
+
+    @staticmethod
+    def resolve_answers(obj):
+        return list(obj.answers.select_related("question").order_by("question__order"))
+
+
 class ApplicationAdminOut(Schema):
     id: int
     applied_at: datetime
@@ -108,6 +119,40 @@ class ApplicationAdminOut(Schema):
     @staticmethod
     def resolve_teammate_preference(obj):
         return obj.teammate_preference
+
+    @staticmethod
+    def resolve_answers(obj):
+        return list(obj.answers.select_related("question").order_by("question__order"))
+
+
+class ApplicationDetailOut(Schema):
+    id: int
+    applied_at: datetime
+    status: str
+    is_banned: bool = False
+    applicant_id: int
+    applicant: ApplicantOut
+    team_choices: list[ApplicationTeamChoiceOut]
+    teammate_preference: str
+    prior_accepted_count: int = 0
+    prior_accepted_festivals: list[str]
+    answers: list[FormAnswerOut]
+
+    @staticmethod
+    def resolve_applicant_id(obj):
+        return obj.applicant_id
+
+    @staticmethod
+    def resolve_team_choices(obj):
+        return list(obj.team_choices.all())
+
+    @staticmethod
+    def resolve_teammate_preference(obj):
+        return obj.teammate_preference
+
+    @staticmethod
+    def resolve_prior_accepted_festivals(obj):
+        return getattr(obj, "_prior_accepted_festivals", [])
 
     @staticmethod
     def resolve_answers(obj):

@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
-import type { Festival, FestivalTeam, Series, SeriesEdition } from '../lib/api'
+import type { ApplicationTeamChoice, Festival, FestivalTeam, FormAnswer, FormQuestion, Series, SeriesEdition } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -17,6 +17,9 @@ type OpenFestival = {
 type MyApplication = {
   id: number; applied_at: string; status: string
   festival: OpenFestival & { status: string }
+  team_choices: ApplicationTeamChoice[]
+  teammate_preference: string
+  answers: FormAnswer[]
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -157,22 +160,105 @@ function CreateFestivalModal({ onClose, onCreated }: {
 
 // ── Apply modal ───────────────────────────────────────────────────────────────
 
+function QuestionField({ question, value, onChange }: {
+  question: FormQuestion
+  value: string
+  onChange: (v: string) => void
+}) {
+  if (question.type === 'yes_no') {
+    return (
+      <div className="flex gap-3">
+        {['Yes', 'No'].map(opt => (
+          <button key={opt} type="button" onClick={() => onChange(opt)}
+            className={`flex-1 px-4 py-2.5 rounded-xl border text-sm font-medium transition-colors ${
+              value === opt ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'
+            }`}
+          >
+            {opt}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  if (question.type === 'select') {
+    return (
+      <div className="flex flex-col gap-2">
+        {question.choices.map(choice => (
+          <button key={choice} type="button" onClick={() => onChange(choice)}
+            className={`px-4 py-2.5 rounded-xl border text-sm text-left font-medium transition-colors ${
+              value === choice ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'
+            }`}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  if (question.type === 'multi_select') {
+    // ponytail: answer is a ", "-joined string so every display path stays unchanged.
+    // A choice containing ", " would break round-tripping — switch to JSONField if that happens.
+    const selected = value ? value.split(', ') : []
+    return (
+      <div className="flex flex-col gap-2">
+        {question.choices.map(choice => {
+          const on = selected.includes(choice)
+          return (
+            <button key={choice} type="button"
+              onClick={() => onChange(
+                (on ? selected.filter(c => c !== choice)
+                    : question.choices.filter(c => c === choice || selected.includes(c))
+                ).join(', ')
+              )}
+              className={`px-4 py-2.5 rounded-xl border text-sm text-left font-medium transition-colors ${
+                on ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'
+              }`}
+            >
+              {choice}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+  if (question.type === 'long_text') {
+    return (
+      <textarea
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        rows={3}
+        className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+      />
+    )
+  }
+  return (
+    <input
+      type="text"
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+    />
+  )
+}
+
 function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
   festivalId: number
   festivalName: string
   onClose: () => void
-  onSubmit: (teamIds: number[], teammatePreference: string) => Promise<void>
+  onSubmit: (teamIds: number[], teammatePreference: string, answers: Record<number, string>) => Promise<void>
 }) {
   const [teams, setTeams] = useState<FestivalTeam[]>([])
+  const [questions, setQuestions] = useState<FormQuestion[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [teammate, setTeammate] = useState('')
+  const [answers, setAnswers] = useState<Record<number, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     api.getFestivalForm(festivalId)
-      .then(data => setTeams(data.teams))
+      .then(data => { setTeams(data.teams); setQuestions(data.questions) })
       .catch(() => setError('Failed to load festival details.'))
       .finally(() => setLoading(false))
   }, [festivalId])
@@ -184,10 +270,12 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (selectedIds.length === 0) { setError('Select at least one team.'); return }
+    const missing = questions.filter(q => q.required && !answers[q.id]?.trim())
+    if (missing.length > 0) { setError(`Please answer: ${missing.map(q => q.text).join(', ')}`); return }
     setError('')
     setSubmitting(true)
     try {
-      await onSubmit(selectedIds, teammate)
+      await onSubmit(selectedIds, teammate, answers)
     } catch (err: any) {
       setError(err.detail ?? 'Failed to apply.')
       setSubmitting(false)
@@ -203,7 +291,7 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
         {loading ? (
           <div className="p-5 text-sm text-gray-400">Loading…</div>
         ) : (
-          <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4 overflow-y-auto">
+          <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-5 overflow-y-auto">
             <div>
               <p className="text-sm font-medium text-gray-700 mb-2">
                 Which teams would you like to join?{' '}
@@ -240,6 +328,24 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
               />
               <p className="text-xs text-gray-400 mt-1">Someone you'd like to work alongside. We'll do our best to accommodate.</p>
             </div>
+            {questions.length > 0 && (
+              <div className="space-y-4">
+                <p className="text-sm font-semibold text-gray-700 border-t border-gray-100 pt-4">Application questions</p>
+                {questions.map(q => (
+                  <div key={q.id}>
+                    <label className="text-sm font-medium text-gray-700 block mb-1.5">
+                      {q.text}
+                      {q.required && <span className="text-red-400 ml-1">*</span>}
+                    </label>
+                    <QuestionField
+                      question={q}
+                      value={answers[q.id] ?? ''}
+                      onChange={v => setAnswers(prev => ({ ...prev, [q.id]: v }))}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="flex gap-3 pt-1">
               <button type="button" onClick={onClose}
@@ -268,8 +374,8 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
     api.openFestivals().then(setFestivals).finally(() => setLoading(false))
   }, [])
 
-  async function handleApply(id: number, teamIds: number[], teammate: string) {
-    await api.apply(id, { team_ids: teamIds, teammate_preference: teammate })
+  async function handleApply(id: number, teamIds: number[], teammate: string, answers: Record<number, string>) {
+    await api.apply(id, { team_ids: teamIds, teammate_preference: teammate, answers })
     setFestivals(prev => prev.filter(f => f.id !== id))
     onApplied(id)
   }
@@ -280,7 +386,7 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
   return (
     <div className="flex flex-col gap-4">
       {festivals.map(f => (
-        <DiscoverCard key={f.id} festival={f} onApply={(teamIds, teammate) => handleApply(f.id, teamIds, teammate)} />
+        <DiscoverCard key={f.id} festival={f} onApply={(teamIds, teammate, answers) => handleApply(f.id, teamIds, teammate, answers)} />
       ))}
     </div>
   )
@@ -288,14 +394,14 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
 
 function DiscoverCard({ festival, onApply }: {
   festival: OpenFestival
-  onApply: (teamIds: number[], teammate: string) => Promise<void>
+  onApply: (teamIds: number[], teammate: string, answers: Record<number, string>) => Promise<void>
 }) {
   const [showModal, setShowModal] = useState(false)
   const [error, setError] = useState('')
 
-  async function handleSubmit(teamIds: number[], teammate: string) {
+  async function handleSubmit(teamIds: number[], teammate: string, answers: Record<number, string>) {
     setError('')
-    await onApply(teamIds, teammate)
+    await onApply(teamIds, teammate, answers)
     setShowModal(false)
   }
 
@@ -348,6 +454,82 @@ function sortApplications(apps: MyApplication[], key: SortKey): MyApplication[] 
   })
 }
 
+function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
+  app: MyApplication
+  withdrawing: boolean
+  onWithdraw: () => void
+  onReapply: () => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="font-semibold text-gray-900">{app.festival.name}</h3>
+          <p className="text-sm text-gray-500 mt-0.5">
+            {app.festival.location} · {fmt(app.festival.start_date)} – {fmt(app.festival.end_date)}
+          </p>
+        </div>
+        <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${APP_STATUS_STYLES[app.status] ?? 'bg-gray-100 text-gray-600'}`}>
+          {app.status}
+        </span>
+      </div>
+      <p className="text-sm text-gray-600">{app.festival.description}</p>
+      {app.team_choices.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {app.team_choices.sort((a, b) => a.order - b.order).map(tc => (
+            <span key={tc.team_id} className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium">
+              {tc.order + 1}. {tc.team_name}
+            </span>
+          ))}
+        </div>
+      )}
+      {app.answers.length > 0 && (
+        <div>
+          <button
+            onClick={() => setExpanded(e => !e)}
+            className="text-xs text-gray-400 hover:text-gray-600 font-medium transition-colors flex items-center gap-1"
+          >
+            {expanded ? '▾' : '▸'} {app.answers.length} answer{app.answers.length !== 1 ? 's' : ''}
+          </button>
+          {expanded && (
+            <dl className="mt-2 space-y-2 border-t border-gray-100 pt-2">
+              {app.answers.map(a => (
+                <div key={a.question_id}>
+                  <dt className="text-xs font-medium text-gray-500">{a.question_text}</dt>
+                  <dd className="text-sm text-gray-800 mt-0.5">{a.answer || <em className="text-gray-400">No answer</em>}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-gray-400">Applied {fmt(app.applied_at)}</p>
+        <div className="flex gap-2">
+          {app.status === 'PENDING' && (
+            <button
+              onClick={onWithdraw}
+              disabled={withdrawing}
+              className="text-xs text-gray-400 hover:text-red-600 font-medium transition-colors disabled:opacity-40"
+            >
+              {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+            </button>
+          )}
+          {app.status === 'WITHDRAWN' && app.festival.status === 'OPEN' && (
+            <button
+              onClick={onReapply}
+              className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
+            >
+              Re-apply
+            </button>
+          )}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onReapplied: () => void }) {
   const [applications, setApplications] = useState<MyApplication[]>([])
   const [loading, setLoading] = useState(true)
@@ -372,10 +554,10 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
     }
   }
 
-  async function handleReapply(teamIds: number[], teammate: string) {
+  async function handleReapply(teamIds: number[], teammate: string, answers: Record<number, string>) {
     if (!reapplyTarget) return
     const { festivalId, appId } = reapplyTarget
-    await api.apply(festivalId, { team_ids: teamIds, teammate_preference: teammate })
+    await api.apply(festivalId, { team_ids: teamIds, teammate_preference: teammate, answers })
     setApplications(prev => prev.map(a => a.id === appId ? { ...a, status: 'PENDING' } : a))
     setReapplyTarget(null)
     onReapplied()
@@ -404,42 +586,13 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
 
       <div className="flex flex-col gap-3">
         {sorted.map(a => (
-          <Card key={a.id}>
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h3 className="font-semibold text-gray-900">{a.festival.name}</h3>
-                <p className="text-sm text-gray-500 mt-0.5">
-                  {a.festival.location} · {fmt(a.festival.start_date)} – {fmt(a.festival.end_date)}
-                </p>
-              </div>
-              <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${APP_STATUS_STYLES[a.status] ?? 'bg-gray-100 text-gray-600'}`}>
-                {a.status}
-              </span>
-            </div>
-            <p className="text-sm text-gray-600">{a.festival.description}</p>
-            <div className="flex items-center justify-between">
-              <p className="text-xs text-gray-400">Applied {fmt(a.applied_at)}</p>
-              <div className="flex gap-2">
-                {a.status === 'PENDING' && (
-                  <button
-                    onClick={() => setConfirm({ id: a.id, name: a.festival.name })}
-                    disabled={withdrawing === a.id}
-                    className="text-xs text-gray-400 hover:text-red-600 font-medium transition-colors disabled:opacity-40"
-                  >
-                    {withdrawing === a.id ? 'Withdrawing…' : 'Withdraw'}
-                  </button>
-                )}
-                {a.status === 'WITHDRAWN' && a.festival.status === 'OPEN' && (
-                  <button
-                    onClick={() => setReapplyTarget({ festivalId: a.festival.id, appId: a.id, name: a.festival.name })}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
-                  >
-                    Re-apply
-                  </button>
-                )}
-              </div>
-            </div>
-          </Card>
+          <ApplicationCard
+            key={a.id}
+            app={a}
+            withdrawing={withdrawing === a.id}
+            onWithdraw={() => setConfirm({ id: a.id, name: a.festival.name })}
+            onReapply={() => setReapplyTarget({ festivalId: a.festival.id, appId: a.id, name: a.festival.name })}
+          />
         ))}
       </div>
 

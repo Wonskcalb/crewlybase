@@ -102,6 +102,7 @@ class QuestionType(models.TextChoices):
     LONG_TEXT = "long_text", "Long text"
     YES_NO = "yes_no", "Yes / No"
     SELECT = "select", "Single choice"
+    MULTI_SELECT = "multi_select", "Multiple choice"
 
 
 class FormQuestion(models.Model):
