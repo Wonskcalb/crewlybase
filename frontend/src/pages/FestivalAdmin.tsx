@@ -21,7 +21,7 @@ import { api, getUser, onMutation } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, TeamMember, UndoState } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, SeriesVolunteer, TeamMember, UndoState } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -79,13 +79,14 @@ function daysUntil(dateStr: string) {
 
 // ── Sidebar nav ───────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'applications' | 'bans' | 'teams' | 'form' | 'schedule' | 'rules'
+type Section = 'overview' | 'applications' | 'volunteers' | 'bans' | 'teams' | 'form' | 'schedule' | 'rules'
 
 const NAV_ITEMS: { id: string; label: string; future?: boolean; organizerOnly?: boolean }[] = [
   { id: 'overview',     label: 'Overview' },
   { id: 'form',         label: 'Application form' },
   { id: 'teams',        label: 'Teams' },
   { id: 'applications', label: 'Applications' },
+  { id: 'volunteers',   label: 'Volunteers' },
   { id: 'bans',         label: 'Bans' },
   { id: 'schedule',     label: 'Schedule' },
   { id: 'rules',        label: 'Series rules', organizerOnly: true },
@@ -1923,6 +1924,105 @@ function UndoControls({ festivalId, onApplied }: {
   )
 }
 
+// ── Volunteers section ────────────────────────────────────────────────────────
+
+function VolunteersSection({ festivalId }: { festivalId: number }) {
+  const [roster, setRoster] = useState<SeriesVolunteer[] | null>(null)
+  const [query, setQuery] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    api.seriesVolunteers(festivalId)
+      .then(setRoster)
+      .catch(err => setError(err?.detail ?? 'Could not load the volunteer list.'))
+  }, [festivalId])
+
+  if (error) return <p className="text-sm text-red-600">{error}</p>
+  if (!roster) return <p className="text-gray-400 text-sm">Loading…</p>
+  if (roster.length === 0) {
+    return <p className="text-gray-400 text-sm">Nobody has applied to this series yet.</p>
+  }
+
+  const needle = query.trim().toLowerCase()
+  const shown = needle
+    ? roster.filter(v =>
+        `${v.first_name} ${v.last_name} ${v.email} ${v.location ?? ''}`.toLowerCase().includes(needle),
+      )
+    : roster
+  const returning = roster.filter(v => v.accepted_count > 0).length
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-gray-500">
+        {roster.length} {roster.length === 1 ? 'person' : 'people'} across every edition of this
+        series · {returning} returning
+      </p>
+
+      <input
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Search by name, email or town"
+        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+
+      <div className="border border-gray-200 rounded-xl overflow-hidden">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-200">
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Volunteer</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Editions done</th>
+              <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">This edition</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {shown.map(v => (
+              <tr key={v.user_id} className={`hover:bg-gray-50 transition-colors ${v.is_banned ? 'bg-red-50/40' : ''}`}>
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-medium text-gray-900">{v.first_name} {v.last_name}</p>
+                    {v.is_banned && (
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-400">
+                    {v.email}{v.location ? ` · ${v.location}` : ''}
+                  </p>
+                </td>
+                <td className="px-4 py-3">
+                  {v.accepted_count === 0 ? (
+                    <span className="text-xs text-gray-400">First time</span>
+                  ) : (
+                    <>
+                      <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">
+                        {v.accepted_count}×
+                      </span>
+                      {/* The names matter more than the number when deciding on someone. */}
+                      <span className="block text-xs text-gray-400 mt-0.5">
+                        {v.accepted_editions.join(' · ')}
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td className="px-4 py-3 hidden sm:table-cell">
+                  {v.current_status ? (
+                    <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${APP_STATUS_STYLES[v.current_status] ?? 'bg-gray-100 text-gray-500'}`}>
+                      {v.current_status}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-300">Did not apply</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {shown.length === 0 && <p className="text-gray-400 text-sm">Nobody matches that search.</p>}
+    </div>
+  )
+}
+
 // ── Bans section ──────────────────────────────────────────────────────────────
 
 function BansSection({ festivalId, bans, onUnbanned }: {
@@ -2163,7 +2263,7 @@ export default function FestivalAdmin() {
         <main className="flex-1 overflow-y-auto p-8">
           {/* key: after an undo/redo, sections that fetch their own data remount
               and re-read it. */}
-          <div key={reloadKey} className={section === 'schedule' ? 'max-w-none' : section === 'applications' && festival.status === 'REVIEWING' ? 'max-w-3xl' : 'max-w-2xl'}>
+          <div key={reloadKey} className={section === 'schedule' ? 'max-w-none' : (section === 'volunteers' || (section === 'applications' && festival.status === 'REVIEWING')) ? 'max-w-3xl' : 'max-w-2xl'}>
             {section === 'overview' && (
               <OverviewSection
                 festival={festival}
@@ -2206,6 +2306,7 @@ export default function FestivalAdmin() {
                 form={festivalForm}
               />
             )}
+            {section === 'volunteers' && <VolunteersSection festivalId={festival.id} />}
             {section === 'bans' && (
               <BansSection
                 festivalId={festival.id}

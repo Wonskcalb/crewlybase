@@ -184,6 +184,21 @@ export type FormAnswer = {
   answer: string
 }
 
+export type SeriesVolunteer = {
+  user_id: number
+  first_name: string
+  last_name: string
+  email: string
+  location: string | null
+  is_banned: boolean
+  /** Earlier editions of the series that accepted them. */
+  accepted_count: number
+  accepted_editions: string[]
+  applied_count: number
+  /** Null when they never applied to the edition currently open. */
+  current_status: string | null
+}
+
 export type ApplicationAdmin = {
   id: number
   applied_at: string
@@ -368,6 +383,9 @@ export const api = {
 
   getApplicationDetail: (festivalId: number, appId: number) =>
     request<ApplicationDetail>(`/festivals/${festivalId}/applications/${appId}/detail`),
+
+  seriesVolunteers: (festivalId: number) =>
+    request<SeriesVolunteer[]>(`/festivals/${festivalId}/volunteers`),
 
   festivalApplications: (festivalId: number) =>
     request<ApplicationAdmin[]>(`/festivals/${festivalId}/applications`),

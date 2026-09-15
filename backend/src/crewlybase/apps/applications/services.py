@@ -283,3 +283,61 @@ def review_application(
         application.status = new_status
         application.save(update_fields=["status"])
     return application
+
+
+# ── Series roster ─────────────────────────────────────────────────────────────
+
+
+class SeriesVolunteer:
+    """One person's whole history with a series, across every edition."""
+
+    def __init__(self, applicant, is_banned: bool):
+        self.user_id = applicant.pk
+        self.first_name = applicant.first_name
+        self.last_name = applicant.last_name
+        self.email = applicant.email
+        self.location = getattr(applicant.account, "location", "") or None
+        self.is_banned = is_banned
+        self.accepted_editions: list[str] = []
+        self.applied_count = 0
+        self.current_status: str | None = None
+
+    @property
+    def accepted_count(self) -> int:
+        return len(self.accepted_editions)
+
+
+def list_series_volunteers(user: User, festival: Festival) -> list[SeriesVolunteer]:
+    """Everyone who ever applied to this series, newest veterans first.
+
+    Grouped in Python rather than by SQL aggregate: a series is a handful of
+    editions and a few hundred people, and the per-person edition names are
+    wanted anyway, which an aggregate would not give without a second pass.
+    """
+    _check_festival_access(user, festival)
+    banned_ids = banned_user_ids_for_festival(festival)
+    applications = (
+        Application.objects.filter(festival__series_id=festival.series_id)
+        .exclude(status=ApplicationStatus.WITHDRAWN)
+        .select_related("applicant__account", "festival")
+        .order_by("festival__start_date")
+    )
+
+    roster: dict[int, SeriesVolunteer] = {}
+    for application in applications:
+        volunteer = roster.get(application.applicant_id)
+        if volunteer is None:
+            volunteer = SeriesVolunteer(
+                application.applicant, application.applicant_id in banned_ids
+            )
+            roster[application.applicant_id] = volunteer
+        volunteer.applied_count += 1
+        if application.festival_id == festival.pk:
+            volunteer.current_status = application.status
+        elif application.status == ApplicationStatus.ACCEPTED:
+            volunteer.accepted_editions.append(application.festival.name)
+
+    return sorted(
+        roster.values(),
+        key=lambda v: (-v.accepted_count, v.last_name.lower(), v.first_name.lower()),
+    )

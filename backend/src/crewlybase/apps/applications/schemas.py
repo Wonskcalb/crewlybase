@@ -159,6 +159,21 @@ class ApplicationDetailOut(Schema):
         return list(obj.answers.select_related("question").order_by("question__order"))
 
 
+class SeriesVolunteerOut(Schema):
+    user_id: int
+    first_name: str
+    last_name: str
+    email: str
+    location: str | None
+    is_banned: bool
+    """How many earlier editions of the series accepted them."""
+    accepted_count: int
+    accepted_editions: list[str]
+    applied_count: int
+    # None when they never applied to the edition currently being viewed.
+    current_status: str | None
+
+
 class ApplicationReviewIn(Schema):
     status: str
 

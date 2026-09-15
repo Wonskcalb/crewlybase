@@ -7,10 +7,12 @@ from crewlybase.apps.applications.schemas import (
     ApplicationAdminOut,
     ApplicationDetailOut,
     ApplicationReviewIn,
+    SeriesVolunteerOut,
 )
 from crewlybase.apps.applications.services import (
     get_application_detail,
     list_festival_applications,
+    list_series_volunteers,
     review_application,
 )
 from crewlybase.apps.festivals.models import (
@@ -179,6 +181,19 @@ def update_series_rule(request, series_id: int, key: str, payload: SeriesRuleIn)
         return 200, set_rule(request.auth, series, key, payload.enabled, payload.value)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.get(
+    "/{festival_id}/volunteers",
+    response={200: list[SeriesVolunteerOut], 403: dict, 404: dict},
+)
+def series_volunteers(request, festival_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    return 200, list_series_volunteers(request.auth, festival)
 
 
 # ── Creation ──────────────────────────────────────────────────────────────────
