@@ -24,7 +24,7 @@ class ApplicationAdmin(admin.ModelAdmin):
         "festival",
         "status",
         "teams_display",
-        "prior_accepted_count",
+        "prior_editions",
         "applied_at",
     )
     list_filter = ("status", "festival__status", "festival__series")
@@ -40,7 +40,7 @@ class ApplicationAdmin(admin.ModelAdmin):
         "festival",
         "applied_at",
         "teammate_preference",
-        "prior_accepted_count",
+        "prior_editions",
         "answers_display",
     )
     inlines = (ApplicationTeamChoiceInline,)
@@ -48,6 +48,20 @@ class ApplicationAdmin(admin.ModelAdmin):
     date_hierarchy = "applied_at"
     list_select_related = ("applicant", "festival")
     actions = ("accept_applications", "reject_applications")
+
+    def prior_editions(self, obj):
+        """Counted live — see applications.services.prior_accepted_counts."""
+        return (
+            Application.objects.filter(
+                applicant_id=obj.applicant_id,
+                festival__series_id=obj.festival.series_id,
+                status=ApplicationStatus.ACCEPTED,
+            )
+            .exclude(festival_id=obj.festival_id)
+            .count()
+        )
+
+    prior_editions.short_description = "Prior editions"
 
     def applicant_name(self, obj):
         return f"{obj.applicant.first_name} {obj.applicant.last_name} ({obj.applicant.email})"

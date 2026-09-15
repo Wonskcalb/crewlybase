@@ -175,7 +175,6 @@ def test_returning_volunteer_is_auto_accepted_when_the_rule_is_on():
     application = apply_to_festival(volunteer, festival, [team.pk])
 
     assert application.status == ApplicationStatus.ACCEPTED
-    assert application.prior_accepted_count == 2
 
 
 @pytest.mark.django_db

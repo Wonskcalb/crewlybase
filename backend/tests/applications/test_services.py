@@ -386,16 +386,19 @@ def test_review_application_wrong_status_raises():
 def test_prior_accepted_count_zero_for_new_volunteer():
     """
     Given a volunteer with no history in the series
-    When they apply to a festival
-    Then prior_accepted_count is 0
+    When the organizer lists the applications
+    Then that volunteer shows no prior editions
     """
+    from crewlybase.apps.applications.services import list_festival_applications
+
     org = UserFactory(email="org@test.com")
     vol = UserFactory(email="vol@test.com")
     festival = _make_festival(org, status="OPEN")
 
-    app = apply_to_festival(vol, festival, _team_ids(festival))
+    apply_to_festival(vol, festival, _team_ids(festival))
 
-    assert app.prior_accepted_count == 0
+    listed = list_festival_applications(org, festival)
+    assert [a.prior_accepted_count for a in listed] == [0]
 
 
 @pytest.mark.django_db
@@ -405,7 +408,10 @@ def test_prior_accepted_count_reflects_series_history():
     When they apply to the next edition
     Then prior_accepted_count equals the number of prior accepted apps in the series
     """
-    from crewlybase.apps.applications.services import review_application
+    from crewlybase.apps.applications.services import (
+        list_festival_applications,
+        review_application,
+    )
     from crewlybase.apps.festivals.models import FestivalSeries
 
     org = UserFactory(email="org@test.com")
@@ -442,9 +448,10 @@ def test_prior_accepted_count_reflects_series_history():
     review_application(org, app1, "ACCEPTED")
 
     # Apply to second edition
-    app2 = apply_to_festival(vol, f2, _team_ids(f2))
+    apply_to_festival(vol, f2, _team_ids(f2))
 
-    assert app2.prior_accepted_count == 1
+    listed = list_festival_applications(org, f2)
+    assert [a.prior_accepted_count for a in listed] == [1]
 
 
 @pytest.mark.django_db
@@ -467,3 +474,58 @@ def test_review_application_already_reviewed_raises():
 
     with pytest.raises(ValidationError, match="already been reviewed"):
         review_application(org, application, "REJECTED")
+
+
+@pytest.mark.django_db
+def test_prior_editions_counted_even_when_accepted_after_applying():
+    """
+    Given a volunteer who applies to next year's edition while this year's
+    review is still running, and is only accepted for this year afterwards
+    When the organizer lists next year's applications
+    Then they still show as returning
+
+    This is the case a stored snapshot got wrong: the count was frozen at apply
+    time, before the acceptance that makes it non-zero ever happened.
+    """
+    from crewlybase.apps.applications.services import (
+        list_festival_applications,
+        review_application,
+    )
+    from crewlybase.apps.festivals.models import (
+        Festival,
+        FestivalSeries,
+        FestivalStatus,
+    )
+
+    org = UserFactory(email="org@test.com")
+    vol = UserFactory(email="vol@test.com")
+    series = FestivalSeries.objects.create(name="Test Series", organizer=org)
+    this_year = Festival.objects.create(
+        series=series,
+        name="Ed 1",
+        description="d",
+        start_date=date(2024, 8, 1),
+        end_date=date(2024, 8, 3),
+        location="Lyon",
+        status=FestivalStatus.OPEN,
+    )
+    create_team(org, this_year, "General")
+    next_year = Festival.objects.create(
+        series=series,
+        name="Ed 2",
+        description="d",
+        start_date=date(2025, 8, 1),
+        end_date=date(2025, 8, 3),
+        location="Lyon",
+        status=FestivalStatus.OPEN,
+    )
+    create_team(org, next_year, "General")
+
+    this_years_application = apply_to_festival(vol, this_year, _team_ids(this_year))
+    # Applies to next year before this year's review has run.
+    apply_to_festival(vol, next_year, _team_ids(next_year))
+    transition_festival(this_year, "REVIEWING")
+    review_application(org, this_years_application, "ACCEPTED")
+
+    listed = list_festival_applications(org, next_year)
+    assert [a.prior_accepted_count for a in listed] == [1]

@@ -445,20 +445,10 @@ class Command(BaseCommand):
                 continue
             seen.add(key)
 
-            prior_accepted = (
-                Application.objects.filter(
-                    applicant=applicant,
-                    festival__series=festival.series,
-                    status=ApplicationStatus.ACCEPTED,
-                )
-                .exclude(festival=festival)
-                .count()
-            )
-
             app, created = Application.objects.get_or_create(
                 festival=festival,
                 applicant=applicant,
-                defaults={"status": status, "prior_accepted_count": prior_accepted},
+                defaults={"status": status},
             )
             if created:
                 teams = list(FestivalTeam.objects.filter(festival=festival))

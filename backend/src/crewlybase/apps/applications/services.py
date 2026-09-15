@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
-from django.db.models import BooleanField, Case, Value, When
+from django.db.models import BooleanField, Case, Count, Value, When
 
 from crewlybase.apps.applications.models import (
     Application,
@@ -47,19 +47,39 @@ def list_my_applications(user: User):
     )
 
 
+def _check_festival_access(user: User, festival: Festival) -> None:
+    if festival.series.organizer_id == user.pk:
+        return
+    if not FestivalCoAdmin.objects.filter(festival=festival, user=user).exists():
+        raise ValidationError({"festival": "You do not have access to this festival."})
+
+
+def prior_accepted_counts(festival: Festival) -> dict[int, int]:
+    """How many earlier editions of this series each applicant was accepted for.
+
+    Counted on read rather than stored. A snapshot taken when someone applies is
+    the version least likely to be right: volunteers apply to next year's edition
+    while this year's review is still running, so their acceptances land after
+    the snapshot and it never catches up.
+    """
+    rows = (
+        Application.objects.filter(
+            festival__series_id=festival.series_id,
+            status=ApplicationStatus.ACCEPTED,
+        )
+        .exclude(festival_id=festival.pk)
+        .values("applicant_id")
+        .annotate(n=Count("pk"))
+    )
+    return {row["applicant_id"]: row["n"] for row in rows}
+
+
 def list_festival_applications(user: User, festival: Festival):
-    if festival.series.organizer_id != user.pk:
-        is_co_admin = FestivalCoAdmin.objects.filter(
-            festival=festival, user=user
-        ).exists()
-        if not is_co_admin:
-            raise ValidationError(
-                {"festival": "You do not have access to this festival."}
-            )
+    _check_festival_access(user, festival)
     # Fetch banned IDs once (expected: small set), annotate in Python-side Case/When.
-    # 2 queries total; avoids correlated subquery per application row.
+    # Avoids a correlated subquery per application row.
     banned_ids = banned_user_ids_for_festival(festival)
-    return (
+    applications = list(
         Application.objects.filter(festival=festival)
         .select_related("applicant__account")
         .prefetch_related("team_choices__team")
@@ -72,6 +92,10 @@ def list_festival_applications(user: User, festival: Festival):
         )
         .order_by("applied_at")
     )
+    counts = prior_accepted_counts(festival)
+    for application in applications:
+        application.prior_accepted_count = counts.get(application.applicant_id, 0)
+    return applications
 
 
 def _create_team_choices(application: Application, team_ids: list[int]) -> None:
@@ -151,7 +175,6 @@ def apply_to_festival(
         .exclude(festival=festival)
         .count()
     )
-
     status = _initial_status(user, festival, prior_accepted_count)
 
     withdrawn = Application.objects.filter(
@@ -160,10 +183,7 @@ def apply_to_festival(
     if withdrawn:
         withdrawn.status = status
         withdrawn.teammate_preference = teammate_preference
-        withdrawn.prior_accepted_count = prior_accepted_count
-        withdrawn.save(
-            update_fields=["status", "teammate_preference", "prior_accepted_count"]
-        )
+        withdrawn.save(update_fields=["status", "teammate_preference"])
         # Hard delete, same reasoning as the answers above: the volunteer is
         # replacing their own picks, and the unique slot has to come free.
         ApplicationTeamChoice.all_objects.filter(application=withdrawn).delete()
@@ -177,7 +197,6 @@ def apply_to_festival(
             applicant=user,
             status=status,
             teammate_preference=teammate_preference,
-            prior_accepted_count=prior_accepted_count,
         )
     except IntegrityError:
         raise ValidationError(
@@ -209,14 +228,7 @@ def update_answers(
 
 
 def get_application_detail(user, festival, application: Application) -> Application:
-    if festival.series.organizer_id != user.pk:
-        is_co_admin = FestivalCoAdmin.objects.filter(
-            festival=festival, user=user
-        ).exists()
-        if not is_co_admin:
-            raise ValidationError(
-                {"application": "You do not have access to this festival."}
-            )
+    _check_festival_access(user, festival)
     if application.festival_id != festival.pk:
         raise ValidationError(
             {"application": "Application not found in this festival."}
@@ -232,6 +244,7 @@ def get_application_detail(user, festival, application: Application) -> Applicat
         .order_by("festival__start_date")
     )
     application._prior_accepted_festivals = [a.festival.name for a in prior]
+    application.prior_accepted_count = len(prior)
     return application
 
 
