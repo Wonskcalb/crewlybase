@@ -11,6 +11,7 @@ from crewlybase.apps.applications.models import (
 )
 from crewlybase.apps.festivals.models import (
     Festival,
+    FestivalBan,
     FestivalCoAdmin,
     FestivalStatus,
     FestivalTeam,
@@ -21,6 +22,7 @@ from crewlybase.apps.festivals.services import (
     rule_value,
 )
 from crewlybase.apps.journal.services import journal
+from crewlybase.apps.scheduling.models import Assignment
 
 
 def list_open_festivals(user: User):
@@ -320,6 +322,39 @@ class SeriesVolunteer:
     def accepted_count(self) -> int:
         return len(self.accepted_editions)
 
+    def add(self, application: Application, current_festival_id: int) -> None:
+        """Fold one application of the series into this person's history."""
+        self.applied_count += 1
+        if application.festival_id == current_festival_id:
+            self.current_status = application.status
+        elif application.status == ApplicationStatus.ACCEPTED:
+            self.accepted_editions.append(application.festival.name)
+
+
+class SeriesVolunteerDetail(SeriesVolunteer):
+    """The same person, unpacked: why they are banned, this edition, their shifts."""
+
+    def __init__(self, applicant, ban):
+        super().__init__(applicant, ban is not None)
+        self.ban_reason = ban.reason if ban is not None else None
+        self.banned_at = ban.created_at if ban is not None else None
+        self.current_application: Application | None = None
+        self.shifts: list = []
+
+    def add(self, application: Application, current_festival_id: int) -> None:
+        super().add(application, current_festival_id)
+        if application.festival_id == current_festival_id:
+            self.current_application = application
+
+
+def _series_applications(festival: Festival):
+    return (
+        Application.objects.filter(festival__series_id=festival.series_id)
+        .exclude(status=ApplicationStatus.WITHDRAWN)
+        .select_related("applicant__account", "festival")
+        .order_by("festival__start_date")
+    )
+
 
 def list_series_volunteers(user: User, festival: Festival) -> list[SeriesVolunteer]:
     """Everyone who ever applied to this series, newest veterans first.
@@ -330,12 +365,7 @@ def list_series_volunteers(user: User, festival: Festival) -> list[SeriesVolunte
     """
     _check_festival_access(user, festival)
     banned_ids = banned_user_ids_for_festival(festival)
-    applications = (
-        Application.objects.filter(festival__series_id=festival.series_id)
-        .exclude(status=ApplicationStatus.WITHDRAWN)
-        .select_related("applicant__account", "festival")
-        .order_by("festival__start_date")
-    )
+    applications = _series_applications(festival)
 
     roster: dict[int, SeriesVolunteer] = {}
     for application in applications:
@@ -345,13 +375,47 @@ def list_series_volunteers(user: User, festival: Festival) -> list[SeriesVolunte
                 application.applicant, application.applicant_id in banned_ids
             )
             roster[application.applicant_id] = volunteer
-        volunteer.applied_count += 1
-        if application.festival_id == festival.pk:
-            volunteer.current_status = application.status
-        elif application.status == ApplicationStatus.ACCEPTED:
-            volunteer.accepted_editions.append(application.festival.name)
+        volunteer.add(application, festival.pk)
 
     return sorted(
         roster.values(),
         key=lambda v: (-v.accepted_count, v.last_name.lower(), v.first_name.lower()),
     )
+
+
+def get_series_volunteer_detail(
+    user: User, festival: Festival, user_id: int
+) -> SeriesVolunteerDetail:
+    """One roster row, opened up — history, this edition's application, this
+    edition's shifts.
+
+    One call rather than three: the screen shows all of it at once, and a
+    volunteer of this series is a handful of rows either way.
+    """
+    _check_festival_access(user, festival)
+    applications = list(
+        _series_applications(festival)
+        .filter(applicant_id=user_id)
+        .prefetch_related("team_choices__team", "answers__question")
+    )
+    if not applications:
+        # Refused rather than empty: an id from another series must not read as
+        # "this person simply did nothing here".
+        raise ValidationError(
+            {"user_id": "This volunteer has no history with this series."}
+        )
+
+    ban = FestivalBan.objects.filter(
+        series_id=festival.series_id, banned_user_id=user_id
+    ).first()
+    detail = SeriesVolunteerDetail(applications[0].applicant, ban)
+    for application in applications:
+        detail.add(application, festival.pk)
+
+    if detail.current_application is not None:
+        detail.shifts = list(
+            Assignment.objects.filter(application=detail.current_application)
+            .select_related("shift__team")
+            .order_by("shift__start")
+        )
+    return detail

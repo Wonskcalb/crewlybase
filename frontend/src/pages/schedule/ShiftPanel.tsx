@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import type { Assignable, Assignment, Festival, FestivalTeam, Shift } from '../../lib/api'
+import MovePicker from './MovePicker'
 import {
   busiestVolunteers,
   choiceRank,
@@ -191,87 +192,6 @@ function MemberSchedule({ allShifts, applicationId, currentShiftId }: {
 
 // ── empty state: festival-wide summary ────────────────────────────────────────
 
-// ── Move / swap picker ────────────────────────────────────────────────────────
-
-function MovePicker({ assignment, current, allShifts, busy, onMove, onCancel }: {
-  assignment: Assignment
-  current: Shift
-  allShifts: Shift[]
-  busy: boolean
-  onMove: (targetId: number, swapWith?: number) => void
-  onCancel: () => void
-}) {
-  const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<number | null>(null)
-
-  const targets = allShifts
-    .filter(s => s.id !== current.id)
-    .filter(s => `${shiftLabel(s)} ${formatDay(toISODate(new Date(s.start)))}`.toLowerCase().includes(query.toLowerCase()))
-    .sort((a, b) => a.start.localeCompare(b.start))
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-gray-700">
-          Move {assignment.first_name} {assignment.last_name} to…
-        </p>
-        <button onClick={onCancel} className="text-xs text-gray-400 hover:text-gray-700 shrink-0">
-          Cancel
-        </button>
-      </div>
-
-      <input
-        value={query}
-        onChange={e => setQuery(e.target.value)}
-        placeholder="Filter shifts"
-        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-      />
-
-      <div className="max-h-72 overflow-y-auto space-y-1">
-        {targets.length === 0 && <p className="text-xs text-gray-400 py-2">No other shift matches.</p>}
-        {targets.map(target => {
-          const full = target.assignments.length >= target.capacity
-          const open = expanded === target.id
-          return (
-            <div key={target.id} className="rounded-xl border border-gray-200 overflow-hidden">
-              <button
-                // A full target cannot simply take one more, so it opens its
-                // roster instead: the admin says who steps out.
-                onClick={() => (full ? setExpanded(open ? null : target.id) : onMove(target.id))}
-                disabled={busy}
-                className="w-full text-left px-3 py-2 min-h-11 hover:bg-gray-50 transition-colors disabled:opacity-50"
-              >
-                <span className="block text-sm text-gray-900 truncate">{shiftLabel(target)}</span>
-                <span className="block text-[11px] text-gray-400">
-                  {formatDay(toISODate(new Date(target.start)))} · {formatTime(target.start)}–{formatTime(target.end)}
-                  {' · '}
-                  <span className={full ? 'text-amber-700' : ''}>
-                    {target.assignments.length}/{target.capacity}{full ? ' — full, pick someone to swap' : ''}
-                  </span>
-                </span>
-              </button>
-              {open && (
-                <div className="border-t border-gray-100 bg-gray-50 px-3 py-1.5 space-y-1">
-                  {target.assignments.map(occupant => (
-                    <button
-                      key={occupant.id}
-                      onClick={() => onMove(target.id, occupant.application_id)}
-                      disabled={busy}
-                      className="w-full text-left text-xs text-gray-700 hover:text-indigo-700 transition-colors min-h-11 disabled:opacity-50"
-                    >
-                      ⇄ Swap with {occupant.first_name} {occupant.last_name}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
-
 function Summary({ shifts, assignable, teams }: {
   shifts: Shift[]
   assignable: Assignable[]
@@ -461,7 +381,7 @@ export default function ShiftPanel({
         {moving && (
           <div className="border border-indigo-200 bg-indigo-50/40 rounded-xl p-3">
             <MovePicker
-              assignment={moving}
+              name={`${moving.first_name} ${moving.last_name}`}
               current={shift}
               allShifts={allShifts}
               busy={busy}

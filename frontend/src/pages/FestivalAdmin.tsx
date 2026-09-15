@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -22,7 +22,9 @@ import { priorEditionsLabel } from './schedule/utils'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, SeriesVolunteer, TeamMember, UndoState } from '../lib/api'
+import MovePicker from './schedule/MovePicker'
+import { formatDay, formatTime, toISODate } from './schedule/utils'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, SeriesVolunteer, SeriesVolunteerDetail, Shift, TeamMember, UndoState, VolunteerShift } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1931,10 +1933,186 @@ function UndoControls({ festivalId, onApplied }: {
 
 // ── Volunteers section ────────────────────────────────────────────────────────
 
-function VolunteersSection({ festivalId }: { festivalId: number }) {
+/** One volunteer, opened in place: history, this edition, and their shifts on it. */
+function VolunteerDetail({ festivalId, userId, canSwap }: {
+  festivalId: number
+  userId: number
+  /** Admin of this festival, and it is still open to schedule changes. */
+  canSwap: boolean
+}) {
+  const [detail, setDetail] = useState<SeriesVolunteerDetail | null>(null)
+  const [allShifts, setAllShifts] = useState<Shift[] | null>(null)
+  const [moving, setMoving] = useState<VolunteerShift | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setDetail(null)
+    api.seriesVolunteerDetail(festivalId, userId)
+      .then(setDetail)
+      .catch(err => setError(err?.detail ?? 'Could not load this volunteer.'))
+  }, [festivalId, userId])
+
+  async function startMove(shift: VolunteerShift) {
+    setError('')
+    setMoving(shift)
+    // The rest of the schedule is only needed once someone actually swaps.
+    if (allShifts) return
+    try {
+      setAllShifts(await api.listShifts(festivalId))
+    } catch (err: any) {
+      setError(err?.detail ?? 'Could not load the festival schedule.')
+      setMoving(null)
+    }
+  }
+
+  async function move(assignmentId: number, targetId: number, swapWith?: number) {
+    setBusy(true); setError('')
+    try {
+      await api.moveAssignment(assignmentId, {
+        target_shift_id: targetId,
+        ...(swapWith ? { swap_with_application_id: swapWith } : {}),
+      })
+      const [fresh, shifts] = await Promise.all([
+        api.seriesVolunteerDetail(festivalId, userId),
+        api.listShifts(festivalId),
+      ])
+      setDetail(fresh)
+      setAllShifts(shifts)
+      setMoving(null)
+    } catch (err: any) {
+      setError(err?.detail ?? 'Could not move that shift.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (error && !detail) return <p className="text-sm text-red-600">{error}</p>
+  if (!detail) return <p className="text-gray-400 text-sm">Loading…</p>
+
+  const app = detail.current_application
+
+  return (
+    <div className="space-y-4">
+      {detail.is_banned && (
+        <p className="text-xs text-red-700 bg-red-50 rounded-xl px-3 py-2">
+          Banned from this series{detail.ban_reason ? ` — ${detail.ban_reason}` : ''}
+        </p>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">History</h4>
+          <p className="text-xs text-gray-600">
+            {detail.applied_count} application{detail.applied_count === 1 ? '' : 's'} to this series
+          </p>
+          {detail.accepted_editions.length === 0 ? (
+            <p className="text-xs text-gray-400">No earlier edition.</p>
+          ) : (
+            <p className="text-xs text-gray-600">Accepted on {detail.accepted_editions.join(' · ')}</p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">This edition</h4>
+          {!app ? (
+            <p className="text-xs text-gray-400">Did not apply.</p>
+          ) : (
+            <>
+              <p className="text-xs text-gray-600">
+                <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full ${APP_STATUS_STYLES[app.status] ?? 'bg-gray-100 text-gray-500'}`}>
+                  {app.status}
+                </span>
+                <span className="text-gray-400"> · applied {new Date(app.applied_at).toLocaleDateString()}</span>
+              </p>
+              {app.team_choices.length > 0 && (
+                <p className="text-xs text-gray-600">
+                  {app.team_choices.map(c => `${c.order + 1}. ${c.team_name}`).join(' · ')}
+                </p>
+              )}
+              {app.teammate_preference && (
+                <p className="text-xs text-gray-500">Wants to work with: {app.teammate_preference}</p>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {app && app.answers.length > 0 && (
+        <div className="space-y-1">
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Form answers</h4>
+          {app.answers.map(a => (
+            <p key={a.question_id} className="text-xs text-gray-600">
+              <span className="text-gray-400">{a.question_text}: </span>{a.answer || '—'}
+            </p>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Schedule on this edition</h4>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        {/* Why a schedule is missing is worth saying out loud — a blank block reads as a bug. */}
+        {!app && <p className="text-xs text-gray-400">They did not apply to this edition, so there is nothing to schedule.</p>}
+        {app && app.status !== 'ACCEPTED' && (
+          <p className="text-xs text-gray-400">
+            Their application is {app.status.toLowerCase()} — only accepted volunteers can be put on a shift.
+          </p>
+        )}
+        {app && app.status === 'ACCEPTED' && detail.shifts.length === 0 && (
+          <p className="text-xs text-gray-400">Accepted, but not on any shift yet.</p>
+        )}
+
+        {detail.shifts.map(s => (
+          <div key={s.assignment_id} className="rounded-xl border border-gray-200">
+            <div className="flex items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm text-gray-900 truncate">{s.title || s.team_name || 'Shift'}</span>
+                <span className="block text-[11px] text-gray-400 tabular-nums">
+                  {formatDay(toISODate(new Date(s.start)))} · {formatTime(s.start)}–{formatTime(s.end)}
+                  {s.location ? ` · ${s.location}` : ''}
+                </span>
+              </span>
+              {canSwap && (
+                <button
+                  onClick={() => startMove(s)}
+                  disabled={busy}
+                  className="shrink-0 min-h-11 px-3 rounded-xl border border-gray-300 text-xs text-gray-600 active:bg-gray-100 disabled:opacity-40"
+                >
+                  ⇄ Swap
+                </button>
+              )}
+            </div>
+            {moving?.assignment_id === s.assignment_id && allShifts && (
+              <div className="border-t border-gray-100 bg-indigo-50/40 px-3 py-2">
+                <MovePicker
+                  name={`${detail.first_name} ${detail.last_name}`}
+                  current={allShifts.find(x => x.id === s.shift_id) ?? null}
+                  allShifts={allShifts}
+                  busy={busy}
+                  onMove={(targetId, swapWith) => move(s.assignment_id, targetId, swapWith)}
+                  onCancel={() => setMoving(null)}
+                />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
+  festivalId: number
+  festivalStatus: string
+  isAdmin: boolean
+}) {
   const [roster, setRoster] = useState<SeriesVolunteer[] | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
+  // One at a time: two open rows on a phone is just scrolling.
+  const [openId, setOpenId] = useState<number | null>(null)
 
   useEffect(() => {
     api.seriesVolunteers(festivalId)
@@ -1980,8 +2158,14 @@ function VolunteersSection({ festivalId }: { festivalId: number }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
-            {shown.map(v => (
-              <tr key={v.user_id} className={`hover:bg-gray-50 transition-colors ${v.is_banned ? 'bg-red-50/40' : ''}`}>
+            {shown.map(v => {
+              const open = openId === v.user_id
+              return (
+              <Fragment key={v.user_id}>
+              <tr
+                onClick={() => setOpenId(open ? null : v.user_id)}
+                className={`cursor-pointer transition-colors ${open ? 'bg-indigo-50/60' : v.is_banned ? 'bg-red-50/40' : ''}`}
+              >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-medium text-gray-900">{v.first_name} {v.last_name}</p>
@@ -2018,7 +2202,20 @@ function VolunteersSection({ festivalId }: { festivalId: number }) {
                   )}
                 </td>
               </tr>
-            ))}
+              {open && (
+                <tr className="bg-indigo-50/30">
+                  <td colSpan={3} className="px-4 py-3">
+                    <VolunteerDetail
+                      festivalId={festivalId}
+                      userId={v.user_id}
+                      canSwap={isAdmin && festivalStatus !== 'CLOSED'}
+                    />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -2311,7 +2508,13 @@ export default function FestivalAdmin() {
                 form={festivalForm}
               />
             )}
-            {section === 'volunteers' && <VolunteersSection festivalId={festival.id} />}
+            {section === 'volunteers' && (
+              <VolunteersSection
+                festivalId={festival.id}
+                festivalStatus={festival.status}
+                isAdmin={isAdmin}
+              />
+            )}
             {section === 'bans' && (
               <BansSection
                 festivalId={festival.id}

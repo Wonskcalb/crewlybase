@@ -2,11 +2,16 @@ import datetime
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
-from crewlybase.apps.applications.services import list_series_volunteers
+from crewlybase.apps.applications.services import (
+    get_series_volunteer_detail,
+    list_series_volunteers,
+)
 from crewlybase.apps.festivals.models import Festival, FestivalStatus
-from crewlybase.apps.festivals.services import ban_user, create_festival
+from crewlybase.apps.festivals.services import ban_user, create_festival, create_team
+from crewlybase.apps.scheduling.models import Assignment, Shift
 from tests.factories import UserFactory
 
 
@@ -181,3 +186,147 @@ def test_roster_is_scoped_to_its_own_series():
 
     assert outsider.pk not in [v.user_id for v in roster]
     assert Application.objects.count() == 1
+
+
+# ── Per-volunteer detail ──────────────────────────────────────────────────────
+
+
+def _shift(festival, day: int, hour: int = 9, team=None):
+    tz = dj_tz.get_current_timezone()
+    return Shift.objects.create(
+        festival=festival,
+        team=team,
+        title="Bar service",
+        start=datetime.datetime(festival.start_date.year, 8, day, hour, tzinfo=tz),
+        end=datetime.datetime(festival.start_date.year, 8, day, hour + 4, tzinfo=tz),
+        capacity=2,
+        location="Main stage",
+    )
+
+
+@pytest.mark.django_db
+def test_detail_shows_the_shifts_held_on_the_current_edition():
+    """
+    Given an accepted volunteer scheduled on two shifts of the current edition
+    When the organizer opens their detail
+    Then both shifts come back, soonest first, with the assignment that holds them
+    """
+    organizer = UserFactory()
+    first, _second, current = _series_with_editions(organizer)
+    volunteer = UserFactory(first_name="Ada", last_name="Lovelace")
+    first.applications.create(applicant=volunteer, status=ApplicationStatus.ACCEPTED)
+    application = current.applications.create(
+        applicant=volunteer, status=ApplicationStatus.ACCEPTED
+    )
+    team = create_team(organizer, current, "Bar")
+    late = Assignment.objects.create(
+        shift=_shift(current, day=2, hour=14, team=team), application=application
+    )
+    early = Assignment.objects.create(
+        shift=_shift(current, day=1, team=team), application=application
+    )
+
+    detail = get_series_volunteer_detail(organizer, current, volunteer.pk)
+
+    assert [a.pk for a in detail.shifts] == [early.pk, late.pk]
+    assert detail.shifts[0].shift.team.name == "Bar"
+    assert detail.current_application.pk == application.pk
+    assert detail.accepted_editions == [first.name]
+
+
+@pytest.mark.django_db
+def test_detail_of_an_accepted_volunteer_who_has_no_shifts_yet():
+    """
+    Given a volunteer accepted on the current edition but not scheduled
+    When the organizer opens their detail
+    Then the acceptance shows and the schedule is empty — not missing
+    """
+    organizer = UserFactory()
+    *_, current = _series_with_editions(organizer)
+    volunteer = UserFactory(first_name="Ada", last_name="Lovelace")
+    current.applications.create(applicant=volunteer, status=ApplicationStatus.ACCEPTED)
+
+    detail = get_series_volunteer_detail(organizer, current, volunteer.pk)
+
+    assert detail.current_status == ApplicationStatus.ACCEPTED
+    assert detail.shifts == []
+
+
+@pytest.mark.django_db
+def test_detail_of_a_veteran_who_skipped_the_current_edition():
+    """
+    Given a veteran of a past edition who did not apply to this one
+    When the organizer opens their detail
+    Then their past edition is named and there is no current application
+    """
+    organizer = UserFactory()
+    first, _second, current = _series_with_editions(organizer)
+    veteran = UserFactory(first_name="Grace", last_name="Hopper")
+    first.applications.create(applicant=veteran, status=ApplicationStatus.ACCEPTED)
+
+    detail = get_series_volunteer_detail(organizer, current, veteran.pk)
+
+    assert detail.accepted_editions == [first.name]
+    assert detail.current_application is None
+    assert detail.current_status is None
+    assert detail.shifts == []
+
+
+@pytest.mark.django_db
+def test_detail_carries_the_ban_reason():
+    """
+    Given a volunteer banned from the series
+    When the organizer opens their detail
+    Then the reason behind the flag comes with it
+    """
+    organizer = UserFactory()
+    first, _second, current = _series_with_editions(organizer)
+    volunteer = UserFactory(first_name="Ada", last_name="Lovelace")
+    first.applications.create(applicant=volunteer, status=ApplicationStatus.ACCEPTED)
+    ban_user(organizer, current, volunteer.pk, reason="No-show two years running")
+
+    detail = get_series_volunteer_detail(organizer, current, volunteer.pk)
+
+    assert detail.is_banned is True
+    assert detail.ban_reason == "No-show two years running"
+    assert detail.banned_at is not None
+
+
+@pytest.mark.django_db
+def test_a_stranger_cannot_read_a_volunteer_detail():
+    """
+    Given someone with no admin rights on the festival
+    When they ask for a volunteer's detail
+    Then it is refused
+    """
+    organizer = UserFactory()
+    first, _second, current = _series_with_editions(organizer)
+    volunteer = UserFactory()
+    first.applications.create(applicant=volunteer, status=ApplicationStatus.ACCEPTED)
+
+    with pytest.raises(ValidationError):
+        get_series_volunteer_detail(UserFactory(), current, volunteer.pk)
+
+
+@pytest.mark.django_db
+def test_a_volunteer_of_another_series_is_refused():
+    """
+    Given a user id that only ever applied to a different organizer's series
+    When the organizer asks for that detail from their own festival
+    Then it raises rather than returning an empty shell
+    """
+    organizer = UserFactory()
+    *_, current = _series_with_editions(organizer)
+    elsewhere = create_festival(
+        user=UserFactory(),
+        name="MoonFest",
+        description="Different series.",
+        start_date=datetime.date(2026, 9, 1),
+        end_date=datetime.date(2026, 9, 3),
+        location="Nantes",
+    )
+    outsider = UserFactory(first_name="Zoe", last_name="Zed")
+    elsewhere.applications.create(applicant=outsider, status=ApplicationStatus.ACCEPTED)
+
+    with pytest.raises(ValidationError):
+        get_series_volunteer_detail(organizer, current, outsider.pk)

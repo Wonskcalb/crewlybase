@@ -199,6 +199,33 @@ export type SeriesVolunteer = {
   current_status: string | null
 }
 
+export type VolunteerShift = {
+  /** The assignment row — that is what a move or a swap acts on. */
+  assignment_id: number
+  shift_id: number
+  team_name: string | null
+  title: string
+  start: string
+  end: string
+  location: string
+}
+
+export type SeriesVolunteerDetail = SeriesVolunteer & {
+  ban_reason: string | null
+  banned_at: string | null
+  /** Null when they did not apply to the edition currently open. */
+  current_application: {
+    id: number
+    applied_at: string
+    status: string
+    team_choices: ApplicationTeamChoice[]
+    teammate_preference: string
+    answers: FormAnswer[]
+  } | null
+  /** Shifts on the edition currently open only. */
+  shifts: VolunteerShift[]
+}
+
 export type ApplicationAdmin = {
   id: number
   applied_at: string
@@ -386,6 +413,9 @@ export const api = {
 
   seriesVolunteers: (festivalId: number) =>
     request<SeriesVolunteer[]>(`/festivals/${festivalId}/volunteers`),
+
+  seriesVolunteerDetail: (festivalId: number, userId: number) =>
+    request<SeriesVolunteerDetail>(`/festivals/${festivalId}/volunteers/${userId}`),
 
   festivalApplications: (festivalId: number) =>
     request<ApplicationAdmin[]>(`/festivals/${festivalId}/applications`),

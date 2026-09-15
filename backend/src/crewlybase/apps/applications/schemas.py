@@ -174,6 +174,52 @@ class SeriesVolunteerOut(Schema):
     current_status: str | None
 
 
+class VolunteerShiftOut(Schema):
+    """One shift of the current edition, resolved from the Assignment that holds
+    it — the admin acts on the row (move/swap), not on the shift."""
+
+    assignment_id: int
+    shift_id: int
+    team_name: str | None
+    title: str
+    start: datetime
+    end: datetime
+    location: str
+
+    @staticmethod
+    def resolve_assignment_id(obj) -> int:
+        return obj.pk
+
+    @staticmethod
+    def resolve_team_name(obj) -> str | None:
+        return obj.shift.team.name if obj.shift.team_id else None
+
+    @staticmethod
+    def resolve_title(obj) -> str:
+        return obj.shift.title
+
+    @staticmethod
+    def resolve_start(obj):
+        return obj.shift.start
+
+    @staticmethod
+    def resolve_end(obj):
+        return obj.shift.end
+
+    @staticmethod
+    def resolve_location(obj) -> str:
+        return obj.shift.location
+
+
+class SeriesVolunteerDetailOut(SeriesVolunteerOut):
+    ban_reason: str | None
+    banned_at: datetime | None
+    # Null when they did not apply to the edition being viewed. MyApplicationOut
+    # already carries exactly what the detail panel shows.
+    current_application: MyApplicationOut | None
+    shifts: list[VolunteerShiftOut]
+
+
 class ApplicationReviewIn(Schema):
     status: str
 
