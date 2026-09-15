@@ -45,6 +45,101 @@ CREW_PROFILES = [
     ("olivia.chen", "Olivia", "Chen", "Shanghai, China", "1993-11-16"),
 ]
 
+# The hand-written profiles above are referenced by index (bans, co-admins), so
+# extra crew is appended rather than mixed in. A festival needs enough volunteers
+# that nobody has to work every single shift.
+_FIRST_NAMES = [
+    "Lena",
+    "Tom",
+    "Sofia",
+    "Malik",
+    "Chloé",
+    "Anders",
+    "Priya",
+    "Marco",
+    "Zoé",
+    "Yusuf",
+    "Nina",
+    "Oscar",
+    "Amara",
+    "Théo",
+    "Elif",
+    "Jonas",
+    "Léa",
+    "Rafael",
+    "Hanna",
+    "Karim",
+    "June",
+    "Viktor",
+    "Nadia",
+    "Pablo",
+    "Sasha",
+    "Mila",
+    "Ibrahim",
+    "Clara",
+    "Tobias",
+    "Ana",
+]
+_LAST_NAMES = [
+    "Lefèvre",
+    "Andersen",
+    "Silva",
+    "Haddad",
+    "Girard",
+    "Novak",
+    "Sharma",
+    "Conti",
+    "Marchand",
+    "Demir",
+    "Larsen",
+    "Fischer",
+    "Diallo",
+    "Roux",
+    "Yilmaz",
+    "Weber",
+    "Fontaine",
+    "Costa",
+    "Virtanen",
+    "Benali",
+    "Park",
+    "Petrov",
+    "Haddadi",
+    "Ortega",
+    "Ivanov",
+    "Jansen",
+    "Traoré",
+    "Dubois",
+    "Berg",
+    "Ferreira",
+]
+_CITIES = [
+    "Paris, France",
+    "Lyon, France",
+    "Berlin, Germany",
+    "Lisbon, Portugal",
+    "Madrid, Spain",
+    "Amsterdam, Netherlands",
+    "Milan, Italy",
+    "Vienna, Austria",
+    "Copenhagen, Denmark",
+    "Prague, Czechia",
+]
+
+
+def _extra_profiles(count: int, rng: random.Random):
+    """Deterministic filler crew — variety matters more than hand-picked detail."""
+    for i in range(count):
+        first = _FIRST_NAMES[i % len(_FIRST_NAMES)]
+        last = _LAST_NAMES[(i * 7 + 3) % len(_LAST_NAMES)]
+        yield (
+            f"{first.lower()}.{last.lower()}{i}",
+            first,
+            last,
+            _CITIES[i % len(_CITIES)],
+            f"{rng.randint(1985, 2004)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+        )
+
+
 ES_TEAMS = ["Son", "Lumière", "Scène", "Bar", "Accueil", "Sécurité", "Camping"]
 SS_TEAMS = ["Son", "Bar", "Accueil", "Logistique", "Sécurité"]
 DG_TEAMS = ["Son", "Scène", "Décoration", "Bar", "Accueil"]
@@ -181,6 +276,19 @@ SERIES_DATA = [
 ]
 
 
+def _try_assign(organizer, shift, application, per_day: dict, cap: int) -> bool:
+    """Assign unless it would push this volunteer past their daily cap."""
+    key = (application.pk, dj_tz.localtime(shift.start).date())
+    if per_day.get(key, 0) >= cap:
+        return False
+    try:
+        assign_volunteer(organizer, shift, application.pk)
+    except ValidationError:
+        return False  # full, overlapping, or already on it
+    per_day[key] = per_day.get(key, 0) + 1
+    return True
+
+
 def _make_user(email, first, last, is_organizer=False, is_superuser=False):
     user, created = User.objects.get_or_create(
         username=email,
@@ -222,7 +330,11 @@ class Command(BaseCommand):
         ]
 
         crew = []
-        for username, first, last, location, birth_date in CREW_PROFILES:
+        profile_rng = random.Random(1234)
+        for username, first, last, location, birth_date in [
+            *CREW_PROFILES,
+            *_extra_profiles(35, profile_rng),
+        ]:
             email = f"{username}@example.com"
             user = _make_user(email, first, last)
             account = user.account
@@ -276,7 +388,7 @@ class Command(BaseCommand):
             *[
                 (crew_member, festival, ApplicationStatus.PENDING)
                 for festival in open_or_reviewing
-                for crew_member in crew[:8]
+                for crew_member in crew
             ],
             # closed festivals: mix of accepted/rejected/withdrawn
             *[
@@ -591,10 +703,11 @@ class Command(BaseCommand):
             )
             if not questions:
                 continue
+            # Ordered by pk, not by status — status shifts between runs, pk does not.
             applications = list(
-                Application.objects.filter(
-                    festival=festival, status=ApplicationStatus.PENDING
-                ).select_related("applicant")[:6]
+                Application.objects.filter(festival=festival)
+                .select_related("applicant")
+                .order_by("pk")[:6]
             )
             for app in applications:
                 for question in questions:
@@ -664,9 +777,16 @@ class Command(BaseCommand):
         self.stdout.write("Creating shifts and assignments...")
 
         # Reviewing festivals get a widened working window (build-up + tear-down),
-        # a handful of accepted applicants, shifts, and assignments.
+        # a pool of accepted applicants, shifts, and assignments.
         reviewing = [f for f in all_festivals if f.status == FestivalStatus.REVIEWING]
         rng3 = random.Random(7)
+
+        ACCEPTED_PER_FESTIVAL = 30
+        # Volunteers came to enjoy the festival too — one shift a day, no more.
+        MAX_SHIFTS_PER_DAY = 1
+        # Leads run a long afternoon-to-close desk and sometimes pull a second shift.
+        LEAD_ROLES = ["Respo billetterie", "Respo bar", "Respo sécurité"]
+        MAX_SHIFTS_PER_DAY_LEAD = 2
 
         for festival in reviewing:
             organizer = festival.series.organizer
@@ -674,29 +794,43 @@ class Command(BaseCommand):
             festival.ops_end_date = festival.end_date + datetime.timedelta(days=1)
             festival.save(update_fields=["ops_start_date", "ops_end_date"])
 
-            Application.objects.filter(
-                pk__in=list(
-                    Application.objects.filter(
-                        festival=festival, status=ApplicationStatus.PENDING
-                    ).values_list("pk", flat=True)[:6]
-                )
-            ).update(status=ApplicationStatus.ACCEPTED)
+            # Converge on a fixed roster: re-running must not keep accepting more.
+            roster = list(
+                Application.objects.filter(festival=festival)
+                .exclude(status=ApplicationStatus.WITHDRAWN)
+                .order_by("pk")
+                .values_list("pk", flat=True)[:ACCEPTED_PER_FESTIVAL]
+            )
+            Application.objects.filter(festival=festival, pk__in=roster).update(
+                status=ApplicationStatus.ACCEPTED
+            )
+            Application.objects.filter(festival=festival).exclude(
+                pk__in=roster
+            ).exclude(status=ApplicationStatus.WITHDRAWN).update(
+                status=ApplicationStatus.PENDING
+            )
 
             teams = list(FestivalTeam.objects.filter(festival=festival))
             build_up = festival.ops_start_date
             tear_down = festival.ops_end_date
+            festival_days = []
+            day = festival.start_date
+            while day <= festival.end_date:
+                festival_days.append(day)
+                day += datetime.timedelta(days=1)
 
             shift_defs = [
                 (build_up, 8, 18, None, "Montage site", 6),
                 (build_up + datetime.timedelta(days=1), 8, 18, None, "Montage site", 6),
                 (tear_down, 9, 17, None, "Démontage", 6),
             ]
-            day = festival.start_date
-            while day <= festival.end_date:
+            for day in festival_days:
+                shift_defs.append((day, 8, 13, None, "Briefing & mise en place", 3))
                 for team in teams:
                     shift_defs.append((day, 10, 16, team, "", 3))
                     shift_defs.append((day, 16, 22, team, "", 3))
-                day += datetime.timedelta(days=1)
+                for role in LEAD_ROLES:
+                    shift_defs.append((day, 14, 22, None, role, 1))
 
             for when, start_h, end_h, team, title, capacity in shift_defs:
                 start = datetime.datetime.combine(
@@ -704,8 +838,9 @@ class Command(BaseCommand):
                     datetime.time(start_h, 0),
                     tzinfo=dj_tz.get_current_timezone(),
                 )
+                # Lead roles share a start time, so the title is part of the identity.
                 if Shift.objects.filter(
-                    festival=festival, start=start, team=team
+                    festival=festival, start=start, team=team, title=title
                 ).exists():
                     continue
                 create_shift(
@@ -718,21 +853,60 @@ class Command(BaseCommand):
                     capacity=capacity,
                 )
 
-            # Fill shifts partially so the schedule shows empty, short and full ones.
             accepted = list(
                 Application.objects.filter(
                     festival=festival, status=ApplicationStatus.ACCEPTED
                 )
             )
-            for shift in Shift.objects.filter(festival=festival):
+            if not accepted:
+                continue
+            leads = accepted[: len(LEAD_ROLES)]
+            lead_ids = {a.pk for a in leads}
+
+            # Converge rather than accumulate: a previous run's assignments would
+            # otherwise survive and skew every volunteer's workload.
+            Assignment.objects.filter(shift__festival=festival).delete()
+
+            per_day: dict[tuple[int, datetime.date], int] = {}
+            caps = {
+                a.pk: MAX_SHIFTS_PER_DAY_LEAD
+                if a.pk in lead_ids
+                else MAX_SHIFTS_PER_DAY
+                for a in accepted
+            }
+
+            # Each lead keeps the same desk for the whole festival.
+            for role, lead in zip(LEAD_ROLES, leads):
+                for shift in Shift.objects.filter(festival=festival, title=role):
+                    _try_assign(organizer, shift, lead, per_day, caps[lead.pk])
+
+            # Leads double up on the opening morning — 5h + 8h is the long-day warning.
+            if leads and festival_days:
+                briefing = Shift.objects.filter(
+                    festival=festival,
+                    start__date=festival_days[0],
+                    title="Briefing & mise en place",
+                ).first()
+                if briefing:
+                    for lead in leads[:2]:
+                        _try_assign(organizer, briefing, lead, per_day, caps[lead.pk])
+
+            # Then fill the rest partially, so empty / short / full shifts all show up.
+            # Two are deliberately left off the roster so the "no shift at all"
+            # case shows up in the summary panel.
+            regulars = [a for a in accepted if a.pk not in lead_ids][:-2]
+            for shift in Shift.objects.filter(festival=festival).exclude(
+                title__in=LEAD_ROLES
+            ):
                 target = rng3.randint(0, shift.capacity)
-                for application in rng3.sample(accepted, k=len(accepted)):
+                if target == 0:
+                    continue
+                for application in rng3.sample(regulars, k=len(regulars)):
                     if shift.assignments.count() >= target:
                         break
-                    try:
-                        assign_volunteer(organizer, shift, application.pk)
-                    except ValidationError:
-                        continue  # full, overlapping, or already on it
+                    _try_assign(
+                        organizer, shift, application, per_day, caps[application.pk]
+                    )
 
         self.stdout.write(
             self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")
