@@ -2,12 +2,12 @@ import datetime
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.utils import timezone as dj_tz
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
 from crewlybase.apps.festivals.services import is_festival_admin, rule_value
+from crewlybase.apps.journal.services import journal
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
 MAX_REPEAT_DAYS = 60
@@ -110,8 +110,12 @@ def create_shift(
         )
         for i in range(days)
     ]
-    with transaction.atomic():
-        Shift.objects.bulk_create(shifts)
+    label = f"Created {len(shifts)} shift{'s' if len(shifts) > 1 else ''}"
+    with journal(user, label, festival=festival):
+        # Saved one by one rather than bulk_create: the journal listens on
+        # post_save, and bulk_create does not emit it.
+        for shift in shifts:
+            shift.save()
     return shifts
 
 
@@ -130,20 +134,27 @@ def update_shift(
     _check_admin(user, festival)
     team = _resolve_team(festival, team_id)
     _check_window(festival, start, end)
-    shift.team = team
-    shift.title = title
-    shift.start = start
-    shift.end = end
-    shift.capacity = capacity
-    shift.location = location
-    shift.notes = notes
-    shift.save()
+    with journal(user, f"Edited shift {shift}", festival=festival):
+        shift.team = team
+        shift.title = title
+        shift.start = start
+        shift.end = end
+        shift.capacity = capacity
+        shift.location = location
+        shift.notes = notes
+        shift.save()
     return shift
 
 
 def delete_shift(user: User, shift: Shift) -> None:
     _check_admin(user, shift.festival)
-    shift.delete()
+    with journal(user, f"Deleted shift {shift}", festival=shift.festival):
+        # A soft-deleted parent no longer cascades — Django only cascades on a
+        # hard delete — so the assignments come along explicitly, in the same
+        # entry, and undo brings the whole shift back staffed.
+        for assignment in shift.assignments.all():
+            assignment.delete()
+        shift.delete()
 
 
 # ── Assignments ───────────────────────────────────────────────────────────────
@@ -175,7 +186,10 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
             {"application_id": "Only accepted applicants can be assigned."}
         )
 
-    if Assignment.objects.filter(shift=shift, application=application).exists():
+    existing = Assignment.all_objects.filter(
+        shift=shift, application=application
+    ).first()
+    if existing is not None and existing.deleted_at is None:
         raise ValidationError({"application_id": "Already assigned to this shift."})
 
     if Assignment.objects.filter(shift=shift).count() >= shift.capacity:
@@ -213,12 +227,27 @@ def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignmen
                 }
             )
 
-    return Assignment.objects.create(shift=shift, application=application)
+    name = application.applicant.get_full_name() or application.applicant.email
+    with journal(user, f"Assigned {name} to {shift}", festival=festival):
+        if existing is not None:
+            # Revive rather than re-create: the unique constraint still holds the
+            # slot, and keeping the pk keeps the row's journal history usable.
+            existing.deleted_at = None
+            existing.save(update_fields=["deleted_at"])
+            return existing
+        return Assignment.objects.create(shift=shift, application=application)
 
 
 def unassign_volunteer(user: User, shift: Shift, application_id: int) -> None:
     _check_admin(user, shift.festival)
-    Assignment.objects.filter(shift=shift, application_id=application_id).delete()
+    assignment = Assignment.objects.filter(
+        shift=shift, application_id=application_id
+    ).first()
+    if assignment is None:
+        return
+    name = assignment.application.applicant.get_full_name() or "volunteer"
+    with journal(user, f"Unassigned {name} from {shift}", festival=shift.festival):
+        assignment.delete()
 
 
 # ── Volunteer view ────────────────────────────────────────────────────────────

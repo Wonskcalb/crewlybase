@@ -23,6 +23,7 @@ from crewlybase.apps.festivals.models import (
     FormQuestion,
     SeriesRule,
 )
+from crewlybase.apps.journal.models import JournalEntry
 from crewlybase.apps.scheduling.models import Assignment, Shift
 from crewlybase.apps.scheduling.services import assign_volunteer, create_shift
 
@@ -882,8 +883,9 @@ class Command(BaseCommand):
             lead_ids = {a.pk for a in leads}
 
             # Converge rather than accumulate: a previous run's assignments would
-            # otherwise survive and skew every volunteer's workload.
-            Assignment.objects.filter(shift__festival=festival).delete()
+            # otherwise survive and skew every volunteer's workload. all_objects
+            # so soft-deleted rows go too — they still hold the unique slot.
+            Assignment.all_objects.filter(shift__festival=festival).delete()
 
             per_day: dict[tuple[int, datetime.date], int] = {}
             caps = {
@@ -926,6 +928,11 @@ class Command(BaseCommand):
                         organizer, shift, application, per_day, caps[application.pk]
                     )
 
+            # Seeding is not a back-office action: leave no undo history behind.
+            # Also what keeps the command idempotent — otherwise every re-run
+            # would stack a fresh set of entries on top.
+            JournalEntry.objects.filter(festival=festival).delete()
+
         self.stdout.write(
             self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")
         )
@@ -949,5 +956,6 @@ class Command(BaseCommand):
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins · "
             f"{Shift.objects.count()} shifts · "
-            f"{Assignment.objects.count()} assignments"
+            f"{Assignment.objects.count()} assignments · "
+            f"{JournalEntry.objects.count()} journal entries"
         )

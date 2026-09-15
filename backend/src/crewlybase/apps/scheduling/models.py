@@ -2,9 +2,10 @@ from django.db import models
 from django.db.models import F, Q
 
 from crewlybase.apps.festivals.models import Festival, FestivalTeam
+from crewlybase.softdelete import SoftDeleteModel
 
 
-class Shift(models.Model):
+class Shift(SoftDeleteModel):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="shifts"
     )
@@ -23,7 +24,7 @@ class Shift(models.Model):
     location = models.CharField(max_length=200, blank=True)
     notes = models.TextField(blank=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         ordering = ["start", "id"]
         constraints = [
             models.CheckConstraint(
@@ -36,7 +37,7 @@ class Shift(models.Model):
         return f"{label} — {self.start:%Y-%m-%d %H:%M}"
 
 
-class Assignment(models.Model):
+class Assignment(SoftDeleteModel):
     shift = models.ForeignKey(
         Shift, on_delete=models.CASCADE, related_name="assignments"
     )
@@ -47,9 +48,12 @@ class Assignment(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
 
-    class Meta:
+    class Meta(SoftDeleteModel.Meta):
         ordering = ["created_at", "id"]
         constraints = [
+            # Soft-deleted rows keep occupying this slot on purpose: re-assigning
+            # someone revives their old row, so the pk (and its journal history)
+            # survives.
             models.UniqueConstraint(
                 fields=["shift", "application"], name="unique_assignment_per_shift"
             )

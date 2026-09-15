@@ -128,11 +128,13 @@ function Pill({ active, onClick, children, tone = 'indigo' }: {
 
 type View = 'list' | 'day' | 'week'
 
-export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange }: {
+export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange, onMutated }: {
   festival: Festival
   teams: FestivalTeam[]
   isAdmin: boolean
   onFestivalChange: (f: Festival) => void
+  /** Anything that lands in the undo stack — lets the header refresh its buttons. */
+  onMutated: () => void
 }) {
   const [shifts, setShifts] = useState<Shift[]>([])
   const [assignable, setAssignable] = useState<Assignable[]>([])
@@ -212,6 +214,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
       setSelectedId(created[0]?.id ?? null)
     }
     setEditing(null)
+    onMutated()
   }
 
   function toggleDay(day: string) {
@@ -394,7 +397,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
         isAdmin={isAdmin}
         highlighted={highlighted}
         onHighlight={setHighlighted}
-        onShiftChange={updated => setShifts(shifts.map(s => (s.id === updated.id ? updated : s)))}
+        onShiftChange={updated => { setShifts(shifts.map(s => (s.id === updated.id ? updated : s))); onMutated() }}
         onEdit={setEditing}
         onSaveForm={handleSaveForm}
         onDelete={setDeleting}
@@ -412,6 +415,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
             setShifts(shifts.filter(s => s.id !== deleting.id))
             if (selectedId === deleting.id) setSelectedId(null)
             setDeleting(null)
+            onMutated()
           }}
           onCancel={() => setDeleting(null)}
         />

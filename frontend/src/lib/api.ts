@@ -35,6 +35,15 @@ export type SeriesEdition = {
   status: string
 }
 
+export type UndoState = {
+  can_undo: boolean
+  undo_label: string | null
+  can_redo: boolean
+  redo_label: string | null
+}
+
+export type UndoResult = UndoState & { label: string }
+
 export type Series = {
   id: number
   name: string
@@ -261,6 +270,15 @@ export const api = {
 
   setSeriesRule: (seriesId: number, key: string, data: { enabled: boolean; value: Record<string, number> }) =>
     request<SeriesRule>(`/festivals/series/${seriesId}/rules/${key}`, { method: 'PUT', body: JSON.stringify(data) }),
+
+  undoState: (festivalId: number) =>
+    request<UndoState>(`/festivals/${festivalId}/history`),
+
+  undo: (festivalId: number) =>
+    request<UndoResult>(`/festivals/${festivalId}/undo`, { method: 'POST' }),
+
+  redo: (festivalId: number) =>
+    request<UndoResult>(`/festivals/${festivalId}/redo`, { method: 'POST' }),
 
   coAdminFestivals: () => request<Festival[]>('/festivals/co-admin'),
 

@@ -21,7 +21,7 @@ import { api, getUser } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
 import ScheduleSection from './schedule/ScheduleSection'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, TeamMember } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, TeamMember, UndoState } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1833,6 +1833,75 @@ function RulesSection({ seriesId }: { seriesId: number }) {
   )
 }
 
+// ── Undo / redo ───────────────────────────────────────────────────────────────
+
+function UndoControls({ festivalId, stackTick, onApplied }: {
+  festivalId: number
+  /** Bumped by any action that lands in the stack, so the labels stay honest. */
+  stackTick: number
+  onApplied: (message: string) => void
+}) {
+  const [state, setState] = useState<UndoState | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api.undoState(festivalId).then(setState).catch(() => {})
+  }, [festivalId, stackTick])
+
+  const canUndo = !!state?.can_undo && !busy
+  const canRedo = !!state?.can_redo && !busy
+
+  async function apply(direction: 'undo' | 'redo') {
+    setBusy(true)
+    try {
+      const result = await (direction === 'undo' ? api.undo(festivalId) : api.redo(festivalId))
+      setState(result)
+      onApplied(`${direction === 'undo' ? 'Undid' : 'Redid'}: ${result.label}`)
+    } catch (err: any) {
+      onApplied(err?.detail ?? 'Could not change the history.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return
+      const el = e.target as HTMLElement | null
+      // Leave the browser's own undo alone while someone is typing.
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      e.preventDefault()
+      const direction = e.shiftKey ? 'redo' : 'undo'
+      if (direction === 'undo' ? canUndo : canRedo) apply(direction)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [canUndo, canRedo, festivalId])
+
+  const base = 'min-h-11 px-3 rounded-lg border text-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <button
+        onClick={() => apply('undo')}
+        disabled={!canUndo}
+        title={state?.undo_label ? `Undo: ${state.undo_label}` : 'Nothing to undo'}
+        className={`${base} border-gray-300 text-gray-600 hover:bg-gray-50`}
+      >
+        ↶<span className="hidden sm:inline ml-1.5">Undo</span>
+      </button>
+      <button
+        onClick={() => apply('redo')}
+        disabled={!canRedo}
+        title={state?.redo_label ? `Redo: ${state.redo_label}` : 'Nothing to redo'}
+        className={`${base} border-gray-300 text-gray-600 hover:bg-gray-50`}
+      >
+        ↷<span className="hidden sm:inline ml-1.5">Redo</span>
+      </button>
+    </div>
+  )
+}
+
 // ── Bans section ──────────────────────────────────────────────────────────────
 
 function BansSection({ festivalId, bans, onUnbanned }: {
@@ -1921,6 +1990,11 @@ export default function FestivalAdmin() {
   const [accessCode, setAccessCode] = useState('')
   const [loading, setLoading] = useState(true)
   const [section, setSection] = useState<Section>('overview')
+  // stackTick: any action that lands in the undo stack. reloadKey: an undo or
+  // redo actually moved data, so every section has to re-read it.
+  const [stackTick, setStackTick] = useState(0)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [historyNote, setHistoryNote] = useState('')
 
   const festivalId = Number(id)
   const isOrganizer = !!festival && !!currentUser && festival.organizer_id === currentUser.id
@@ -1948,7 +2022,13 @@ export default function FestivalAdmin() {
       })
       .catch(() => {})
       .finally(() => setLoading(false))
-  }, [festivalId])
+  }, [festivalId, reloadKey])
+
+  function handleHistoryApplied(message: string) {
+    setHistoryNote(message)
+    setStackTick(t => t + 1)
+    setReloadKey(k => k + 1)
+  }
 
   function handleTransitioned(f: Festival) {
     setFestival(f)
@@ -1999,8 +2079,29 @@ export default function FestivalAdmin() {
             {NAV_ITEMS.find(i => i.id === section)?.label}
           </h1>
         </div>
-        <UserMenu />
+        <div className="flex items-center gap-3 shrink-0">
+          {isAdmin && (
+            <UndoControls
+              festivalId={festival.id}
+              stackTick={stackTick}
+              onApplied={handleHistoryApplied}
+            />
+          )}
+          <UserMenu />
+        </div>
       </header>
+
+      {historyNote && (
+        <div className="bg-indigo-50 border-b border-indigo-100 px-6 py-2 flex items-center justify-between gap-4">
+          <p className="text-xs text-indigo-800">{historyNote}</p>
+          <button
+            onClick={() => setHistoryNote('')}
+            className="text-xs text-indigo-500 hover:text-indigo-800 transition-colors shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-1 overflow-hidden">
         <aside className="w-52 bg-white border-r border-gray-200 flex-shrink-0 flex flex-col py-4">
@@ -2046,7 +2147,9 @@ export default function FestivalAdmin() {
         </aside>
 
         <main className="flex-1 overflow-y-auto p-8">
-          <div className={section === 'schedule' ? 'max-w-none' : section === 'applications' && festival.status === 'REVIEWING' ? 'max-w-3xl' : 'max-w-2xl'}>
+          {/* key: after an undo/redo, sections that fetch their own data remount
+              and re-read it. */}
+          <div key={reloadKey} className={section === 'schedule' ? 'max-w-none' : section === 'applications' && festival.status === 'REVIEWING' ? 'max-w-3xl' : 'max-w-2xl'}>
             {section === 'overview' && (
               <OverviewSection
                 festival={festival}
@@ -2105,6 +2208,7 @@ export default function FestivalAdmin() {
                 teams={festivalTeams}
                 isAdmin={isAdmin}
                 onFestivalChange={setFestival}
+                onMutated={() => setStackTick(t => t + 1)}
               />
             )}
           </div>
