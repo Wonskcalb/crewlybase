@@ -11,16 +11,20 @@ from crewlybase.apps.scheduling.models import Assignment, Shift
 from crewlybase.apps.scheduling.schemas import (
     AssignableOut,
     AssignIn,
+    AutoAssignApplyIn,
+    AutoAssignPreviewIn,
     MoveAssignmentIn,
     MyShiftOut,
     OfferSwapIn,
     OpenSwapOut,
     OpsWindowIn,
     OpsWindowOut,
+    PlanOut,
     ShiftIn,
     ShiftOut,
 )
 from crewlybase.apps.scheduling.services import (
+    apply_auto_assign,
     assign_volunteer,
     build_ics,
     create_shift,
@@ -32,6 +36,7 @@ from crewlybase.apps.scheduling.services import (
     list_shifts,
     move_assignment,
     offer_swap,
+    preview_auto_assign,
     take_swap,
     unassign_volunteer,
     update_shift,
@@ -240,6 +245,59 @@ def move_volunteer(request, assignment_id: int, payload: MoveAssignmentIn):
     # Both shifts changed; returning the pair saves the client a refetch.
     festival = target.festival
     return 200, list(list_shifts(festival).filter(pk__in=[origin_id, target.pk]))
+
+
+# ── Auto-assign ───────────────────────────────────────────────────────────────
+
+
+@router.post(
+    "/{festival_id}/schedule/auto-assign/preview",
+    response={200: PlanOut, 403: dict, 404: dict, 422: dict},
+)
+def auto_assign_preview(request, festival_id: int, payload: AutoAssignPreviewIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    try:
+        plan = preview_auto_assign(
+            request.auth,
+            festival,
+            team_ids=payload.team_ids,
+            date_from=payload.date_from,
+            date_to=payload.date_to,
+        )
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+    return 200, plan
+
+
+@router.post(
+    "/{festival_id}/schedule/auto-assign/apply",
+    response={200: PlanOut, 403: dict, 404: dict, 409: dict, 422: dict},
+)
+def auto_assign_apply(request, festival_id: int, payload: AutoAssignApplyIn):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    try:
+        plan = apply_auto_assign(
+            request.auth,
+            festival,
+            payload.input_fingerprint,
+            team_ids=payload.team_ids,
+            date_from=payload.date_from,
+            date_to=payload.date_to,
+        )
+    except ValidationError as e:
+        detail = _validation_error_detail(e)
+        if "input_fingerprint" in (e.message_dict or {}):
+            return 409, {"detail": detail}
+        return 422, {"detail": detail}
+    return 200, plan
 
 
 # ── Volunteer's own schedule ──────────────────────────────────────────────────

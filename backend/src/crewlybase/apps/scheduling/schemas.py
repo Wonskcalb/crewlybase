@@ -213,3 +213,68 @@ class OpenSwapOut(Schema):
 
 class OfferSwapIn(Schema):
     open_for_swap: bool
+
+
+# ── Auto-assign ───────────────────────────────────────────────────────────────
+
+
+class AutoAssignPreviewIn(Schema):
+    team_ids: list[int] | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class AutoAssignApplyIn(Schema):
+    input_fingerprint: str
+    team_ids: list[int] | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+
+
+class AssignmentRecordOut(Schema):
+    shift_id: int
+    application_id: int
+    volunteer: str
+    score: int
+    reasons: list[str]
+
+
+class ClosestCandidateOut(Schema):
+    application_id: int
+    volunteer: str
+    blocking: str
+
+
+class UnfilledSeatOut(Schema):
+    shift_id: int
+    seats_missing: int
+    blocked: dict
+    closest: list[ClosestCandidateOut]
+
+
+class FairnessStatsOut(Schema):
+    mean_hours: float
+    min_hours: float
+    max_hours: float
+    p90_hours: float
+    over_tolerance: list[dict]
+
+
+class RepairRecordOut(Schema):
+    moved: str
+    from_shift_id: int
+    to_shift_id: int
+    so_that: str
+
+
+class PlanOut(Schema):
+    mode: str
+    input_fingerprint: str
+    filled: int
+    seats: int
+    unfilled: int
+    assignments: list[AssignmentRecordOut]
+    unfilled_seats: list[UnfilledSeatOut]
+    fairness: FairnessStatsOut
+    repairs: list[RepairRecordOut]
+    warnings: list[str]

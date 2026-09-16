@@ -654,3 +654,72 @@ def take_swap(user: User, assignment: Assignment) -> Assignment:
             locked.open_for_swap = False
             locked.save(update_fields=["application", "open_for_swap"])
     return locked
+
+
+# ── Auto-assign ───────────────────────────────────────────────────────────────
+
+
+def preview_auto_assign(
+    user: User,
+    festival: Festival,
+    team_ids: list[int] | None = None,
+    date_from=None,
+    date_to=None,
+):
+    """Compute and return a Plan without writing anything to the DB."""
+    from crewlybase.apps.scheduling.autoassign import load_snapshot, solve
+
+    _check_admin(user, festival)
+    snapshot = load_snapshot(
+        festival, team_ids=team_ids, date_from=date_from, date_to=date_to
+    )
+    return solve(snapshot)
+
+
+def apply_auto_assign(
+    user: User,
+    festival: Festival,
+    input_fingerprint: str,
+    team_ids: list[int] | None = None,
+    date_from=None,
+    date_to=None,
+):
+    """Apply the solver plan to the DB.
+
+    Refuses if the current fingerprint doesn't match input_fingerprint — the
+    schedule changed between preview and apply (new pinned assignments, new
+    volunteers, rule edits, etc.).
+    """
+    from crewlybase.apps.scheduling.autoassign import load_snapshot, solve
+
+    _check_admin(user, festival)
+    snapshot = load_snapshot(
+        festival, team_ids=team_ids, date_from=date_from, date_to=date_to
+    )
+    if snapshot.input_fingerprint != input_fingerprint:
+        raise ValidationError(
+            {
+                "input_fingerprint": (
+                    "The schedule changed since the preview was generated. "
+                    "Re-run the preview to get a fresh fingerprint."
+                )
+            }
+        )
+    plan = solve(snapshot)
+
+    label = f"Auto-assign: {plan.filled} seat(s) filled for {festival}"
+    with journal(user, label, festival=festival):
+        for rec in plan.assignments:
+            app = Application.objects.get(pk=rec.application_id)
+            shift = Shift.objects.get(pk=rec.shift_id)
+            existing = Assignment.all_objects.filter(
+                shift=shift, application=app
+            ).first()
+            if existing is not None:
+                if existing.deleted_at is not None:
+                    existing.deleted_at = None
+                    existing.save(update_fields=["deleted_at"])
+            else:
+                Assignment.objects.create(shift=shift, application=app)
+
+    return plan
