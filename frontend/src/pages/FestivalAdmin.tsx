@@ -25,7 +25,7 @@ import PanelShell from '../components/PanelShell'
 import ScheduleSection from './schedule/ScheduleSection'
 import MovePicker from './schedule/MovePicker'
 import { formatDay, formatTime, toISODate } from './schedule/utils'
-import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, SeriesVolunteer, SeriesVolunteerDetail, Shift, TeamMember, UndoState, VolunteerShift } from '../lib/api'
+import type { ApplicationAdmin, ApplicationDetail, Ban, Festival, FestivalForm, FestivalTeam, FormQuestion, Series, SeriesRule, SeriesVolunteer, SeriesVolunteerDetail, Shift, TeamMember, TeamRequirement, UndoState, VolunteerShift } from '../lib/api'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1632,9 +1632,140 @@ function SortableTeamRow({
   )
 }
 
-function TeamsSection({ festivalId, teams, isAdmin, onTeamsChange }: {
+// ── Team requirements ─────────────────────────────────────────────────────────
+
+function TeamRequirementsPanel({ festivalId, team, questions }: {
+  festivalId: number
+  team: FestivalTeam
+  questions: FormQuestion[]
+}) {
+  const [reqs, setReqs] = useState<TeamRequirement[] | null>(null)
+  const [open, setOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [questionId, setQuestionId] = useState<number | ''>('')
+  const [accepted, setAccepted] = useState<string[]>([])
+  const [error, setError] = useState('')
+
+  // only yes_no / select / multi_select can back a requirement
+  const gated = questions.filter(q => ['yes_no', 'select', 'multi_select'].includes(q.type))
+  const selectedQ = gated.find(q => q.id === questionId)
+
+  useEffect(() => {
+    if (open && reqs === null) {
+      api.listRequirements(festivalId, team.id).then(setReqs)
+    }
+  }, [open, festivalId, team.id, reqs])
+
+  async function handleAdd() {
+    if (!questionId || accepted.length === 0) return
+    setAdding(true); setError('')
+    try {
+      const r = await api.createRequirement(festivalId, team.id, { question_id: Number(questionId), accepted })
+      setReqs([...(reqs ?? []), r])
+      setQuestionId(''); setAccepted([])
+    } catch (e: any) {
+      setError(e?.detail ?? 'Failed to add requirement')
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  async function handleDelete(req: TeamRequirement) {
+    await api.deleteRequirement(festivalId, team.id, req.id)
+    setReqs((reqs ?? []).filter(r => r.id !== req.id))
+  }
+
+  function toggleAccepted(val: string) {
+    setAccepted(prev => prev.includes(val) ? prev.filter(v => v !== val) : [...prev, val])
+  }
+
+  const choices = selectedQ?.type === 'yes_no' ? ['Yes', 'No'] : (selectedQ?.choices ?? [])
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="text-xs text-indigo-500 hover:text-indigo-700 transition-colors mt-1"
+      >
+        {reqs !== null && reqs.length > 0 ? `${reqs.length} requirement${reqs.length === 1 ? '' : 's'}` : 'Add requirement'}
+      </button>
+    )
+  }
+
+  return (
+    <div className="mt-2 pl-2 border-l-2 border-indigo-100 space-y-2">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-medium text-gray-700">Access requirements for {team.name}</p>
+        <button onClick={() => setOpen(false)} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
+      </div>
+
+      {reqs === null && <p className="text-xs text-gray-400">Loading…</p>}
+
+      {reqs !== null && reqs.length === 0 && (
+        <p className="text-xs text-gray-400">No requirements — anyone qualifies.</p>
+      )}
+
+      {(reqs ?? []).map(req => (
+        <div key={req.id} className="flex items-center justify-between text-xs text-gray-700 gap-2">
+          <span>
+            <span className="font-medium">{req.question_text}</span>
+            {' = '}
+            {req.accepted.join(' or ')}
+          </span>
+          <button onClick={() => handleDelete(req)} className="text-red-400 hover:text-red-600 shrink-0">Remove</button>
+        </div>
+      ))}
+
+      {gated.length === 0 ? (
+        <p className="text-xs text-gray-400">No gated questions on this festival (yes/no, select, or multi-select).</p>
+      ) : (
+        <div className="space-y-1.5">
+          <select
+            value={questionId}
+            onChange={e => { setQuestionId(e.target.value ? Number(e.target.value) : ''); setAccepted([]) }}
+            className="w-full rounded-lg border border-gray-300 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            <option value="">Pick a question…</option>
+            {gated.map(q => (
+              <option key={q.id} value={q.id}>{q.text}</option>
+            ))}
+          </select>
+
+          {choices.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {choices.map(c => (
+                <label key={c} className="flex items-center gap-1 text-xs cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={accepted.includes(c)}
+                    onChange={() => toggleAccepted(c)}
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-indigo-600"
+                  />
+                  {c}
+                </label>
+              ))}
+            </div>
+          )}
+
+          {error && <p className="text-xs text-red-600">{error}</p>}
+
+          <button
+            onClick={handleAdd}
+            disabled={adding || !questionId || accepted.length === 0}
+            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-40 transition-colors"
+          >
+            {adding ? 'Adding…' : '+ Add requirement'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TeamsSection({ festivalId, teams, questions, isAdmin, onTeamsChange }: {
   festivalId: number
   teams: FestivalTeam[]
+  questions: FormQuestion[]
   isAdmin: boolean
   onTeamsChange: (teams: FestivalTeam[]) => void
 }) {
@@ -1705,13 +1836,21 @@ function TeamsSection({ festivalId, teams, isAdmin, onTeamsChange }: {
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={teams.map(t => t.id)} strategy={verticalListSortingStrategy}>
               {teams.map(team => (
-                <SortableTeamRow
-                  key={team.id}
-                  team={team}
-                  isAdmin={isAdmin}
-                  onEdit={handleEdit}
-                  onDelete={handleDelete}
-                />
+                <div key={team.id} className="border-b border-gray-100 last:border-0 pb-2 mb-1">
+                  <SortableTeamRow
+                    team={team}
+                    isAdmin={isAdmin}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                  />
+                  {isAdmin && (
+                    <TeamRequirementsPanel
+                      festivalId={festivalId}
+                      team={team}
+                      questions={questions}
+                    />
+                  )}
+                </div>
               ))}
             </SortableContext>
           </DndContext>
@@ -2522,6 +2661,7 @@ export default function FestivalAdmin() {
               <TeamsSection
                 festivalId={festival.id}
                 teams={festivalTeams}
+                questions={festivalForm?.questions ?? []}
                 isAdmin={isAdmin}
                 onTeamsChange={setFestivalTeams}
               />

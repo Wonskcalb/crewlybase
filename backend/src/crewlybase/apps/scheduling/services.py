@@ -659,6 +659,44 @@ def take_swap(user: User, assignment: Assignment) -> Assignment:
 # ── Auto-assign ───────────────────────────────────────────────────────────────
 
 
+def clear_assignments(
+    user: User,
+    festival: Festival,
+    team_ids: list[int] | None = None,
+    date_from=None,
+    date_to=None,
+) -> int:
+    """Soft-delete assignments within the given scope. Returns count deleted."""
+    _check_admin(user, festival)
+    qs = Assignment.objects.filter(shift__festival=festival)
+    if team_ids:
+        qs = qs.filter(shift__team_id__in=team_ids)
+    if date_from:
+        qs = qs.filter(shift__start__date__gte=date_from)
+    if date_to:
+        qs = qs.filter(shift__start__date__lte=date_to)
+
+    count = qs.count()
+    if count == 0:
+        return 0
+
+    scope = "all assignments"
+    if team_ids or date_from or date_to:
+        parts = []
+        if team_ids:
+            parts.append(f"teams {team_ids}")
+        if date_from:
+            parts.append(f"from {date_from}")
+        if date_to:
+            parts.append(f"to {date_to}")
+        scope = ", ".join(parts)
+
+    with journal(user, f"Cleared {count} assignment(s) ({scope})", festival=festival):
+        for assignment in qs:
+            assignment.delete()
+    return count
+
+
 def preview_auto_assign(
     user: User,
     festival: Festival,

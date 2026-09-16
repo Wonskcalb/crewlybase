@@ -44,6 +44,8 @@ from crewlybase.apps.festivals.schemas import (
     SeriesRuleIn,
     SeriesRuleOut,
     TeamMemberOut,
+    TeamRequirementIn,
+    TeamRequirementOut,
     TransferOwnershipIn,
 )
 from crewlybase.apps.festivals.services import (
@@ -52,9 +54,11 @@ from crewlybase.apps.festivals.services import (
     create_festival,
     create_festival_edition,
     create_question,
+    create_requirement,
     create_team,
     delete_festival,
     delete_question,
+    delete_requirement,
     delete_team,
     get_festival_team,
     is_festival_admin,
@@ -63,6 +67,7 @@ from crewlybase.apps.festivals.services import (
     list_festival_bans,
     list_festival_series,
     list_festivals,
+    list_requirements,
     list_rules,
     list_teams,
     remove_co_admin,
@@ -544,6 +549,73 @@ def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
         return 200, reorder_teams(request.auth, festival, payload.ids)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}
+
+
+# ── Team requirements ─────────────────────────────────────────────────────────
+
+
+@router.get(
+    "/{festival_id}/teams/{team_id}/requirements",
+    response={200: list[TeamRequirementOut], 403: dict, 404: dict},
+)
+def team_requirements(request, festival_id: int, team_id: int):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
+    if team is None:
+        return 404, {"detail": "Team not found."}
+    return 200, list_requirements(team)
+
+
+@router.post(
+    "/{festival_id}/teams/{team_id}/requirements",
+    response={201: TeamRequirementOut, 403: dict, 404: dict, 422: dict},
+)
+def create_team_requirement(
+    request, festival_id: int, team_id: int, payload: TeamRequirementIn
+):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
+    if team is None:
+        return 404, {"detail": "Team not found."}
+    question = festival.questions.filter(pk=payload.question_id).first()
+    if question is None:
+        return 404, {"detail": "Question not found in this festival."}
+    try:
+        return 201, create_requirement(team, question, payload.accepted)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+
+
+@router.delete(
+    "/{festival_id}/teams/{team_id}/requirements/{requirement_id}",
+    response={204: None, 403: dict, 404: dict},
+)
+def delete_team_requirement(
+    request, festival_id: int, team_id: int, requirement_id: int
+):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, {"detail": "Not Found"}
+    if error == "forbidden":
+        return 403, {"detail": "You do not have permission to access this festival."}
+    team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
+    if team is None:
+        return 404, {"detail": "Team not found."}
+    from crewlybase.apps.festivals.models import TeamRequirement
+
+    req = TeamRequirement.objects.filter(pk=requirement_id, team=team).first()
+    if req is None:
+        return 404, {"detail": "Requirement not found."}
+    delete_requirement(req)
+    return 204, None
 
 
 # ── Application form ──────────────────────────────────────────────────────────

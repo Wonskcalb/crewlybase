@@ -89,6 +89,51 @@ export type FestivalTeam = {
   swap_locked: boolean
 }
 
+export type TeamRequirement = {
+  id: number
+  question_id: number
+  question_text: string
+  accepted: string[]
+}
+
+export type AutoAssignPreview = {
+  team_ids?: number[]
+  date_from?: string
+  date_to?: string
+}
+
+export type AutoAssignApply = AutoAssignPreview & {
+  input_fingerprint: string
+}
+
+export type AssignmentRecord = {
+  shift_id: number
+  application_id: number
+  volunteer: string
+  score: number
+  reasons: string[]
+}
+
+export type UnfilledSeat = {
+  shift_id: number
+  seats_missing: number
+  blocked: Record<string, number>
+  closest: { application_id: number; volunteer: string; blocking: string }[]
+}
+
+export type AutoAssignPlan = {
+  mode: string
+  input_fingerprint: string
+  filled: number
+  seats: number
+  unfilled: number
+  assignments: AssignmentRecord[]
+  unfilled_seats: UnfilledSeat[]
+  fairness: { mean_hours: number; min_hours: number; max_hours: number; p90_hours: number; over_tolerance: object[] }
+  repairs: { moved: string; from_shift_id: number; to_shift_id: number; so_that: string }[]
+  warnings: string[]
+}
+
 export type ApplicationTeamChoice = {
   team_id: number
   team_name: string
@@ -548,4 +593,28 @@ export const api = {
       `/applications/${applicationId}/withdraw`,
       { method: 'POST' },
     ),
+
+  listRequirements: (festivalId: number, teamId: number) =>
+    request<TeamRequirement[]>(`/festivals/${festivalId}/teams/${teamId}/requirements`),
+
+  createRequirement: (festivalId: number, teamId: number, data: { question_id: number; accepted: string[] }) =>
+    request<TeamRequirement>(`/festivals/${festivalId}/teams/${teamId}/requirements`, { method: 'POST', body: JSON.stringify(data) }),
+
+  deleteRequirement: (festivalId: number, teamId: number, requirementId: number) =>
+    request<void>(`/festivals/${festivalId}/teams/${teamId}/requirements/${requirementId}`, { method: 'DELETE' }),
+
+  autoAssignPreview: (festivalId: number, data?: AutoAssignPreview) =>
+    request<AutoAssignPlan>(`/festivals/${festivalId}/schedule/auto-assign/preview`, { method: 'POST', body: JSON.stringify(data ?? {}) }),
+
+  autoAssignApply: (festivalId: number, data: AutoAssignApply) =>
+    request<AutoAssignPlan>(`/festivals/${festivalId}/schedule/auto-assign/apply`, { method: 'POST', body: JSON.stringify(data) }),
+
+  clearAssignments: (festivalId: number, params?: { team_ids?: number[]; date_from?: string; date_to?: string }) => {
+    const qs = new URLSearchParams()
+    if (params?.team_ids) params.team_ids.forEach(id => qs.append('team_ids', String(id)))
+    if (params?.date_from) qs.set('date_from', params.date_from)
+    if (params?.date_to) qs.set('date_to', params.date_to)
+    const query = qs.toString() ? `?${qs}` : ''
+    return request<{ deleted: number }>(`/festivals/${festivalId}/schedule/assignments${query}`, { method: 'DELETE' })
+  },
 }

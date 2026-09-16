@@ -292,6 +292,134 @@ SERIES_DATA = [
 ]
 
 
+def _seed_autoassign_demo(organizer, crew):
+    """Create (idempotently) a festival ready for auto-assign demonstration.
+
+    - Status: REVIEWING (no auto-accept gate)
+    - All crew: ACCEPTED, availability covering the whole festival
+    - Shifts: 2 teams × 3 days × 2 slots + 1 gated team with a requirement
+    - Assignments: none — the whole schedule is left for the solver to fill
+    """
+    tz = dj_tz.get_current_timezone()
+
+    series, _ = FestivalSeries.objects.get_or_create(
+        name="Pixel Festival",
+        defaults={"organizer": organizer},
+    )
+
+    festival_start = datetime.date(2025, 9, 12)
+    festival_end = datetime.date(2025, 9, 14)
+    festival, _ = Festival.objects.get_or_create(
+        series=series,
+        name="Pixel Festival 2025",
+        defaults={
+            "description": (
+                "Three-day demo festival — fully accepted crew, shifts defined, "
+                "zero assignments. Use Auto-assign to fill the schedule."
+            ),
+            "start_date": festival_start,
+            "end_date": festival_end,
+            "location": "Paris, France",
+            "status": FestivalStatus.REVIEWING,
+            "ops_start_date": festival_start - datetime.timedelta(days=1),
+            "ops_end_date": festival_end + datetime.timedelta(days=1),
+        },
+    )
+
+    # Teams
+    scene_team, _ = FestivalTeam.objects.get_or_create(
+        festival=festival, name="Scène", defaults={"order": 0, "capacity": 0}
+    )
+    bar_team, _ = FestivalTeam.objects.get_or_create(
+        festival=festival, name="Bar", defaults={"order": 1, "capacity": 0}
+    )
+    sec_team, _ = FestivalTeam.objects.get_or_create(
+        festival=festival,
+        name="Sécurité",
+        defaults={"order": 2, "capacity": 0, "swap_locked": True},
+    )
+
+    # Gated requirement for Sécurité: yes/no question
+    sec_q, _ = FormQuestion.objects.get_or_create(
+        festival=festival,
+        text="Do you hold a valid security licence?",
+        defaults={"type": "yes_no", "required": False, "order": 1},
+    )
+    TeamRequirement.objects.get_or_create(
+        team=sec_team, question=sec_q, defaults={"accepted": ["Yes"]}
+    )
+
+    # Applications: all crew accepted, half with security licence
+    rng = random.Random(festival.pk)
+    for i, user in enumerate(crew):
+        app, _ = Application.objects.get_or_create(
+            festival=festival,
+            applicant=user,
+            defaults={"status": ApplicationStatus.ACCEPTED},
+        )
+        if app.status != ApplicationStatus.ACCEPTED:
+            Application.objects.filter(pk=app.pk).update(
+                status=ApplicationStatus.ACCEPTED
+            )
+        # Team choices
+        teams = [scene_team, bar_team, sec_team]
+        rng.shuffle(teams)
+        chosen = teams[: rng.randint(1, 3)]
+        ApplicationTeamChoice.objects.filter(application=app).delete()
+        ApplicationTeamChoice.objects.bulk_create(
+            [
+                ApplicationTeamChoice(application=app, team=t, order=idx)
+                for idx, t in enumerate(chosen)
+            ]
+        )
+        # Form answer: even-indexed crew hold the licence
+        FormAnswer.objects.update_or_create(
+            application=app,
+            question=sec_q,
+            defaults={"answer": "Yes" if i % 2 == 0 else "No"},
+        )
+
+    # Availability: all days, whole day — everyone is fully available
+    Availability.all_objects.filter(application__festival=festival).delete()
+    ops_start, ops_end = festival.ops_window
+    d = ops_start
+    while d <= ops_end:
+        for app in Application.objects.filter(festival=festival):
+            Availability.objects.create(
+                application=app,
+                start=datetime.datetime.combine(d, datetime.time(0, 0), tzinfo=tz),
+                end=datetime.datetime.combine(d, datetime.time(23, 59), tzinfo=tz),
+            )
+        d += datetime.timedelta(days=1)
+
+    # Shifts: 2 slots per day per team, capacity 3 per slot
+    # Idempotent: skip if already exists
+    teams_with_slots = [scene_team, bar_team, sec_team]
+    d = festival_start
+    while d <= festival_end:
+        for team in teams_with_slots:
+            for start_h, end_h in [(10, 16), (16, 22)]:
+                start = datetime.datetime.combine(
+                    d, datetime.time(start_h, 0), tzinfo=tz
+                )
+                if not Shift.objects.filter(
+                    festival=festival, team=team, start=start
+                ).exists():
+                    create_shift(
+                        organizer,
+                        festival,
+                        start=start,
+                        end=start + datetime.timedelta(hours=end_h - start_h),
+                        team_id=team.pk,
+                        capacity=3,
+                    )
+        d += datetime.timedelta(days=1)
+
+    # Wipe all assignments so the solver starts from a blank slate
+    Assignment.all_objects.filter(shift__festival=festival).delete()
+    JournalEntry.objects.filter(festival=festival).delete()
+
+
 def _try_assign(organizer, shift, application, per_day: dict, cap: int) -> bool:
     """Assign unless it would push this volunteer past their daily cap."""
     key = (application.pk, dj_tz.localtime(shift.start).date())
@@ -996,6 +1124,12 @@ class Command(BaseCommand):
             # Also what keeps the command idempotent — otherwise every re-run
             # would stack a fresh set of entries on top.
             JournalEntry.objects.filter(festival=festival).delete()
+
+        # ── Auto-assign demo festival ─────────────────────────────────────────
+        # Separate festival in REVIEWING: accepted volunteers, shifts defined,
+        # NO assignments — ready to be filled entirely by the solver.
+        self.stdout.write("Creating auto-assign demo festival...")
+        _seed_autoassign_demo(organizers[0], crew)
 
         self.stdout.write(
             self.style.SUCCESS("\nDone! Credentials (password: testpass123)\n")

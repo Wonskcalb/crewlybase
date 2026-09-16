@@ -148,6 +148,22 @@ class FestivalFormOut(Schema):
     previous_edition_name: str | None
 
 
+class TeamRequirementOut(Schema):
+    id: int
+    question_id: int
+    question_text: str
+    accepted: list[str]
+
+    @staticmethod
+    def resolve_question_text(obj) -> str:
+        return obj.question.text
+
+
+class TeamRequirementIn(Schema):
+    question_id: int
+    accepted: list[str]
+
+
 class BanIn(Schema):
     user_id: int
     reason: str

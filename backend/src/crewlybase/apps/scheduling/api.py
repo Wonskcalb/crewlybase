@@ -27,6 +27,7 @@ from crewlybase.apps.scheduling.services import (
     apply_auto_assign,
     assign_volunteer,
     build_ics,
+    clear_assignments,
     create_shift,
     delete_shift,
     list_assignable,
@@ -248,6 +249,29 @@ def move_volunteer(request, assignment_id: int, payload: MoveAssignmentIn):
 
 
 # ── Auto-assign ───────────────────────────────────────────────────────────────
+
+
+@router.delete(
+    "/{festival_id}/schedule/assignments",
+    response={200: dict, 403: dict, 404: dict, 422: dict},
+)
+def clear_festival_assignments(
+    request,
+    festival_id: int,
+    team_ids: list[int] | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+):
+    festival, error = _get_or_404_admin(request, festival_id)
+    if error == "not_found":
+        return 404, _NOT_FOUND
+    if error == "forbidden":
+        return 403, _FORBIDDEN
+    try:
+        count = clear_assignments(request.auth, festival, team_ids, date_from, date_to)
+    except ValidationError as e:
+        return 422, {"detail": _validation_error_detail(e)}
+    return 200, {"deleted": count}
 
 
 @router.post(

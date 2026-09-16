@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
-import type { Assignable, Festival, FestivalTeam, Shift } from '../../lib/api'
+import type { Assignable, AutoAssignPlan, Festival, FestivalTeam, Shift } from '../../lib/api'
 import ConfirmModal from '../../components/ConfirmModal'
 import ScheduleCalendar from './ScheduleCalendar'
 import ShiftPanel, { emptyForm, type ShiftForm } from './ShiftPanel'
@@ -124,6 +124,138 @@ function Pill({ active, onClick, children, tone = 'indigo' }: {
   )
 }
 
+// ── auto-assign panel ─────────────────────────────────────────────────────────
+
+function AutoAssignPanel({ festivalId, onApplied }: {
+  festivalId: number
+  onApplied: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [plan, setPlan] = useState<AutoAssignPlan | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [error, setError] = useState('')
+
+  async function preview() {
+    setPreviewing(true); setError(''); setPlan(null)
+    try {
+      setPlan(await api.autoAssignPreview(festivalId))
+    } catch (e: any) {
+      setError(e?.detail ?? 'Preview failed')
+    } finally {
+      setPreviewing(false)
+    }
+  }
+
+  async function apply() {
+    if (!plan) return
+    setApplying(true); setError('')
+    try {
+      await api.autoAssignApply(festivalId, { input_fingerprint: plan.input_fingerprint })
+      setOpen(false); setPlan(null)
+      onApplied()
+    } catch (e: any) {
+      if (e?.status === 409) {
+        setError('Schedule changed since preview — re-run preview first.')
+        setPlan(null)
+      } else {
+        setError(e?.detail ?? 'Apply failed')
+      }
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <button
+        onClick={() => setOpen(true)}
+        className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors"
+      >
+        Auto-assign
+      </button>
+    )
+  }
+
+  return (
+    <div className="bg-white border border-indigo-200 rounded-xl p-4 space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-semibold text-gray-900">Auto-assign</p>
+        <button onClick={() => { setOpen(false); setPlan(null); setError('') }} className="text-gray-400 hover:text-gray-600 text-xs">✕ Close</button>
+      </div>
+
+      {error && <p className="text-xs text-red-600">{error}</p>}
+
+      {!plan && (
+        <p className="text-xs text-gray-500">
+          Runs a scarcity-first solver over all unfilled seats. Previews the plan before writing anything.
+        </p>
+      )}
+
+      {plan && (
+        <div className="space-y-2">
+          <div className="flex gap-4 text-sm">
+            <span><span className="font-semibold text-green-700">{plan.filled}</span> filled</span>
+            <span><span className="font-semibold text-red-600">{plan.unfilled}</span> unfilled</span>
+            <span className="text-gray-400">of {plan.seats} open seats</span>
+          </div>
+
+          {plan.warnings.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-0.5">
+              {plan.warnings.map((w, i) => (
+                <p key={i} className="text-xs text-amber-800">⚠ {w}</p>
+              ))}
+            </div>
+          )}
+
+          {plan.unfilled_seats.length > 0 && (
+            <details className="text-xs text-gray-600">
+              <summary className="cursor-pointer hover:text-gray-900 font-medium">
+                {plan.unfilled_seats.length} unfilled shift{plan.unfilled_seats.length === 1 ? '' : 's'}
+              </summary>
+              <ul className="mt-1 space-y-0.5 pl-2">
+                {plan.unfilled_seats.map(u => (
+                  <li key={u.shift_id}>
+                    Shift {u.shift_id}: {u.seats_missing} missing —{' '}
+                    {Object.entries(u.blocked).map(([code, n]) => `${n}×${code}`).join(', ')}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {plan.repairs.length > 0 && (
+            <p className="text-xs text-gray-500">{plan.repairs.length} repair{plan.repairs.length === 1 ? '' : 's'} via ejection chain</p>
+          )}
+
+          <p className="text-xs text-gray-400">
+            Fairness: avg {plan.fairness.mean_hours}h · p90 {plan.fairness.p90_hours}h
+          </p>
+        </div>
+      )}
+
+      <div className="flex gap-2 flex-wrap">
+        <button
+          onClick={preview}
+          disabled={previewing || applying}
+          className="rounded-xl border border-indigo-300 text-indigo-700 px-3 py-1.5 text-sm font-medium hover:bg-indigo-50 transition-colors disabled:opacity-50"
+        >
+          {previewing ? 'Computing…' : plan ? 'Re-preview' : 'Preview'}
+        </button>
+        {plan && (
+          <button
+            onClick={apply}
+            disabled={applying}
+            className="rounded-xl bg-indigo-600 text-white px-3 py-1.5 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50"
+          >
+            {applying ? 'Applying…' : `Apply (${plan.filled} assignments)`}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── section ───────────────────────────────────────────────────────────────────
 
 type View = 'list' | 'day' | 'week'
@@ -146,6 +278,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   const [highlighted, setHighlighted] = useState<number | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [clearConfirm, setClearConfirm] = useState(false)
 
   const windowStart = festival.ops_start_date ?? festival.start_date
   const windowEnd = festival.ops_end_date ?? festival.end_date
@@ -234,23 +367,43 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
       <div className="flex-1 min-w-0 space-y-4">
         {isAdmin && <OpsWindowEditor festival={festival} onChange={onFestivalChange} />}
 
+        {isAdmin && (
+          <AutoAssignPanel
+            festivalId={festival.id}
+            onApplied={async () => {
+              const [s, a] = await Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
+              setShifts(s); setAssignable(a)
+            }}
+          />
+        )}
+
         <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-700">
             <span className="font-semibold text-gray-900">{totals.filled}/{totals.slots}</span> slots filled
             {totals.short > 0 && <span className="text-red-600"> · {totals.short} shift{totals.short === 1 ? '' : 's'} short</span>}
           </p>
-          <div className="flex gap-1 bg-gray-100 rounded-full p-0.5">
-            {(['list', 'day', 'week'] as View[]).map(v => (
+          <div className="flex items-center gap-2">
+            {isAdmin && (
               <button
-                key={v}
-                onClick={() => setView(v)}
-                className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
-                  view === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-                }`}
+                onClick={() => setClearConfirm(true)}
+                className="text-xs text-red-500 hover:text-red-700 transition-colors"
               >
-                {v}
+                Clear assignments
               </button>
-            ))}
+            )}
+            <div className="flex gap-1 bg-gray-100 rounded-full p-0.5">
+              {(['list', 'day', 'week'] as View[]).map(v => (
+                <button
+                  key={v}
+                  onClick={() => setView(v)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                    view === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
+                  }`}
+                >
+                  {v}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -420,6 +573,21 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
             setDeleting(null)
           }}
           onCancel={() => setDeleting(null)}
+        />
+      )}
+
+      {clearConfirm && (
+        <ConfirmModal
+          title="Clear all assignments"
+          message="This will remove every assignment from all visible shifts. The action is reversible via Undo."
+          confirmLabel="Clear assignments"
+          onConfirm={async () => {
+            await api.clearAssignments(festival.id)
+            const [s, a] = await Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
+            setShifts(s); setAssignable(a)
+            setClearConfirm(false)
+          }}
+          onCancel={() => setClearConfirm(false)}
         />
       )}
     </div>
