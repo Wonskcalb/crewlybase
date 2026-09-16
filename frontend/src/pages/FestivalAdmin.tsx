@@ -1641,120 +1641,154 @@ function TeamRequirementsPanel({ festivalId, team, questions }: {
 }) {
   const [reqs, setReqs] = useState<TeamRequirement[] | null>(null)
   const [open, setOpen] = useState(false)
-  const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [removing, setRemoving] = useState<number | null>(null)
   const [questionId, setQuestionId] = useState<number | ''>('')
   const [accepted, setAccepted] = useState<string[]>([])
   const [error, setError] = useState('')
 
-  // only yes_no / select / multi_select can back a requirement
   const gated = questions.filter(q => ['yes_no', 'select', 'multi_select'].includes(q.type))
   const selectedQ = gated.find(q => q.id === questionId)
+  const choices = selectedQ?.type === 'yes_no' ? ['Yes', 'No'] : (selectedQ?.choices ?? [])
 
+  // Load eagerly so trigger shows correct count immediately
   useEffect(() => {
-    if (open && reqs === null) {
-      api.listRequirements(festivalId, team.id).then(setReqs)
-    }
-  }, [open, festivalId, team.id, reqs])
+    api.listRequirements(festivalId, team.id).then(setReqs)
+  }, [festivalId, team.id])
 
   async function handleAdd() {
     if (!questionId || accepted.length === 0) return
-    setAdding(true); setError('')
+    setSaving(true); setError('')
     try {
       const r = await api.createRequirement(festivalId, team.id, { question_id: Number(questionId), accepted })
-      setReqs([...(reqs ?? []), r])
+      setReqs(prev => [...(prev ?? []), r])
       setQuestionId(''); setAccepted([])
     } catch (e: any) {
       setError(e?.detail ?? 'Failed to add requirement')
     } finally {
-      setAdding(false)
+      setSaving(false)
     }
   }
 
   async function handleDelete(req: TeamRequirement) {
-    await api.deleteRequirement(festivalId, team.id, req.id)
-    setReqs((reqs ?? []).filter(r => r.id !== req.id))
+    setRemoving(req.id)
+    try {
+      await api.deleteRequirement(festivalId, team.id, req.id)
+      setReqs(prev => (prev ?? []).filter(r => r.id !== req.id))
+    } finally {
+      setRemoving(null)
+    }
   }
 
   function toggleAccepted(val: string) {
     setAccepted(prev => prev.includes(val) ? prev.filter(v => v !== val) : [...prev, val])
   }
 
-  const choices = selectedQ?.type === 'yes_no' ? ['Yes', 'No'] : (selectedQ?.choices ?? [])
+  const reqCount = reqs?.length ?? 0
+  const triggerLabel = reqs === null
+    ? 'Requirements…'
+    : reqCount > 0
+      ? `${reqCount} requirement${reqCount === 1 ? '' : 's'}`
+      : 'No requirements'
 
   if (!open) {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="text-xs text-indigo-500 hover:text-indigo-700 transition-colors mt-1"
+        className="text-xs text-gray-400 hover:text-indigo-600 transition-colors mt-0.5"
       >
-        {reqs !== null && reqs.length > 0 ? `${reqs.length} requirement${reqs.length === 1 ? '' : 's'}` : 'Add requirement'}
+        {triggerLabel} ›
       </button>
     )
   }
 
   return (
-    <div className="mt-2 pl-2 border-l-2 border-indigo-100 space-y-2">
+    <div className="mt-2 ml-6 p-3 bg-gray-50 rounded-lg border border-gray-200 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-xs font-medium text-gray-700">Access requirements for {team.name}</p>
-        <button onClick={() => setOpen(false)} className="text-xs text-gray-400 hover:text-gray-600">✕</button>
+        <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+          Requirements — {team.name}
+        </p>
+        <button onClick={() => setOpen(false)} className="text-sm text-gray-400 hover:text-gray-600 leading-none">×</button>
       </div>
 
+      {/* Saved requirements as pills */}
       {reqs === null && <p className="text-xs text-gray-400">Loading…</p>}
 
-      {reqs !== null && reqs.length === 0 && (
-        <p className="text-xs text-gray-400">No requirements — anyone qualifies.</p>
+      {reqs !== null && (
+        <div className="space-y-1.5">
+          {reqs.length === 0 ? (
+            <p className="text-xs text-gray-400 italic">None — all volunteers qualify.</p>
+          ) : (
+            reqs.map(req => (
+              <div key={req.id} className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg px-3 py-2">
+                <div className="flex-1 min-w-0 text-xs text-gray-700">
+                  <span className="font-medium">{req.question_text}</span>
+                  <span className="text-gray-400"> = </span>
+                  <span className="text-indigo-700">{req.accepted.join(' or ')}</span>
+                </div>
+                <button
+                  onClick={() => handleDelete(req)}
+                  disabled={removing === req.id}
+                  className="text-xs text-red-400 hover:text-red-600 disabled:opacity-40 shrink-0 transition-colors"
+                >
+                  {removing === req.id ? '…' : 'Remove'}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
       )}
 
-      {(reqs ?? []).map(req => (
-        <div key={req.id} className="flex items-center justify-between text-xs text-gray-700 gap-2">
-          <span>
-            <span className="font-medium">{req.question_text}</span>
-            {' = '}
-            {req.accepted.join(' or ')}
-          </span>
-          <button onClick={() => handleDelete(req)} className="text-red-400 hover:text-red-600 shrink-0">Remove</button>
-        </div>
-      ))}
-
+      {/* Add form */}
       {gated.length === 0 ? (
-        <p className="text-xs text-gray-400">No gated questions on this festival (yes/no, select, or multi-select).</p>
+        <p className="text-xs text-gray-400">No gateable questions on this form (need yes/no, single choice, or multiple choice).</p>
       ) : (
-        <div className="space-y-1.5">
+        <div className="pt-2 border-t border-gray-200 space-y-2">
+          <p className="text-xs font-medium text-gray-500">Add a requirement</p>
           <select
             value={questionId}
             onChange={e => { setQuestionId(e.target.value ? Number(e.target.value) : ''); setAccepted([]) }}
-            className="w-full rounded-lg border border-gray-300 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            className="w-full rounded-lg border border-gray-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 bg-white"
           >
-            <option value="">Pick a question…</option>
+            <option value="">Select a question…</option>
             {gated.map(q => (
               <option key={q.id} value={q.id}>{q.text}</option>
             ))}
           </select>
 
           {choices.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {choices.map(c => (
-                <label key={c} className="flex items-center gap-1 text-xs cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={accepted.includes(c)}
-                    onChange={() => toggleAccepted(c)}
-                    className="h-3.5 w-3.5 rounded border-gray-300 text-indigo-600"
-                  />
-                  {c}
-                </label>
-              ))}
-            </div>
+            <>
+              <p className="text-xs text-gray-400">Volunteer must answer:</p>
+              <div className="flex flex-wrap gap-2">
+                {choices.map(c => (
+                  <label
+                    key={c}
+                    className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer transition-colors select-none
+                      ${accepted.includes(c)
+                        ? 'border-indigo-400 bg-indigo-50 text-indigo-700'
+                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={accepted.includes(c)}
+                      onChange={() => toggleAccepted(c)}
+                      className="sr-only"
+                    />
+                    {accepted.includes(c) ? '✓ ' : ''}{c}
+                  </label>
+                ))}
+              </div>
+            </>
           )}
 
           {error && <p className="text-xs text-red-600">{error}</p>}
 
           <button
             onClick={handleAdd}
-            disabled={adding || !questionId || accepted.length === 0}
-            className="text-xs font-medium text-indigo-600 hover:text-indigo-800 disabled:opacity-40 transition-colors"
+            disabled={saving || !questionId || accepted.length === 0}
+            className="w-full rounded-lg bg-indigo-600 text-white text-xs font-medium py-2 hover:bg-indigo-700 disabled:opacity-40 transition-colors"
           >
-            {adding ? 'Adding…' : '+ Add requirement'}
+            {saving ? 'Saving…' : 'Save requirement'}
           </button>
         </div>
       )}
