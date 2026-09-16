@@ -5,14 +5,25 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone as dj_tz
 
-from crewlybase.apps.applications.models import Application, ApplicationStatus
-from crewlybase.apps.festivals.models import Festival, FestivalStatus, FestivalTeam
+from crewlybase.apps.applications.models import (
+    Application,
+    ApplicationStatus,
+    Availability,
+)
+from crewlybase.apps.festivals.models import (
+    Festival,
+    FestivalStatus,
+    FestivalTeam,
+    TeamRequirement,
+)
 from crewlybase.apps.festivals.services import (
     banned_user_ids_for_festival,
     is_festival_admin,
+    qualifies,
     rule_value,
 )
 from crewlybase.apps.journal.services import journal
+from crewlybase.apps.scheduling.eligibility import EligibilityState, violations
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
 MAX_REPEAT_DAYS = 60
@@ -256,74 +267,111 @@ def _resolve_applicant(festival: Festival, application_id: int) -> Application:
     return application
 
 
+def _build_eligibility_state(
+    application: Application,
+    shift: Shift,
+    live,  # pre-filtered Assignment queryset (excluded ids already removed)
+) -> EligibilityState:
+    """Build EligibilityState from DB for one-off manual checks."""
+    series_id = shift.festival.series_id
+
+    # Existing assignments for this application (excl. excluded ids, excl. target shift)
+    existing_assignments = list(
+        live.filter(application=application)
+        .exclude(shift=shift)
+        .select_related("shift")
+    )
+    application_intervals = [
+        (a.shift.start, a.shift.end, str(a.shift)) for a in existing_assignments
+    ]
+    assignments_per_day: dict = {}
+    for a in existing_assignments:
+        day = dj_tz.localtime(a.shift.start).date()
+        assignments_per_day[day] = assignments_per_day.get(day, 0) + 1
+
+    # Shift occupancy
+    occupant_qs = live.filter(shift=shift).select_related("application__applicant")
+    shift_occupants_str = ", ".join(_volunteer_name(a.application) for a in occupant_qs)
+
+    # Rules
+    rest_rule = rule_value(series_id, "min_rest_hours")
+    cap_rule = rule_value(series_id, "max_shifts_per_festival")
+    day_rule = rule_value(series_id, "max_assignments_per_day")
+
+    # Availability windows
+    avail_qs = Availability.objects.filter(application=application)
+    availabilities = [(av.start, av.end) for av in avail_qs]
+
+    # Team qualification (H9)
+    team_qualified: bool | None = None
+    if shift.team_id is not None:
+        reqs = list(
+            TeamRequirement.objects.filter(
+                team_id=shift.team_id,
+                question__deleted_at__isnull=True,
+            ).select_related("question")
+        )
+        if reqs:
+            answers = {
+                fa.question_id: fa.answer
+                for fa in application.answers.filter(
+                    question_id__in=[r.question_id for r in reqs]
+                )
+            }
+            team_qualified = all(
+                qualifies(answers.get(r.question_id, ""), r.accepted) for r in reqs
+            )
+
+    return EligibilityState(
+        banned_ids=banned_user_ids_for_festival(shift.festival),
+        application_intervals=application_intervals,
+        assignments_per_day=assignments_per_day,
+        total_count=len(existing_assignments),
+        shift_occupancy=occupant_qs.count(),
+        shift_occupants_str=shift_occupants_str,
+        rest_hours=rest_rule["hours"] if rest_rule else None,
+        max_shifts_festival=cap_rule["max"] if cap_rule else None,
+        max_shifts_per_day=day_rule["max"] if day_rule else None,
+        application_max_shifts=application.max_shifts,
+        availabilities=availabilities,
+        team_qualified=team_qualified,
+    )
+
+
 def _check_assignable(
     application: Application,
     shift: Shift,
     exclude_assignment_ids: tuple[int, ...] = (),
 ) -> None:
-    """Can this volunteer take this shift — ban, capacity, overlap, daily cap.
+    """Can this volunteer take this shift?
 
     Shared by assigning, moving and swapping. `exclude_assignment_ids` are the
     rows about to be moved off: during a swap each side has to be judged as if
     the other had already stepped aside, or every swap looks like a clash with
     itself.
-    """
-    if application.applicant_id in banned_user_ids_for_festival(shift.festival):
-        raise ValidationError(
-            {
-                "application_id": (
-                    f"{_volunteer_name(application)} is banned from this "
-                    f"festival series."
-                )
-            }
-        )
 
+    Delegates to eligibility.violations() so the solver uses the same rules.
+    H9 (qualification) is a warning on this path — admins can override with
+    knowledge the solver cannot have.
+    """
     live = Assignment.objects.exclude(pk__in=exclude_assignment_ids)
 
+    # "Already assigned" is a special case outside violations(): it's not a
+    # capacity or overlap issue — the row already exists and must be revived.
     if live.filter(shift=shift, application=application).exists():
         raise ValidationError({"application_id": "Already assigned to this shift."})
 
-    if live.filter(shift=shift).count() >= shift.capacity:
-        occupants = ", ".join(
-            _volunteer_name(a.application)
-            for a in live.filter(shift=shift).select_related("application__applicant")
-        )
-        raise ValidationError(
-            {
-                "shift": (
-                    f"This shift is full ({occupants}). Raise its capacity, or "
-                    f"swap with someone already on it."
-                )
-            }
-        )
+    state = _build_eligibility_state(application, shift, live)
+    viols = violations(application, shift, state)
 
-    clash = (
-        live.filter(
-            application=application,
-            shift__start__lt=shift.end,
-            shift__end__gt=shift.start,
-        )
-        .select_related("shift")
-        .first()
-    )
-    if clash is not None:
-        raise ValidationError(
-            {"application_id": f"Already on an overlapping shift ({clash.shift})."}
-        )
-
-    cap = rule_value(shift.festival.series_id, "max_assignments_per_day")
-    if cap is not None:
-        day = dj_tz.localtime(shift.start).date()
-        same_day = live.filter(application=application, shift__start__date=day).count()
-        if same_day >= cap["max"]:
-            raise ValidationError(
-                {
-                    "application_id": (
-                        f"Already on {same_day} shift(s) on {day} — the series caps "
-                        f"this at {cap['max']} per day."
-                    )
-                }
-            )
+    # Blocking violations become ValidationErrors. Non-blocking (H9) are warnings
+    # on the manual path — the admin answers for them, and the journal records it.
+    blocking = [v for v in viols if v.blocking]
+    if blocking:
+        # First violation wins — same single-error UX as before.
+        v = blocking[0]
+        key = "application_id" if v.code != "capacity" else "shift"
+        raise ValidationError({key: v.message})
 
 
 def assign_volunteer(user: User, shift: Shift, application_id: int) -> Assignment:
