@@ -14,6 +14,7 @@ from crewlybase.apps.festivals.models import (
     FestivalTeam,
     FormQuestion,
     SeriesRule,
+    TeamRequirement,
 )
 from crewlybase.apps.festivals.services import (
     create_festival_edition,
@@ -177,6 +178,13 @@ class TeamApplicationChoiceInline(admin.TabularInline):
     app_status.short_description = "Status"
 
 
+class TeamRequirementInline(admin.TabularInline):
+    model = TeamRequirement
+    extra = 1
+    fields = ("question", "accepted")
+    raw_id_fields = ("question",)
+
+
 @admin.register(FestivalTeam)
 class FestivalTeamAdmin(admin.ModelAdmin):
     list_display = (
@@ -192,7 +200,7 @@ class FestivalTeamAdmin(admin.ModelAdmin):
     list_select_related = ("festival", "festival__series")
     raw_id_fields = ("festival",)
     ordering = ("festival", "order")
-    inlines = (TeamApplicationChoiceInline,)
+    inlines = (TeamRequirementInline, TeamApplicationChoiceInline)
 
     def applicant_count(self, obj):
         return obj.applications.count()

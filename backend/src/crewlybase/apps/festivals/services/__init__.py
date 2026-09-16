@@ -46,6 +46,12 @@ from crewlybase.apps.festivals.services.team import (
     remove_co_admin,
     transfer_ownership,
 )
+from crewlybase.apps.festivals.services.teams import (
+    create_requirement,
+    delete_requirement,
+    list_requirements,
+    qualifies,
+)
 
 __all__ = [
     "RULES",
@@ -56,9 +62,11 @@ __all__ = [
     "create_festival",
     "create_festival_edition",
     "create_question",
+    "create_requirement",
     "create_team",
     "delete_festival",
     "delete_question",
+    "delete_requirement",
     "delete_team",
     "get_festival",
     "get_festival_team",
@@ -69,8 +77,10 @@ __all__ = [
     "list_festival_series",
     "list_festivals",
     "list_questions",
+    "list_requirements",
     "list_rules",
     "list_teams",
+    "qualifies",
     "remove_co_admin",
     "reorder_questions",
     "reorder_teams",

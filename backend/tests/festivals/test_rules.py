@@ -56,6 +56,9 @@ def test_list_rules_returns_every_known_rule_unconfigured():
         "auto_accept_returning",
         "max_assignments_per_day",
         "swap_freeze_days_before",
+        "min_rest_hours",
+        "max_shifts_per_festival",
+        "fair_share_tolerance",
     }
     assert all(r["enabled"] is False for r in rules)
     cap = next(r for r in rules if r["key"] == "max_assignments_per_day")

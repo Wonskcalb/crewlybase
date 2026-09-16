@@ -171,6 +171,36 @@ class FormQuestion(SoftDeleteModel):
         return f"{self.text[:60]} ({self.festival.name})"
 
 
+class TeamRequirement(SoftDeleteModel):
+    """An answer a volunteer must have given to work this team.
+
+    Reuses the application form as the skill registry: the organizer already
+    asks "can you drive a forklift?", so the answer becomes the qualification
+    rather than being re-declared somewhere else.
+    """
+
+    team = models.ForeignKey(
+        FestivalTeam, on_delete=models.CASCADE, related_name="requirements"
+    )
+    question = models.ForeignKey(
+        FormQuestion, on_delete=models.CASCADE, related_name="requirements"
+    )
+    # Answers that qualify, e.g. ["Yes"]. Matching: intersection of
+    # answer.split(", ") and accepted is non-empty.
+    accepted = models.JSONField(default=list)
+
+    class Meta(SoftDeleteModel.Meta):
+        constraints = [
+            models.UniqueConstraint(
+                fields=["team", "question"],
+                name="unique_requirement_per_team_question",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.team.name} requires {self.question.text[:40]}"
+
+
 class FestivalCoAdmin(SoftDeleteModel):
     festival = models.ForeignKey(
         Festival, on_delete=models.CASCADE, related_name="co_admins"

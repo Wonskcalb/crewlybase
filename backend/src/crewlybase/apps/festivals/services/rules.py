@@ -45,6 +45,39 @@ RULES: dict[str, dict] = {
         },
         "default": {"max": 1},
     },
+    "min_rest_hours": {
+        "label": "Minimum rest between shifts",
+        "help": (
+            "Require at least this many hours between the end of one shift and "
+            "the start of the next, per volunteer. Hard constraint."
+        ),
+        "inputs": {
+            "hours": {"label": "Rest hours required", "min": 0},
+        },
+        "default": {"hours": 8},
+    },
+    "max_shifts_per_festival": {
+        "label": "Festival shift cap",
+        "help": (
+            "Ceiling on total shifts per volunteer across the whole festival. "
+            "Hard constraint. Overridden downward by the per-application cap."
+        ),
+        "inputs": {
+            "max": {"label": "Shifts per volunteer per festival", "min": 1},
+        },
+        "default": {"max": 6},
+    },
+    "fair_share_tolerance": {
+        "label": "Fair-share tolerance",
+        "help": (
+            "How far above the mean load (in percent) a volunteer may be pushed "
+            "before the solver treats it as a penalty. Soft constraint."
+        ),
+        "inputs": {
+            "percent": {"label": "Tolerance percentage above mean", "min": 0},
+        },
+        "default": {"percent": 25},
+    },
 }
 
 

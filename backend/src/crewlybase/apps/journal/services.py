@@ -34,6 +34,7 @@ TRACKED = {
     "festivals.festivalteam",
     "festivals.formquestion",
     "festivals.seriesrule",
+    "festivals.teamrequirement",
     "scheduling.assignment",
     "scheduling.shift",
 }

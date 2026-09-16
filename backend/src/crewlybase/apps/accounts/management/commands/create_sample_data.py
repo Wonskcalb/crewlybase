@@ -23,6 +23,7 @@ from crewlybase.apps.festivals.models import (
     FestivalTeam,
     FormQuestion,
     SeriesRule,
+    TeamRequirement,
 )
 from crewlybase.apps.festivals.services import banned_user_ids_for_festival
 from crewlybase.apps.journal.models import JournalEntry
@@ -785,6 +786,29 @@ class Command(BaseCommand):
         for festival, user in co_admin_configs:
             FestivalCoAdmin.objects.get_or_create(festival=festival, user=user)
 
+        self.stdout.write("Creating team requirements...")
+
+        # For each reviewing festival that has a Sécurité team, add a yes/no
+        # question "Do you hold a valid security licence?" and require "Yes".
+        # This gives the solver a team with a gated qualification to work with.
+        reviewing_festivals = [
+            f for f in all_festivals if f.status == FestivalStatus.REVIEWING
+        ]
+        for festival in reviewing_festivals:
+            sec_team = FestivalTeam.objects.filter(
+                festival=festival, name="Sécurité"
+            ).first()
+            if sec_team is None:
+                continue
+            q, _ = FormQuestion.objects.get_or_create(
+                festival=festival,
+                text="Do you hold a valid security licence?",
+                defaults={"type": "yes_no", "required": False, "order": 99},
+            )
+            TeamRequirement.objects.get_or_create(
+                team=sec_team, question=q, defaults={"accepted": ["Yes"]}
+            )
+
         self.stdout.write("Creating shifts and assignments...")
 
         # Reviewing festivals get a widened working window (build-up + tear-down),
@@ -994,6 +1018,7 @@ class Command(BaseCommand):
             f"{FormQuestion.objects.count()} questions · "
             f"{FormAnswer.objects.count()} answers · "
             f"{Availability.objects.count()} availability windows · "
+            f"{TeamRequirement.objects.count()} team requirements · "
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins · "
             f"{Shift.objects.count()} shifts · "
