@@ -24,6 +24,8 @@ class Application(models.Model):
     )
     teammate_preference = models.CharField(max_length=500, blank=True, default="")
     applied_at = models.DateTimeField(auto_now_add=True)
+    # Admin-only cap: "at most N shifts for this volunteer". Null = series rule governs.
+    max_shifts = models.PositiveIntegerField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -71,3 +73,31 @@ class FormAnswer(SoftDeleteModel):
                 name="unique_answer_per_question",
             )
         ]
+
+
+class Availability(SoftDeleteModel):
+    """A window the volunteer declared themselves free.
+
+    Positive windows only — no blackout rows. No rows at all = available for the
+    whole operational window (opt-out model: festivals that skip the question still
+    get a usable solver). Overlapping windows submitted by the same volunteer are
+    merged before saving (one canonical shape; the solver never deduplicates).
+    """
+
+    application = models.ForeignKey(
+        Application, on_delete=models.CASCADE, related_name="availabilities"
+    )
+    start = models.DateTimeField()
+    end = models.DateTimeField()
+
+    class Meta(SoftDeleteModel.Meta):
+        ordering = ["start", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end__gt=models.F("start")),
+                name="availability_end_after_start",
+            )
+        ]
+
+    def __str__(self):
+        return f"Availability({self.application} {self.start:%Y-%m-%d %H:%M}–{self.end:%H:%M})"

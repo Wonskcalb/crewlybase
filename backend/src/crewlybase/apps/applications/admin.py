@@ -5,6 +5,7 @@ from crewlybase.apps.applications.models import (
     Application,
     ApplicationStatus,
     ApplicationTeamChoice,
+    Availability,
 )
 
 
@@ -15,6 +16,13 @@ class ApplicationTeamChoiceInline(admin.TabularInline):
     ordering = ("order",)
     readonly_fields = ("order", "team")
     can_delete = False
+
+
+class AvailabilityInline(admin.TabularInline):
+    model = Availability
+    extra = 1
+    fields = ("start", "end")
+    ordering = ("start",)
 
 
 @admin.register(Application)
@@ -43,7 +51,17 @@ class ApplicationAdmin(admin.ModelAdmin):
         "prior_editions",
         "answers_display",
     )
-    inlines = (ApplicationTeamChoiceInline,)
+    fields = (
+        "applicant",
+        "festival",
+        "status",
+        "max_shifts",
+        "applied_at",
+        "teammate_preference",
+        "prior_editions",
+        "answers_display",
+    )
+    inlines = (ApplicationTeamChoiceInline, AvailabilityInline)
     ordering = ("-applied_at",)
     date_hierarchy = "applied_at"
     list_select_related = ("applicant", "festival")

@@ -11,6 +11,7 @@ from crewlybase.apps.applications.models import (
     Application,
     ApplicationStatus,
     ApplicationTeamChoice,
+    Availability,
     FormAnswer,
 )
 from crewlybase.apps.festivals.models import (
@@ -939,6 +940,34 @@ class Command(BaseCommand):
                 open_for_swap=True
             )
 
+            # Seed availability windows: most accepted volunteers declare 2–3 full ops days.
+            # Idempotent: wipe and re-create so re-runs converge.
+            Availability.all_objects.filter(application__festival=festival).delete()
+            ops_start, ops_end = festival.ops_window
+            ops_days = []
+            d = ops_start
+            while d <= ops_end:
+                ops_days.append(d)
+                d += datetime.timedelta(days=1)
+            rng_av = random.Random(festival.pk)
+            tz = dj_tz.get_current_timezone()
+            for app in Application.objects.filter(
+                festival=festival, status=ApplicationStatus.ACCEPTED
+            ):
+                chosen_days = sorted(
+                    rng_av.sample(ops_days, k=min(len(ops_days), rng_av.randint(2, 3)))
+                )
+                for day in chosen_days:
+                    Availability.objects.create(
+                        application=app,
+                        start=datetime.datetime.combine(
+                            day, datetime.time(0, 0), tzinfo=tz
+                        ),
+                        end=datetime.datetime.combine(
+                            day, datetime.time(23, 59), tzinfo=tz
+                        ),
+                    )
+
             # Seeding is not a back-office action: leave no undo history behind.
             # Also what keeps the command idempotent — otherwise every re-run
             # would stack a fresh set of entries on top.
@@ -964,6 +993,7 @@ class Command(BaseCommand):
             f"{ApplicationTeamChoice.objects.count()} team choices · "
             f"{FormQuestion.objects.count()} questions · "
             f"{FormAnswer.objects.count()} answers · "
+            f"{Availability.objects.count()} availability windows · "
             f"{FestivalBan.objects.count()} bans · "
             f"{FestivalCoAdmin.objects.count()} co-admins · "
             f"{Shift.objects.count()} shifts · "

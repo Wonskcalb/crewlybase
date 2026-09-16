@@ -27,6 +27,7 @@ from crewlybase.apps.journal.models import JournalEntry
 # the pk it had, which a hard delete makes impossible.
 TRACKED = {
     "applications.applicationteamchoice",
+    "applications.availability",
     "applications.formanswer",
     "festivals.festivalban",
     "festivals.festivalcoadmin",
