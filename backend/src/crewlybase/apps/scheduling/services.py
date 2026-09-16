@@ -16,6 +16,8 @@ from crewlybase.apps.journal.services import journal
 from crewlybase.apps.scheduling.models import Assignment, Shift
 
 MAX_REPEAT_DAYS = 60
+MAX_SHIFTS_PER_CREATE = 200
+MAX_SHIFT_DURATION = datetime.timedelta(hours=24)
 
 
 def _check_admin(user: User, festival: Festival) -> None:
@@ -26,17 +28,58 @@ def _check_admin(user: User, festival: Festival) -> None:
 
 
 def _check_window(festival: Festival, start: datetime.datetime, end: datetime.datetime):
+    """A shift must start inside the window and last at most a day.
+
+    The end is deliberately unchecked: a night shift on the last operational day
+    ends the morning after it, and that is normal, not an overflow.
+    """
     if end <= start:
         raise ValidationError({"end": "end must be after start."})
+    if end - start > MAX_SHIFT_DURATION:
+        raise ValidationError({"end": "A shift cannot last more than 24 hours."})
     ops_start, ops_end = festival.ops_window
-    if dj_tz.localtime(start).date() < ops_start:
+    day = dj_tz.localtime(start).date()
+    if day < ops_start:
         raise ValidationError(
             {"start": f"Shift starts before the operational window ({ops_start})."}
         )
-    if dj_tz.localtime(end).date() > ops_end:
+    if day > ops_end:
         raise ValidationError(
-            {"end": f"Shift ends after the operational window ({ops_end})."}
+            {"start": f"Shift starts after the operational window ({ops_end})."}
         )
+
+
+def _same_time_next_days(dt: datetime.datetime, days: int) -> datetime.datetime:
+    """The same wall clock, `days` later — adding a timedelta would drift over DST."""
+    local = dj_tz.localtime(dt)
+    return dj_tz.make_aware(
+        datetime.datetime.combine(
+            local.date() + datetime.timedelta(days=days), local.time()
+        )
+    )
+
+
+def _slots(
+    start: datetime.datetime, end: datetime.datetime, slot_minutes: int | None
+) -> list[tuple[datetime.datetime, datetime.datetime]]:
+    """Cut [start, end) into back-to-back shifts of `slot_minutes`.
+
+    The last slot absorbs whatever does not divide evenly rather than leaving a
+    runt: 16:00→19:15 by 1h gives 16–17, 17–18, 18–19:15. No split when
+    `slot_minutes` is unset or longer than the window.
+    """
+    # ponytail: one rule, no threshold. Add a keep/merge choice if anyone
+    # actually wants the short tail shift.
+    if not slot_minutes or slot_minutes <= 0:
+        return [(start, end)]
+    step = datetime.timedelta(minutes=slot_minutes)
+    out = []
+    cursor = start
+    while end - cursor >= 2 * step:
+        out.append((cursor, cursor + step))
+        cursor += step
+    out.append((cursor, end))
+    return out
 
 
 def _resolve_team(festival: Festival, team_id: int | None) -> FestivalTeam | None:
@@ -78,42 +121,61 @@ def create_shift(
     capacity: int = 1,
     location: str = "",
     notes: str = "",
-    repeat_until: datetime.date | None = None,
+    extra_days: list[datetime.date] | None = None,
+    slot_minutes: int | None = None,
 ) -> list[Shift]:
-    """Create one shift, or one per day up to repeat_until (inclusive)."""
+    """Create the whole matrix at once: one row per day, one column per slot.
+
+    `start`/`end` describe the window covered on the anchor day and may end the
+    next morning. `extra_days` repeats that window on other days, `slot_minutes`
+    cuts each window into back-to-back shifts.
+    """
     _check_admin(user, festival)
     team = _resolve_team(festival, team_id)
     _check_window(festival, start, end)
 
-    days = 1
-    if repeat_until is not None:
-        days = (repeat_until - dj_tz.localtime(start).date()).days + 1
-        if days < 1:
-            raise ValidationError(
-                {"repeat_until": "repeat_until must be on or after the start date."}
-            )
-        if days > MAX_REPEAT_DAYS:
-            raise ValidationError(
-                {
-                    "repeat_until": f"Cannot repeat over more than {MAX_REPEAT_DAYS} days."
-                }
-            )
-        # Validate the last occurrence too — the rest fall in between.
-        offset = datetime.timedelta(days=days - 1)
-        _check_window(festival, start + offset, end + offset)
+    anchor = dj_tz.localtime(start).date()
+    offsets = sorted(
+        {0} | {(day - anchor).days for day in (extra_days or []) if day != anchor}
+    )
+    if len(offsets) > MAX_REPEAT_DAYS:
+        raise ValidationError(
+            {"extra_days": f"Cannot spread over more than {MAX_REPEAT_DAYS} days."}
+        )
+
+    windows = []
+    for offset in offsets:
+        day_start = _same_time_next_days(start, offset)
+        day_end = _same_time_next_days(end, offset)
+        # Every day is checked, not just the ends: the set is arbitrary.
+        _check_window(festival, day_start, day_end)
+        windows.append((day_start, day_end))
+
+    rows = [
+        slot
+        for day_start, day_end in windows
+        for slot in _slots(day_start, day_end, slot_minutes)
+    ]
+    if len(rows) > MAX_SHIFTS_PER_CREATE:
+        raise ValidationError(
+            {
+                "slot_minutes": f"That would create {len(rows)} shifts, "
+                f"more than the {MAX_SHIFTS_PER_CREATE} allowed at once."
+            }
+        )
 
     shifts = [
         Shift(
             festival=festival,
             team=team,
             title=title,
-            start=start + datetime.timedelta(days=i),
-            end=end + datetime.timedelta(days=i),
+            start=slot_start,
+            end=slot_end,
             capacity=capacity,
             location=location,
             notes=notes,
         )
-        for i in range(days)
+        for slot_start, slot_end in rows
     ]
     label = f"Created {len(shifts)} shift{'s' if len(shifts) > 1 else ''}"
     with journal(user, label, festival=festival):

@@ -125,7 +125,8 @@ def update_festival_shift(request, shift_id: int, payload: ShiftIn):
         return 403, _FORBIDDEN
     try:
         fields = payload.dict()
-        fields.pop("repeat_until", None)
+        fields.pop("extra_days", None)
+        fields.pop("slot_minutes", None)
         update_shift(request.auth, shift, **fields)
     except ValidationError as e:
         return 422, {"detail": _validation_error_detail(e)}

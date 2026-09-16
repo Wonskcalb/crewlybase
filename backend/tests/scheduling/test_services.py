@@ -41,6 +41,10 @@ def _dt(day: int, hour: int, month: int = 8) -> datetime:
     return datetime(2026, month, day, hour, 0, tzinfo=dj_tz.get_current_timezone())
 
 
+def _local(dt: datetime) -> datetime:
+    return dt.astimezone(dj_tz.get_current_timezone())
+
+
 @pytest.mark.django_db
 def test_create_shift_success():
     """
@@ -134,32 +138,32 @@ def test_create_shift_end_before_start_rejected():
 
 
 @pytest.mark.django_db
-def test_create_shift_repeat_daily():
+def test_create_shift_on_extra_days():
     """
-    Given a festival admin creating a recurring daily shift
-    When they pass repeat_until
-    Then one shift per day is created at the same time of day
+    Given a festival admin creating the same shift on several days
+    When they pass extra_days that skip a day
+    Then one shift per listed day is created at the same time of day
     """
     user = UserFactory()
     festival = _festival(user)
 
     shifts = create_shift(
-        user, festival, start=_dt(1, 9), end=_dt(1, 13), repeat_until=date(2026, 8, 3)
+        user,
+        festival,
+        start=_dt(1, 9),
+        end=_dt(1, 13),
+        extra_days=[date(2026, 8, 3)],
     )
 
-    assert len(shifts) == 3
-    assert [s.start.astimezone(dj_tz.get_current_timezone()).day for s in shifts] == [
-        1,
-        2,
-        3,
-    ]
+    assert [_local(s.start).day for s in shifts] == [1, 3]
+    assert all(_local(s.start).hour == 9 for s in shifts)
 
 
 @pytest.mark.django_db
-def test_create_shift_repeat_past_window_rejected():
+def test_create_shift_on_extra_day_past_window_rejected():
     """
     Given a festival ending Aug 3
-    When an admin repeats a shift until Aug 10
+    When an admin adds Aug 10 to the days
     Then a ValidationError is raised
     """
     user = UserFactory()
@@ -171,7 +175,138 @@ def test_create_shift_repeat_past_window_rejected():
             festival,
             start=_dt(1, 9),
             end=_dt(1, 13),
-            repeat_until=date(2026, 8, 10),
+            extra_days=[date(2026, 8, 10)],
+        )
+
+
+@pytest.mark.django_db
+def test_create_shift_matrix_of_days_and_slots():
+    """
+    Given a bar covering 12:00 to midnight in 2h slots on two days
+    When the admin creates it in one go
+    Then 6 back-to-back shifts per day are created, 12 in total
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    shifts = create_shift(
+        user,
+        festival,
+        start=_dt(1, 12),
+        end=_dt(2, 0),
+        extra_days=[date(2026, 8, 2)],
+        slot_minutes=120,
+        capacity=4,
+    )
+
+    assert len(shifts) == 12
+    assert [_local(s.start).hour for s in shifts[:6]] == [12, 14, 16, 18, 20, 22]
+    assert shifts[5].end == shifts[6].start - timedelta(hours=12)
+    assert all(s.capacity == 4 for s in shifts)
+
+
+@pytest.mark.django_db
+def test_create_shift_last_slot_absorbs_the_remainder():
+    """
+    Given a window of 16:00 to 19:15 split into 1h slots
+    When the admin creates it
+    Then the last shift runs 18:00 to 19:15 rather than leaving a 15min runt
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    shifts = create_shift(
+        user,
+        festival,
+        start=_dt(1, 16),
+        end=datetime(2026, 8, 1, 19, 15, tzinfo=dj_tz.get_current_timezone()),
+        slot_minutes=60,
+    )
+
+    assert len(shifts) == 3
+    assert shifts[-1].end - shifts[-1].start == timedelta(hours=1, minutes=15)
+
+
+@pytest.mark.django_db
+def test_create_shift_slot_longer_than_window_is_not_split():
+    """
+    Given a 4h window and a 6h slot length
+    When the admin creates it
+    Then a single shift covering the whole window is created
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    shifts = create_shift(
+        user, festival, start=_dt(1, 9), end=_dt(1, 13), slot_minutes=360
+    )
+
+    assert len(shifts) == 1
+    assert shifts[0].end - shifts[0].start == timedelta(hours=4)
+
+
+@pytest.mark.django_db
+def test_create_shift_ending_after_the_window_is_allowed():
+    """
+    Given a festival whose operational window ends Aug 3
+    When an admin creates a night shift starting Aug 3 and ending Aug 4
+    Then the shift is accepted — a night ends the morning after
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    shifts = create_shift(user, festival, start=_dt(3, 22), end=_dt(4, 6))
+
+    assert len(shifts) == 1
+    assert _local(shifts[0].end).day == 4
+
+
+@pytest.mark.django_db
+def test_create_shift_starting_after_the_window_rejected():
+    """
+    Given a festival whose operational window ends Aug 3
+    When an admin creates a shift starting Aug 4
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    with pytest.raises(ValidationError):
+        create_shift(user, festival, start=_dt(4, 9), end=_dt(4, 13))
+
+
+@pytest.mark.django_db
+def test_create_shift_longer_than_a_day_rejected():
+    """
+    Given a festival admin
+    When they create a shift spanning more than 24 hours
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    with pytest.raises(ValidationError):
+        create_shift(user, festival, start=_dt(1, 9), end=_dt(2, 10))
+
+
+@pytest.mark.django_db
+def test_create_shift_over_the_matrix_limit_rejected():
+    """
+    Given a 12h window on three days
+    When the admin asks for 5min slots, over 200 shifts in total
+    Then a ValidationError is raised
+    """
+    user = UserFactory()
+    festival = _festival(user)
+
+    with pytest.raises(ValidationError):
+        create_shift(
+            user,
+            festival,
+            start=_dt(1, 12),
+            end=_dt(2, 0),
+            extra_days=[date(2026, 8, 2), date(2026, 8, 3)],
+            slot_minutes=5,
         )
 
 

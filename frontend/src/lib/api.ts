@@ -174,7 +174,8 @@ export type ShiftPayload = {
   capacity: number
   location: string
   notes: string
-  repeat_until?: string | null
+  extra_days?: string[]
+  slot_minutes?: number | null
 }
 
 export type FormAnswer = {
@@ -308,7 +309,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   })
 
   if (!res.ok) {
-    if (res.status === 401) clearToken()
+    // A 401 anywhere but the login form means the session died under us. Dropping
+    // the token is not enough — nothing re-renders, so the page stays up and every
+    // later action reports "Unauthorized" as if it were its own failure.
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      clearToken()
+      window.location.href = '/login'
+    }
     const body = await res.json().catch(() => ({}))
     throw { status: res.status, detail: body.detail ?? 'Something went wrong' }
   }

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -21,6 +21,7 @@ import { api, getUser, onMutation } from '../lib/api'
 import { priorEditionsLabel } from './schedule/utils'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
+import PanelShell from '../components/PanelShell'
 import ScheduleSection from './schedule/ScheduleSection'
 import MovePicker from './schedule/MovePicker'
 import { formatDay, formatTime, toISODate } from './schedule/utils'
@@ -1068,7 +1069,7 @@ function ApplicationsSection({
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Teams</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400 hidden sm:table-cell">Applied</th>
                   <th className="text-left px-4 py-2.5 text-xs font-medium text-gray-400">Status</th>
-                  <th className="px-4 py-2.5 w-28" />
+                  <th className="px-4 py-2.5 w-40" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -1078,9 +1079,12 @@ function ApplicationsSection({
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-medium text-gray-900">{app.applicant.first_name} {app.applicant.last_name}</p>
-                        {app.prior_accepted_count > 0 && (
-                          <span className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700">
-                            Returning · {app.prior_accepted_count}×
+                        {priorEditionsLabel(app.prior_accepted_count) && (
+                          <span
+                            className="text-xs font-medium px-1.5 py-0.5 rounded-full bg-green-100 text-green-700"
+                            title={`${app.prior_accepted_count} previous editions of this series`}
+                          >
+                            {priorEditionsLabel(app.prior_accepted_count)}
                           </span>
                         )}
                         {app.is_banned && <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>}
@@ -2000,7 +2004,7 @@ function VolunteerDetail({ festivalId, userId, canSwap }: {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
         <div className="space-y-1">
           <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">History</h4>
           <p className="text-xs text-gray-600">
@@ -2039,14 +2043,16 @@ function VolunteerDetail({ festivalId, userId, canSwap }: {
       </div>
 
       {app && app.answers.length > 0 && (
-        <div className="space-y-1">
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Form answers</h4>
+        <details className="space-y-1">
+          <summary className="text-xs font-semibold text-gray-500 uppercase tracking-wide cursor-pointer">
+            Form answers ({app.answers.length})
+          </summary>
           {app.answers.map(a => (
             <p key={a.question_id} className="text-xs text-gray-600">
               <span className="text-gray-400">{a.question_text}: </span>{a.answer || '—'}
             </p>
           ))}
-        </div>
+        </details>
       )}
 
       <div className="space-y-1.5">
@@ -2111,8 +2117,9 @@ function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
   const [roster, setRoster] = useState<SeriesVolunteer[] | null>(null)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
-  // One at a time: two open rows on a phone is just scrolling.
   const [openId, setOpenId] = useState<number | null>(null)
+  // On a phone the panel is a bottom sheet, so it only shows once a row is tapped.
+  const [panelOpen, setPanelOpen] = useState(false)
 
   useEffect(() => {
     api.seriesVolunteers(festivalId)
@@ -2133,9 +2140,11 @@ function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
       )
     : roster
   const returning = roster.filter(v => v.accepted_count > 0).length
+  const selected = roster.find(v => v.user_id === openId) ?? null
 
   return (
-    <div className="space-y-4">
+    <div className="flex gap-6 items-start">
+      <div className="flex-1 min-w-0 space-y-4">
       <p className="text-sm text-gray-500">
         {roster.length} {roster.length === 1 ? 'person' : 'people'} across every edition of this
         series · {returning} returning
@@ -2161,9 +2170,9 @@ function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
             {shown.map(v => {
               const open = openId === v.user_id
               return (
-              <Fragment key={v.user_id}>
               <tr
-                onClick={() => setOpenId(open ? null : v.user_id)}
+                key={v.user_id}
+                onClick={() => { setOpenId(v.user_id); setPanelOpen(true) }}
                 className={`cursor-pointer transition-colors ${open ? 'bg-indigo-50/60' : v.is_banned ? 'bg-red-50/40' : ''}`}
               >
                 <td className="px-4 py-3">
@@ -2202,18 +2211,6 @@ function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
                   )}
                 </td>
               </tr>
-              {open && (
-                <tr className="bg-indigo-50/30">
-                  <td colSpan={3} className="px-4 py-3">
-                    <VolunteerDetail
-                      festivalId={festivalId}
-                      userId={v.user_id}
-                      canSwap={isAdmin && festivalStatus !== 'CLOSED'}
-                    />
-                  </td>
-                </tr>
-              )}
-              </Fragment>
               )
             })}
           </tbody>
@@ -2221,6 +2218,32 @@ function VolunteersSection({ festivalId, festivalStatus, isAdmin }: {
       </div>
 
       {shown.length === 0 && <p className="text-gray-400 text-sm">Nobody matches that search.</p>}
+      </div>
+
+      <PanelShell open={panelOpen} onClose={() => { setPanelOpen(false); setOpenId(null) }}>
+        {!selected ? (
+          <p className="text-sm text-gray-400">Pick a volunteer to see their history and shifts.</p>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-bold text-gray-900">{selected.first_name} {selected.last_name}</h2>
+                {selected.is_banned && (
+                  <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-red-100 text-red-600">Banned</span>
+                )}
+              </div>
+              <p className="text-xs text-gray-400">
+                {selected.email}{selected.location ? ` · ${selected.location}` : ''}
+              </p>
+            </div>
+            <VolunteerDetail
+              festivalId={festivalId}
+              userId={selected.user_id}
+              canSwap={isAdmin && festivalStatus !== 'CLOSED'}
+            />
+          </div>
+        )}
+      </PanelShell>
     </div>
   )
 }
@@ -2385,9 +2408,11 @@ export default function FestivalAdmin() {
     )
   }
 
+  // h-screen, not min-h-screen: <main> has to be the scrolling box, or the
+  // sticky side panel scrolls away with the page.
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between gap-4">
+    <div className="h-screen bg-gray-50 flex flex-col">
+      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-2 min-w-0 text-sm">
           <Link to="/dashboard" className="text-gray-400 hover:text-gray-700 transition-colors shrink-0">
             Dashboard
@@ -2465,7 +2490,8 @@ export default function FestivalAdmin() {
         <main className="flex-1 overflow-y-auto p-8">
           {/* key: after an undo/redo, sections that fetch their own data remount
               and re-read it. */}
-          <div key={reloadKey} className={section === 'schedule' ? 'max-w-none' : (section === 'volunteers' || (section === 'applications' && festival.status === 'REVIEWING')) ? 'max-w-3xl' : 'max-w-2xl'}>
+          {/* Tables and the schedule need the room; forms and overview read better narrow. */}
+          <div key={reloadKey} className={['schedule', 'volunteers', 'applications'].includes(section) ? 'max-w-none' : 'max-w-2xl'}>
             {section === 'overview' && (
               <OverviewSection
                 festival={festival}

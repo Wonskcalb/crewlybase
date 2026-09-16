@@ -319,7 +319,7 @@ def test_one_repeat_creation_is_a_single_undo_step():
         festival,
         start=_dt(1, 9),
         end=_dt(1, 11),
-        repeat_until=datetime.date(2026, 8, 3),
+        extra_days=[datetime.date(2026, 8, 2), datetime.date(2026, 8, 3)],
     )
     assert list_shifts(festival).count() == 3
 

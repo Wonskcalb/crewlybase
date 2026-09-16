@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from ninja import Schema
+from ninja import Field, Schema
 
 
 class ShiftIn(Schema):
@@ -11,7 +11,9 @@ class ShiftIn(Schema):
     capacity: int = 1
     location: str = ""
     notes: str = ""
-    repeat_until: date | None = None
+    # Same window repeated on other days; None/0 slot_minutes means one shift.
+    extra_days: list[date] = Field(default_factory=list)
+    slot_minutes: int | None = None
 
 
 class AssignmentOut(Schema):

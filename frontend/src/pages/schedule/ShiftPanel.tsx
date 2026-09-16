@@ -1,17 +1,22 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../lib/api'
 import type { Assignable, Assignment, Festival, FestivalTeam, Shift } from '../../lib/api'
+import PanelShell from '../../components/PanelShell'
 import MovePicker from './MovePicker'
 import {
   busiestVolunteers,
   choiceRank,
   coverageByTeam,
+  daysBetween,
   durationHours,
   formatDay,
+  formatDuration,
+  formatShortDay,
   formatTime,
   rankLabel,
   shiftLabel,
   shiftsForApplication,
+  slotsInWindow,
   toISODate,
   unassignedVolunteers,
   volunteerWarnings,
@@ -19,19 +24,21 @@ import {
 } from './utils'
 
 export type ShiftForm = {
-  date: string
+  /** One entry when editing; the generator fans the window out over all of them. */
+  days: string[]
   startTime: string
   endTime: string
+  /** 0 = don't split, one shift covering the whole window. */
+  slotMinutes: number
   teamId: number | null
   title: string
   capacity: number
   location: string
   notes: string
-  repeatUntil: string
 }
 
 export function emptyForm(date: string, teamId: number | null = null): ShiftForm {
-  return { date, startTime: '09:00', endTime: '13:00', teamId, title: '', capacity: 1, location: '', notes: '', repeatUntil: '' }
+  return { days: [date], startTime: '09:00', endTime: '13:00', slotMinutes: 0, teamId, title: '', capacity: 1, location: '', notes: '' }
 }
 
 export function formFromShift(s: Shift): ShiftForm {
@@ -39,27 +46,126 @@ export function formFromShift(s: Shift): ShiftForm {
   const end = new Date(s.end)
   const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
   return {
-    date: toISODate(start),
+    days: [toISODate(start)],
     startTime: hhmm(start),
     endTime: hhmm(end),
+    slotMinutes: 0,
     teamId: s.team_id,
     title: s.title,
     capacity: s.capacity,
     location: s.location,
     notes: s.notes,
-    repeatUntil: '',
   }
 }
 
 const FIELD = 'w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
 
+// ── generator bits ────────────────────────────────────────────────────────────
+
+function DayChips({ days, selected, onPick }: {
+  days: string[]
+  selected: string[]
+  onPick: (day: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {days.map(d => {
+        const on = selected.includes(d)
+        return (
+          <button
+            key={d}
+            type="button"
+            onClick={() => onPick(d)}
+            className={`px-2.5 py-1.5 rounded-xl text-xs font-medium transition-colors ${
+              on ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
+            }`}
+          >
+            {formatShortDay(d)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const QUICK_LENGTHS = [60, 90, 120, 180, 240, 0]
+
+function SlotLength({ minutes, onChange }: { minutes: number; onChange: (m: number) => void }) {
+  const box = 'w-14 rounded-xl border border-gray-300 px-2 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  return (
+    <div className="space-y-1.5">
+      <span className="text-xs text-gray-500">Split into</span>
+      <div className="flex items-center gap-1.5">
+        <input
+          type="number" min="0" max="24" className={box}
+          value={Math.floor(minutes / 60)}
+          onChange={e => onChange(Math.max(0, Number(e.target.value)) * 60 + (minutes % 60))}
+        />
+        <span className="text-xs text-gray-500">h</span>
+        <input
+          type="number" min="0" max="59" step="5" className={box}
+          value={minutes % 60}
+          onChange={e => onChange(Math.floor(minutes / 60) * 60 + Math.min(59, Math.max(0, Number(e.target.value))))}
+        />
+        <span className="text-xs text-gray-500">min</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_LENGTHS.map(m => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onChange(m)}
+            className={`px-2 py-1 rounded-full text-[11px] font-medium transition-colors ${
+              minutes === m ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            {m === 0 ? 'whole window' : formatDuration(m)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Every day produces the same slots, so one row of times describes the matrix. */
+function Preview({ form }: { form: ShiftForm }) {
+  const slots = slotsInWindow(form.startTime, form.endTime, form.slotMinutes)
+  const nominal = form.slotMinutes > 0 ? form.slotMinutes : slots[0].minutes
+  const tail = slots[slots.length - 1]
+  const total = slots.length * form.days.length
+
+  return (
+    <div className="bg-gray-50 rounded-xl px-3 py-2 space-y-1">
+      <p className="text-xs font-semibold text-gray-700">
+        Preview · {total} shift{total === 1 ? '' : 's'}
+        {form.days.length > 1 && (
+          <span className="font-normal text-gray-500"> · {form.days.length} days × {slots.length}</span>
+        )}
+      </p>
+      <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-gray-600 tabular-nums">
+        {slots.map((s, i) => (
+          <span key={i}>
+            {s.start}
+            {s.dayOffset > 0 && <sup className="text-gray-400">+1</sup>}
+          </span>
+        ))}
+      </div>
+      {tail.minutes !== nominal && (
+        <p className="text-[11px] text-amber-700">
+          Last slot absorbs the remainder — {tail.start}–{tail.end} runs {formatDuration(tail.minutes)}.
+        </p>
+      )}
+    </div>
+  )
+}
+
 // ── shift editor ──────────────────────────────────────────────────────────────
 
-function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
+function ShiftEditor({ initial, teams, isNew, windowDays, onSave, onCancel }: {
   initial: ShiftForm
   teams: FestivalTeam[]
   isNew: boolean
-  windowEnd: string
+  windowDays: string[]
   onSave: (f: ShiftForm) => Promise<void>
   onCancel: () => void
 }) {
@@ -70,6 +176,14 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
   useEffect(() => { setForm(initial); setError('') }, [initial])
 
   const overnight = form.endTime <= form.startTime
+  const count = slotsInWindow(form.startTime, form.endTime, form.slotMinutes).length * form.days.length
+
+  function pickDay(day: string) {
+    // Editing moves the single day; creating toggles, never down to nothing.
+    if (!isNew) return setForm({ ...form, days: [day] })
+    const next = form.days.includes(day) ? form.days.filter(d => d !== day) : [...form.days, day]
+    if (next.length > 0) setForm({ ...form, days: next.sort() })
+  }
 
   async function handleSave() {
     setSaving(true); setError('')
@@ -84,24 +198,7 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-gray-900">{isNew ? 'New shift' : 'Edit shift'}</h3>
-
-      <label className="block">
-        <span className="text-xs text-gray-500">Day</span>
-        <input type="date" value={form.date} onChange={e => setForm({ ...form, date: e.target.value })} className={FIELD} />
-      </label>
-
-      <div className="flex gap-3">
-        <label className="flex-1">
-          <span className="text-xs text-gray-500">Start</span>
-          <input type="time" value={form.startTime} onChange={e => setForm({ ...form, startTime: e.target.value })} className={FIELD} />
-        </label>
-        <label className="flex-1">
-          <span className="text-xs text-gray-500">End</span>
-          <input type="time" value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} className={FIELD} />
-        </label>
-      </div>
-      {overnight && <p className="text-xs text-amber-600">Ends the next morning.</p>}
+      <h3 className="text-sm font-semibold text-gray-900">{isNew ? 'New shifts' : 'Edit shift'}</h3>
 
       <label className="block">
         <span className="text-xs text-gray-500">Team</span>
@@ -115,6 +212,25 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
         </select>
       </label>
 
+      <div className="space-y-1.5">
+        <span className="text-xs text-gray-500">{isNew ? 'Days' : 'Day'}</span>
+        <DayChips days={windowDays} selected={form.days} onPick={pickDay} />
+      </div>
+
+      <div className="flex gap-3">
+        <label className="flex-1">
+          <span className="text-xs text-gray-500">{isNew ? 'Covers from' : 'Start'}</span>
+          <input type="time" value={form.startTime} onChange={e => setForm({ ...form, startTime: e.target.value })} className={FIELD} />
+        </label>
+        <label className="flex-1">
+          <span className="text-xs text-gray-500">{isNew ? 'to' : 'End'}</span>
+          <input type="time" value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} className={FIELD} />
+        </label>
+      </div>
+      {overnight && <p className="text-xs text-amber-600">Ends the next morning.</p>}
+
+      {isNew && <SlotLength minutes={form.slotMinutes} onChange={m => setForm({ ...form, slotMinutes: m })} />}
+
       <label className="block">
         <span className="text-xs text-gray-500">Title (optional)</span>
         <input
@@ -127,7 +243,7 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
 
       <div className="flex gap-3">
         <label className="w-24">
-          <span className="text-xs text-gray-500">Slots</span>
+          <span className="text-xs text-gray-500">Slots{isNew && ' each'}</span>
           <input type="number" min="1" value={form.capacity} onChange={e => setForm({ ...form, capacity: Math.max(1, Number(e.target.value)) })} className={FIELD} />
         </label>
         <label className="flex-1">
@@ -141,12 +257,7 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
         <textarea rows={2} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className={FIELD} />
       </label>
 
-      {isNew && (
-        <label className="block">
-          <span className="text-xs text-gray-500">Repeat daily until</span>
-          <input type="date" min={form.date} max={windowEnd} value={form.repeatUntil} onChange={e => setForm({ ...form, repeatUntil: e.target.value })} className={FIELD} />
-        </label>
-      )}
+      {isNew && <Preview form={form} />}
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
@@ -155,7 +266,7 @@ function ShiftEditor({ initial, teams, isNew, windowEnd, onSave, onCancel }: {
           Cancel
         </button>
         <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl bg-indigo-600 text-white py-2 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-40">
-          {saving ? '…' : 'Save'}
+          {saving ? '…' : isNew ? `Create ${count}` : 'Save'}
         </button>
       </div>
     </div>
@@ -285,7 +396,10 @@ export default function ShiftPanel({
 
   useEffect(() => { setPicking(false); setQuery(''); setError('') }, [shift?.id])
 
-  const windowEnd = festival.ops_end_date ?? festival.end_date
+  const windowDays = daysBetween(
+    festival.ops_start_date ?? festival.start_date,
+    festival.ops_end_date ?? festival.end_date,
+  )
 
   if (editing) {
     return (
@@ -294,7 +408,7 @@ export default function ShiftPanel({
           initial={editing.form}
           teams={teams}
           isNew={editing.isNew}
-          windowEnd={windowEnd}
+          windowDays={windowDays}
           onSave={onSaveForm}
           onCancel={() => onEdit(null)}
         />
@@ -508,25 +622,5 @@ export default function ShiftPanel({
         )}
       </div>
     </PanelShell>
-  )
-}
-
-/** Bottom sheet on small screens, sticky column from lg up — CSS only, one markup. */
-function PanelShell({ children, open, onClose }: { children: React.ReactNode; open: boolean; onClose: () => void }) {
-  return (
-    <aside
-      className={`fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto bg-white border-t border-gray-200 rounded-t-2xl shadow-2xl p-5 lg:static lg:z-auto lg:w-96 lg:shrink-0 lg:max-h-[calc(100vh-9rem)] lg:rounded-2xl lg:border lg:shadow-none lg:sticky lg:top-0 ${
-        open ? '' : 'hidden lg:block'
-      }`}
-    >
-      <button
-        onClick={onClose}
-        className="lg:hidden absolute top-3 right-4 text-gray-400 hover:text-gray-700 text-lg leading-none"
-        aria-label="Close"
-      >
-        ✕
-      </button>
-      {children}
-    </aside>
   )
 }

@@ -5,8 +5,10 @@ import {
   daySegment,
   fillLevel,
   findGaps,
+  formatDuration,
   layout,
   priorEditionsLabel,
+  slotsInWindow,
   volunteerWarnings,
   workloadByApplication,
 } from './utils'
@@ -179,9 +181,9 @@ describe('choiceRank', () => {
 })
 
 describe('priorEditionsLabel', () => {
-  it('stays silent below two editions and caps the badge at five', () => {
+  it('stays silent for first-timers and caps the badge at five', () => {
     expect(priorEditionsLabel(0)).toBeNull()
-    expect(priorEditionsLabel(1)).toBeNull()
+    expect(priorEditionsLabel(1)).toBe('x1')
     expect(priorEditionsLabel(2)).toBe('x2')
     expect(priorEditionsLabel(4)).toBe('x4')
     expect(priorEditionsLabel(5)).toBe('x5+')
@@ -205,5 +207,52 @@ describe('volunteerWarnings', () => {
   it('says nothing for a single short shift on a chosen team', () => {
     const target = shift({ start: iso(18, 10), end: iso(18, 16), team_id: 3, assignments: [person(1)] })
     expect(volunteerWarnings([target], 1, target, 1)).toEqual([])
+  })
+})
+
+describe('slotsInWindow', () => {
+  const starts = (slots: { start: string }[]) => slots.map(s => s.start)
+
+  it('splits an even window into back-to-back slots', () => {
+    expect(starts(slotsInWindow('09:00', '13:00', 60))).toEqual(['09:00', '10:00', '11:00', '12:00'])
+  })
+
+  it('lets the last slot absorb an uneven remainder', () => {
+    const slots = slotsInWindow('16:00', '19:15', 60)
+    expect(starts(slots)).toEqual(['16:00', '17:00', '18:00'])
+    expect(slots[2]).toMatchObject({ end: '19:15', minutes: 75 })
+  })
+
+  it('runs past midnight and flags the next morning', () => {
+    const slots = slotsInWindow('12:00', '00:00', 120)
+    expect(starts(slots)).toEqual(['12:00', '14:00', '16:00', '18:00', '20:00', '22:00'])
+    expect(slots.map(s => s.dayOffset)).toEqual([0, 0, 0, 0, 0, 0])
+    expect(slots[5].end).toBe('00:00')
+  })
+
+  it('marks the slots that start after midnight', () => {
+    const slots = slotsInWindow('22:00', '06:00', 120)
+    expect(starts(slots)).toEqual(['22:00', '00:00', '02:00', '04:00'])
+    expect(slots.map(s => s.dayOffset)).toEqual([0, 1, 1, 1])
+  })
+
+  it('keeps one shift when not splitting', () => {
+    expect(slotsInWindow('09:00', '13:00', 0)).toEqual([
+      { start: '09:00', end: '13:00', dayOffset: 0, minutes: 240 },
+    ])
+  })
+
+  it('keeps one shift when the slot is longer than the window', () => {
+    expect(slotsInWindow('09:00', '13:00', 360)).toHaveLength(1)
+  })
+
+  it('treats an end equal to the start as a full day', () => {
+    expect(slotsInWindow('12:00', '12:00', 360)).toHaveLength(4)
+  })
+})
+
+describe('formatDuration', () => {
+  it('reads like people write shift lengths', () => {
+    expect([60, 90, 45, 120, 75].map(formatDuration)).toEqual(['1h', '1h30', '45min', '2h', '1h15'])
   })
 })

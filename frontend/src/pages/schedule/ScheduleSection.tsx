@@ -192,12 +192,14 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   }
 
   async function handleSaveForm(form: ShiftForm) {
+    // The earliest day anchors the window; the rest repeat it.
+    const [anchor, ...extra] = [...form.days].sort()
     const rollOver = form.endTime <= form.startTime
     const payload = {
       team_id: form.teamId,
       title: form.title,
-      start: combine(form.date, form.startTime),
-      end: combine(form.date, form.endTime, rollOver),
+      start: combine(anchor, form.startTime),
+      end: combine(anchor, form.endTime, rollOver),
       capacity: form.capacity,
       location: form.location,
       notes: form.notes,
@@ -207,9 +209,13 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
       setShifts(shifts.map(s => (s.id === updated.id ? updated : s)))
       setSelectedId(updated.id)
     } else {
-      const created = await api.createShift(festival.id, { ...payload, repeat_until: form.repeatUntil || null })
+      const created = await api.createShift(festival.id, {
+        ...payload,
+        extra_days: extra,
+        slot_minutes: form.slotMinutes || null,
+      })
       setShifts([...shifts, ...created].sort((a, b) => a.start.localeCompare(b.start)))
-      setSelectedId(created[0]?.id ?? null)
+      setSelectedId(created.length === 1 ? created[0].id : null)
     }
     setEditing(null)
   }

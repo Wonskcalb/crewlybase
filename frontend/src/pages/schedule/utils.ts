@@ -34,6 +34,56 @@ export function formatTime(iso: string | Date) {
   return TIME_FMT.format(typeof iso === 'string' ? new Date(iso) : iso)
 }
 
+// ── slot splitting ────────────────────────────────────────────────────────────
+
+/** One generated shift, in wall clock. `dayOffset` is 1 once past midnight. */
+export type Slot = { start: string; end: string; dayOffset: number; minutes: number }
+
+function toMinutes(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + m
+}
+
+function toClock(total: number) {
+  const m = total % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
+/**
+ * Preview of the shifts a window produces — mirrors `_slots` in the backend,
+ * which is what actually creates them. The last slot absorbs the remainder
+ * rather than leaving a runt: 16:00→19:15 by 1h gives 16–17, 17–18, 18–19:15.
+ * An end at or before the start means the window runs into the next morning.
+ */
+export function slotsInWindow(startTime: string, endTime: string, slotMinutes: number): Slot[] {
+  const from = toMinutes(startTime)
+  let span = toMinutes(endTime) - from
+  if (span <= 0) span += 1440
+
+  const step = slotMinutes > 0 ? slotMinutes : span
+  const at = (a: number, b: number) => ({
+    start: toClock(from + a),
+    end: toClock(from + b),
+    dayOffset: Math.floor((from + a) / 1440),
+    minutes: b - a,
+  })
+
+  const out: Slot[] = []
+  let cursor = 0
+  while (span - cursor >= 2 * step) {
+    out.push(at(cursor, cursor + step))
+    cursor += step
+  }
+  out.push(at(cursor, span))
+  return out
+}
+
+export function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return m === 0 ? `${h}h` : h === 0 ? `${m}min` : `${h}h${String(m).padStart(2, '0')}`
+}
+
 /** Hours since local midnight — fractional, so 09:30 is 9.5. */
 export function hoursFromMidnight(d: Date) {
   return d.getHours() + d.getMinutes() / 60
@@ -145,13 +195,12 @@ export function rankLabel(rank: number | null): string {
 
 /**
  * Badge text for how many earlier editions of the series an applicant already did.
- * Null below 2: the badge exists to make veterans pop out of a long list, and a
- * first-timer or a one-timer is not that.
+ * Null at 0: a first-timer has nothing to show.
  */
 // ponytail: capped at 5 — past that the exact number is noise at list-scan speed,
 // and the application detail view already names every edition.
 export function priorEditionsLabel(count: number): string | null {
-  if (count < 2) return null
+  if (count < 1) return null
   return count >= 5 ? 'x5+' : `x${count}`
 }
 
