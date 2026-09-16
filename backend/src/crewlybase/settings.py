@@ -26,6 +26,7 @@ class Base(Configuration):
 
     MIDDLEWARE = [
         "django.middleware.security.SecurityMiddleware",
+        "whitenoise.middleware.WhiteNoiseMiddleware",
         "corsheaders.middleware.CorsMiddleware",
         "django.contrib.sessions.middleware.SessionMiddleware",
         "django.middleware.common.CommonMiddleware",
@@ -70,6 +71,23 @@ class Base(Configuration):
     STATIC_URL = "static/"
     DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {
+            "console": {"class": "logging.StreamHandler"},
+        },
+        "root": {"handlers": ["console"], "level": "INFO"},
+        "loggers": {
+            # Without this, Django swallows 500 tracebacks when DEBUG=False.
+            "django.request": {
+                "handlers": ["console"],
+                "level": "ERROR",
+                "propagate": False,
+            },
+        },
+    }
+
 
 class Dev(Base):
     SECRET_KEY = "django-insecure-dev-only-do-not-use-in-production"
@@ -91,7 +109,7 @@ class Prod(Base):
     DEBUG = values.BooleanValue(False)
     ALLOWED_HOSTS = values.ListValue([])
 
-    DATABASES = {"default": values.DatabaseURLValue()}
+    DATABASES = values.DatabaseURLValue()
 
     CORS_ALLOWED_ORIGINS = values.ListValue([])
-    STATIC_ROOT = values.Value()
+    STATIC_ROOT = values.Value("/app/staticfiles")

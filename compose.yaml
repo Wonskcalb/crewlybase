@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: crewlybase
+      POSTGRES_USER: crewlybase
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    networks:
+      - local
+
+  backend:
+    image: ghcr.io/wonskcalb/crewlybase-backend:latest
+    restart: unless-stopped
+    depends_on:
+      - db
+    env_file: .env
+    command: >
+      sh -c "python src/manage.py migrate --noinput &&
+             python src/manage.py collectstatic --noinput &&
+             gunicorn crewlybase.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile -"
+    labels:
+      traefik.enable: true
+      traefik.docker.network: traefik
+      traefik.http.routers.crewlybase-api.rule: Host(`api.crewlybase.famelart.fr`)
+      traefik.http.routers.crewlybase-api.entrypoints: websecure
+      traefik.http.routers.crewlybase-api.tls.certresolver: letsencryptresolver
+      traefik.http.services.crewlybase-api.loadbalancer.server.port: 8000
+    networks:
+      - local
+      - traefik
+
+  frontend:
+    image: ghcr.io/wonskcalb/crewlybase-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - backend
+    labels:
+      traefik.enable: true
+      traefik.docker.network: traefik
+      traefik.http.routers.crewlybase-web.entrypoints: websecure
+      traefik.http.routers.crewlybase-web.rule: Host(`crewlybase.famelart.fr`)
+      traefik.http.routers.crewlybase-web.tls.certresolver: letsencryptresolver
+      traefik.http.services.crewlybase-web.loadbalancer.server.port: 80
+    networks:
+      - local
+      - traefik
+
+volumes:
+  pgdata:
+
+networks:
+  local:
+    internal: true
+  traefik:
+    external: true
