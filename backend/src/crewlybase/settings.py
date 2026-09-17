@@ -113,3 +113,10 @@ class Prod(Base):
 
     CORS_ALLOWED_ORIGINS = values.ListValue([])
     STATIC_ROOT = values.Value("/app/staticfiles")
+
+    # Behind Traefik: TLS terminated at the proxy, forwarded as HTTP.
+    # Without this Django thinks it's HTTP → CSRF referer check fails on HTTPS.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Full https:// origins (scheme required since Django 4). e.g.
+    # DJANGO_CSRF_TRUSTED_ORIGINS=https://api.crewlybase.famelart.fr,https://crewlybase.famelart.fr
+    CSRF_TRUSTED_ORIGINS = values.ListValue([])
