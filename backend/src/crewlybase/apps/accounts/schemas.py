@@ -10,6 +10,7 @@ class RegisterIn(Schema):
     last_name: str
     birth_date: date
     location: str
+    altcha: str
 
 
 class LoginIn(Schema):

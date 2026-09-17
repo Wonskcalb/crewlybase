@@ -376,7 +376,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  register: (data: { email: string; password: string; first_name: string; last_name: string; birth_date: string; location: string }) =>
+  register: (data: { email: string; password: string; first_name: string; last_name: string; birth_date: string; location: string; altcha: string }) =>
     request<User>('/auth/register', { method: 'POST', body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>

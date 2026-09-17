@@ -24,3 +24,14 @@ class Token(models.Model):
 
     def __str__(self):
         return f"Token({self.user.email})"
+
+
+class SolvedCaptcha(models.Model):
+    """One row per consumed Altcha challenge — the unique constraint is the
+    anti-replay claim (a solved challenge can only be spent once)."""
+
+    challenge = models.CharField(max_length=128, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"SolvedCaptcha({self.challenge[:12]}…)"

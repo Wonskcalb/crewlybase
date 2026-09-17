@@ -24,6 +24,7 @@ services:
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
       DATABASE_URL: postgres://crewlybase:localpw@db:5432/crewlybase
       DJANGO_CORS_ALLOWED_ORIGINS: "http://localhost:8080"
+      DJANGO_ALTCHA_HMAC_KEY: local-smoke-altcha-key
     command: >
       sh -c "python src/manage.py migrate --noinput &&
              python src/manage.py collectstatic --noinput &&

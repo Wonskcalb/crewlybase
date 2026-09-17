@@ -6,7 +6,7 @@ from django.shortcuts import redirect, render
 from django.urls import path, reverse
 from django.utils import timezone as dj_tz
 
-from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.accounts.models import Account, SolvedCaptcha, Token
 
 
 class AccountInline(admin.StackedInline):
@@ -157,3 +157,9 @@ class TokenAdmin(admin.ModelAdmin):
     list_display = ("token", "user", "created_at")
     readonly_fields = ("token", "created_at")
     raw_id_fields = ("user",)
+
+
+@admin.register(SolvedCaptcha)
+class SolvedCaptchaAdmin(admin.ModelAdmin):
+    list_display = ("challenge", "created_at")
+    readonly_fields = ("challenge", "created_at")

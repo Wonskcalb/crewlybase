@@ -13,6 +13,7 @@ from crewlybase.apps.accounts.schemas import (
 )
 from crewlybase.apps.accounts.services import (
     authenticate_user,
+    create_captcha_challenge,
     get_token,
     register_user,
     revoke_token,
@@ -28,7 +29,12 @@ def _validation_detail(e: ValidationError) -> str:
     return " ".join(msg for msgs in e.message_dict.values() for msg in msgs)
 
 
-@router.post("/register", response={201: UserOut, 409: dict, 422: dict})
+@router.get("/challenge", response={200: dict})
+def challenge(request):
+    return 200, create_captcha_challenge()
+
+
+@router.post("/register", response={201: UserOut, 400: dict, 409: dict, 422: dict})
 def register(request, payload: RegisterIn):
     try:
         user = register_user(
@@ -38,10 +44,13 @@ def register(request, payload: RegisterIn):
             last_name=payload.last_name,
             birth_date=payload.birth_date,
             location=payload.location,
+            captcha=payload.altcha,
         )
         return 201, UserOut.from_user(user)
     except ValidationError as e:
         messages = e.message_dict
+        if "captcha" in messages:
+            return 400, {"detail": messages["captcha"][0]}
         if "email" in messages:
             return 409, {"detail": messages["email"][0]}
         return 422, {"detail": _validation_detail(e)}

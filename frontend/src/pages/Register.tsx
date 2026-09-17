@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import 'altcha'
+import 'altcha/types/react'
+import 'altcha/altcha.css'
 import { api, setToken, setUser } from '../lib/api'
 
 export default function Register() {
@@ -23,6 +26,12 @@ export default function Register() {
       setLoading(false)
       return
     }
+    const altcha = form.get('altcha') as string
+    if (!altcha) {
+      setError('Please wait for the anti-bot check to finish.')
+      setLoading(false)
+      return
+    }
     try {
       await api.register({
         email: form.get('email') as string,
@@ -31,6 +40,7 @@ export default function Register() {
         last_name: form.get('last_name') as string,
         birth_date: form.get('birth_date') as string,
         location: form.get('location') as string,
+        altcha,
       })
       const { token } = await api.login({
         email: form.get('email') as string,
@@ -116,6 +126,8 @@ export default function Register() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
+          {/* challengeurl is a real widget attribute; altcha's React types omit it */}
+          <altcha-widget {...({ challengeurl: '/api/auth/challenge', auto: 'onload' } as Record<string, string>)} />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"

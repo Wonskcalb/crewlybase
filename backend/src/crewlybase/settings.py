@@ -71,6 +71,11 @@ class Base(Configuration):
     STATIC_URL = "static/"
     DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+    # Altcha proof-of-work captcha. Dev default here; Prod overrides the key.
+    ALTCHA_HMAC_KEY = "dev-only-altcha-key"
+    ALTCHA_MAX_NUMBER = 50000  # PoW ceiling — higher = harder, slower to solve
+    ALTCHA_EXPIRY_MINUTES = 5
+
     LOGGING = {
         "version": 1,
         "disable_existing_loggers": False,
@@ -113,6 +118,7 @@ class Prod(Base):
 
     CORS_ALLOWED_ORIGINS = values.ListValue([])
     STATIC_ROOT = values.Value("/app/staticfiles")
+    ALTCHA_HMAC_KEY = values.SecretValue()
 
     # Behind Traefik: TLS terminated at the proxy, forwarded as HTTP.
     # Without this Django thinks it's HTTP → CSRF referer check fails on HTTPS.

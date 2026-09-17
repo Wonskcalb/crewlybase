@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand
 from django.utils import timezone as dj_tz
 
-from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.accounts.models import Account, SolvedCaptcha, Token
 from crewlybase.apps.applications.models import (
     Application,
     ApplicationStatus,
@@ -1158,5 +1158,6 @@ class Command(BaseCommand):
             f"{Shift.objects.count()} shifts · "
             f"{Assignment.objects.count()} assignments "
             f"({Assignment.objects.filter(open_for_swap=True).count()} offered for swap) · "
-            f"{JournalEntry.objects.count()} journal entries"
+            f"{JournalEntry.objects.count()} journal entries · "
+            f"{SolvedCaptcha.objects.count()} solved captchas"
         )

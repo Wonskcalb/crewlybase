@@ -1,13 +1,58 @@
-from datetime import date
+import base64
+import json
+from datetime import date, timedelta
 
+import altcha
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone as dj_tz
 
-from crewlybase.apps.accounts.models import Account, Token
+from crewlybase.apps.accounts.models import Account, SolvedCaptcha, Token
+
+
+def create_captcha_challenge() -> dict:
+    challenge = altcha.create_challenge_v1(
+        hmac_key=settings.ALTCHA_HMAC_KEY,
+        max_number=settings.ALTCHA_MAX_NUMBER,
+        expires=dj_tz.now() + timedelta(minutes=settings.ALTCHA_EXPIRY_MINUTES),
+    )
+    return {
+        "algorithm": challenge.algorithm,
+        "challenge": challenge.challenge,
+        "maxnumber": challenge.max_number,
+        "salt": challenge.salt,
+        "signature": challenge.signature,
+    }
+
+
+def verify_captcha(payload: str) -> None:
+    ok, _ = altcha.verify_solution_v1(
+        payload, settings.ALTCHA_HMAC_KEY, check_expires=True
+    )
+    if not ok:
+        raise ValidationError({"captcha": "Captcha verification failed."})
+
+    try:
+        challenge = json.loads(base64.b64decode(payload))["challenge"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValidationError({"captcha": "Captcha verification failed."}) from exc
+
+    # Atomic anti-replay: the unique constraint rejects a re-spent challenge.
+    # The savepoint keeps the IntegrityError from poisoning an outer transaction.
+    try:
+        with transaction.atomic():
+            SolvedCaptcha.objects.create(challenge=challenge)
+    except IntegrityError as exc:
+        raise ValidationError({"captcha": "Captcha already used."}) from exc
+
+    # Opportunistic cleanup: rows past double the expiry can't be replayed
+    # (verify_solution already rejects them as expired), so drop them.
+    cutoff = dj_tz.now() - timedelta(minutes=settings.ALTCHA_EXPIRY_MINUTES * 2)
+    SolvedCaptcha.objects.filter(created_at__lt=cutoff).delete()
 
 
 def _validate_age(birth_date: date) -> None:
@@ -28,7 +73,10 @@ def register_user(
     last_name: str,
     birth_date: date,
     location: str,
+    captcha: str,
 ) -> User:
+    verify_captcha(captcha)
+
     if User.objects.filter(email=email).exists():
         raise ValidationError({"email": "A user with this email already exists."})
 

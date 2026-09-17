@@ -1,15 +1,37 @@
+import base64
+import json
+
+import altcha
 import pytest
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 
-from crewlybase.apps.accounts.models import Token
+from crewlybase.apps.accounts.models import SolvedCaptcha, Token
 from crewlybase.apps.accounts.services import (
     authenticate_user,
+    create_captcha_challenge,
     get_token,
     register_user,
     revoke_token,
+    verify_captcha,
 )
 from tests.factories import TokenFactory, UserFactory
+
+
+def solved_captcha() -> str:
+    """A fresh, valid Altcha payload (single-use, like a real browser solve)."""
+    c = create_captcha_challenge()
+    sol = altcha.solve_challenge_v1(
+        c["challenge"], c["salt"], c["algorithm"], c["maxnumber"], 0
+    )
+    payload = {
+        "algorithm": c["algorithm"],
+        "challenge": c["challenge"],
+        "number": sol.number,
+        "salt": c["salt"],
+        "signature": c["signature"],
+    }
+    return base64.b64encode(json.dumps(payload).encode()).decode()
 
 
 @pytest.mark.django_db
@@ -28,6 +50,7 @@ def test_register_success(db):
         last_name="Lovelace",
         birth_date=date(1990, 1, 1),
         location="London",
+        captcha=solved_captcha(),
     )
     assert user.pk is not None
     assert user.email == "ada@festival.com"
@@ -50,9 +73,25 @@ def test_register_duplicate_email(db):
     from datetime import date
 
     bd = date(1990, 1, 1)
-    register_user("ada@festival.com", "securepass", "Ada", "Lovelace", bd, "London")
+    register_user(
+        "ada@festival.com",
+        "securepass",
+        "Ada",
+        "Lovelace",
+        bd,
+        "London",
+        solved_captcha(),
+    )
     with pytest.raises(ValidationError, match="email"):
-        register_user("ada@festival.com", "otherpass", "Other", "Person", bd, "Paris")
+        register_user(
+            "ada@festival.com",
+            "otherpass",
+            "Other",
+            "Person",
+            bd,
+            "Paris",
+            solved_captcha(),
+        )
     assert User.objects.filter(email="ada@festival.com").count() == 1
 
 
@@ -67,7 +106,13 @@ def test_register_short_password(db):
 
     with pytest.raises(ValidationError):
         register_user(
-            "ada@festival.com", "short", "Ada", "Lovelace", date(1990, 1, 1), "London"
+            "ada@festival.com",
+            "short",
+            "Ada",
+            "Lovelace",
+            date(1990, 1, 1),
+            "London",
+            solved_captcha(),
         )
     assert User.objects.count() == 0
 
@@ -144,3 +189,40 @@ def test_revoke_token_noop_when_none():
     """
     user = UserFactory()
     revoke_token(user)  # must not raise
+
+
+@pytest.mark.django_db
+def test_verify_captcha_valid(db):
+    """
+    Given a freshly solved Altcha challenge
+    When verify_captcha is called
+    Then it passes and records the challenge as consumed
+    """
+    verify_captcha(solved_captcha())
+    assert SolvedCaptcha.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_verify_captcha_invalid_payload(db):
+    """
+    Given a garbage/tampered captcha payload
+    When verify_captcha is called
+    Then a ValidationError is raised and nothing is consumed
+    """
+    with pytest.raises(ValidationError, match="captcha"):
+        verify_captcha("not-a-valid-payload")
+    assert SolvedCaptcha.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_verify_captcha_replay_rejected(db):
+    """
+    Given a captcha payload that was already spent
+    When verify_captcha is called again with the same payload
+    Then a ValidationError is raised (anti-replay)
+    """
+    payload = solved_captcha()
+    verify_captcha(payload)
+    with pytest.raises(ValidationError, match="already used"):
+        verify_captcha(payload)
+    assert SolvedCaptcha.objects.count() == 1

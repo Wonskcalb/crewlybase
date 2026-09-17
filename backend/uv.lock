@@ -3,6 +3,15 @@ revision = 3
 requires-python = ">=3.13"
 
 [[package]]
+name = "altcha"
+version = "2.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/64/39892aece7797e936c25a63beb9878c1abb8c9b73a611c7333fa4c3e8c22/altcha-2.1.0.tar.gz", hash = "sha256:5d4d15d89f7833f0f32bb89a1dd650923d3cb113ee9f1178d8a69b2172d087ce", size = 27371, upload-time = "2026-07-27T07:47:51.877Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/69/0e/7c0fde07644a2fde0eaddfb60b5161475bc5718d0fa200ba903de8326628/altcha-2.1.0-py3-none-any.whl", hash = "sha256:843de4146e14c604ceca7e563eb245e0cfb96936323ecac2fd898fab6e034cd2", size = 20924, upload-time = "2026-07-27T07:47:50.708Z" },
+]
+
+[[package]]
 name = "annotated-types"
 version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
@@ -88,6 +97,7 @@ name = "crewlybase"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "altcha" },
     { name = "dj-database-url" },
     { name = "django" },
     { name = "django-configurations", extra = ["cache", "database"] },
@@ -109,6 +119,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "altcha", specifier = ">=2.1.0" },
     { name = "dj-database-url", specifier = ">=3.1.2" },
     { name = "django" },
     { name = "django-configurations", extras = ["cache", "database"], specifier = ">=2.5.1" },

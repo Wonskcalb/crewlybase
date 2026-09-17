@@ -52,6 +52,7 @@ TRACKED_UPDATES = {
 EXEMPT = {
     "accounts.account": "profile data owned by the user, not a back-office action",
     "accounts.token": "auth plumbing, rotated on every login",
+    "accounts.solvedcaptcha": "transient anti-replay record, not a user action",
     "festivals.festivalseries": "no endpoint mutates a series row itself",
     "journal.journalentry": "the stack cannot undo itself",
 }
