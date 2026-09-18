@@ -126,8 +126,8 @@ export default function Register() {
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
-          {/* challengeurl is a real widget attribute; altcha's React types omit it */}
-          <altcha-widget {...({ challengeurl: '/api/auth/challenge', auto: 'onload' } as Record<string, string>)} />
+          {/* altcha 3.x: `challenge` accepts a URL to fetch the challenge from */}
+          <altcha-widget challenge="/api/auth/challenge" auto="onload" />
           {error && <p className="text-sm text-red-600">{error}</p>}
           <button
             type="submit"
