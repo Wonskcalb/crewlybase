@@ -1,3 +1,4 @@
+import i18n from '../../i18n'
 import type { Assignable, FestivalTeam, Shift } from '../../lib/api'
 
 // ── dates ─────────────────────────────────────────────────────────────────────
@@ -18,20 +19,20 @@ export function daysBetween(start: string, end: string): string[] {
   return out
 }
 
-const DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
-const SHORT_DAY_FMT = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' })
-const TIME_FMT = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
-
+// Locale follows the chosen UI language, so day/month names are French in FR.
 export function formatDay(iso: string) {
-  return DAY_FMT.format(new Date(`${iso}T00:00`))
+  return new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric', month: 'short' })
+    .format(new Date(`${iso}T00:00`))
 }
 
 export function formatShortDay(iso: string) {
-  return SHORT_DAY_FMT.format(new Date(`${iso}T00:00`))
+  return new Intl.DateTimeFormat(i18n.language, { weekday: 'short', day: 'numeric' })
+    .format(new Date(`${iso}T00:00`))
 }
 
 export function formatTime(iso: string | Date) {
-  return TIME_FMT.format(typeof iso === 'string' ? new Date(iso) : iso)
+  return new Intl.DateTimeFormat(i18n.language, { hour: '2-digit', minute: '2-digit' })
+    .format(typeof iso === 'string' ? new Date(iso) : iso)
 }
 
 // ── slot splitting ────────────────────────────────────────────────────────────
@@ -90,7 +91,7 @@ export function hoursFromMidnight(d: Date) {
 }
 
 export function shiftLabel(s: Shift) {
-  return s.title || s.team_name || 'Shift'
+  return s.title || s.team_name || i18n.t('common.shift')
 }
 
 // ── fill level ────────────────────────────────────────────────────────────────
@@ -121,10 +122,8 @@ export const FILL_BLOCK: Record<Fill, string> = {
   full: 'bg-emerald-50 border-emerald-600',
 }
 
-export const FILL_LABEL: Record<Fill, string> = {
-  empty: 'Empty',
-  partial: 'Partial',
-  full: 'Full',
+export function fillLabel(f: Fill): string {
+  return i18n.t(`schedule.fill.${f}`)
 }
 
 // ── gaps ──────────────────────────────────────────────────────────────────────
@@ -189,8 +188,8 @@ export function choiceRank(candidate: Assignable, teamId: number | null): number
 }
 
 export function rankLabel(rank: number | null): string {
-  if (rank === null) return 'not picked'
-  return rank === 1 ? '1st choice' : rank === 2 ? '2nd choice' : rank === 3 ? '3rd choice' : `${rank}th choice`
+  if (rank === null) return i18n.t('schedule.rankNull')
+  return i18n.t('schedule.rankChoice', { count: rank, ordinal: true })
 }
 
 /**
@@ -233,9 +232,9 @@ export function volunteerWarnings(
   const hours = sameDay.reduce((n, s) => n + durationHours(s), 0)
 
   const out: string[] = []
-  if (sameDay.length >= MANY_SHIFTS_PER_DAY) out.push(`${sameDay.length} shifts this day`)
-  if (hours >= LONG_DAY_HOURS) out.push(`${Math.round(hours)}h assigned this day`)
-  if (shift.team_id !== null && rank === null) out.push("didn't pick this team")
+  if (sameDay.length >= MANY_SHIFTS_PER_DAY) out.push(i18n.t('schedule.warnShifts', { count: sameDay.length }))
+  if (hours >= LONG_DAY_HOURS) out.push(i18n.t('schedule.warnHours', { hours: Math.round(hours) }))
+  if (shift.team_id !== null && rank === null) out.push(i18n.t('schedule.warnNotPicked'))
   return out
 }
 

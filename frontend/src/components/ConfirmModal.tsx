@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 
 type Props = {
   title: string
@@ -8,7 +9,8 @@ type Props = {
   onCancel: () => void
 }
 
-export default function ConfirmModal({ title, message, confirmLabel = 'Confirm', onConfirm, onCancel }: Props) {
+export default function ConfirmModal({ title, message, confirmLabel, onConfirm, onCancel }: Props) {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -17,7 +19,7 @@ export default function ConfirmModal({ title, message, confirmLabel = 'Confirm',
     try {
       await onConfirm()
     } catch (err: any) {
-      setError(err?.detail ?? 'Something went wrong.')
+      setError(err?.detail ?? t('common.somethingWentWrong'))
       setLoading(false)
     }
   }
@@ -34,14 +36,14 @@ export default function ConfirmModal({ title, message, confirmLabel = 'Confirm',
             disabled={loading}
             className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-2.5 text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40"
           >
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             onClick={handleConfirm}
             disabled={loading}
             className="flex-1 rounded-xl bg-indigo-600 text-white py-2.5 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-40"
           >
-            {loading ? '…' : confirmLabel}
+            {loading ? t('common.loading') : (confirmLabel ?? t('common.confirm'))}
           </button>
         </div>
       </div>

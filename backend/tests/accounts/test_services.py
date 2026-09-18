@@ -1,5 +1,6 @@
 import base64
 import json
+from datetime import date
 
 import altcha
 import pytest
@@ -13,6 +14,7 @@ from crewlybase.apps.accounts.services import (
     get_token,
     register_user,
     revoke_token,
+    update_account,
     verify_captcha,
 )
 from tests.factories import TokenFactory, UserFactory
@@ -226,3 +228,45 @@ def test_verify_captcha_replay_rejected(db):
     with pytest.raises(ValidationError, match="already used"):
         verify_captcha(payload)
     assert SolvedCaptcha.objects.count() == 1
+
+
+@pytest.mark.django_db
+def test_update_account_persists_language(db):
+    """
+    Given an existing user with the default English preference
+    When update_account is called with language="fr"
+    Then the Account stores "fr"
+    """
+    user = UserFactory()
+    assert user.account.language == "en"
+    update_account(
+        user,
+        first_name="A",
+        last_name="B",
+        birth_date=date(1990, 1, 1),
+        location="Paris",
+        language="fr",
+    )
+    user.account.refresh_from_db()
+    assert user.account.language == "fr"
+
+
+@pytest.mark.django_db
+def test_update_account_rejects_unknown_language(db):
+    """
+    Given an existing user
+    When update_account is called with an unsupported language code
+    Then a ValidationError is raised and the stored preference is unchanged
+    """
+    user = UserFactory()
+    with pytest.raises(ValidationError, match="language"):
+        update_account(
+            user,
+            first_name="A",
+            last_name="B",
+            birth_date=date(1990, 1, 1),
+            location="Paris",
+            language="de",
+        )
+    user.account.refresh_from_db()
+    assert user.account.language == "en"

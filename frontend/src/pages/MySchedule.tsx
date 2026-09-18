@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import i18n from '../i18n'
 import { api } from '../lib/api'
 import type { MyShift, OpenSwap } from '../lib/api'
 import { daysBetween, formatDay, formatTime, toISODate } from './schedule/utils'
 
 function label(s: MyShift) {
-  return s.title || s.team_name || 'Shift'
+  return s.title || s.team_name || i18n.t('mySchedule.shiftFallback')
 }
 
 function hours(s: MyShift) {
@@ -17,6 +19,7 @@ function SwapBoard({ festivalId, onTaken }: {
   festivalId: number
   onTaken: () => void
 }) {
+  const { t } = useTranslation()
   const [offers, setOffers] = useState<OpenSwap[] | null>(null)
   const [busy, setBusy] = useState(0)
   const [error, setError] = useState('')
@@ -35,7 +38,7 @@ function SwapBoard({ festivalId, onTaken }: {
       onTaken()
       load()
     } catch (err: any) {
-      setError(err?.detail ?? 'Could not take this shift.')
+      setError(err?.detail ?? t('mySchedule.errTake'))
       load()
     } finally {
       setBusy(0)
@@ -47,18 +50,18 @@ function SwapBoard({ festivalId, onTaken }: {
   return (
     <div className="border border-amber-200 bg-amber-50/50 rounded-xl overflow-hidden">
       <p className="px-4 py-2 text-xs font-semibold text-amber-900">
-        {offers.length} shift{offers.length === 1 ? '' : 's'} up for grabs
+        {t('mySchedule.upForGrabs', { count: offers.length })}
       </p>
       <ul className="divide-y divide-amber-100">
         {offers.map(offer => (
           <li key={offer.assignment_id} className="flex items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1">
               <span className="block text-sm text-gray-900 truncate">
-                {offer.title || offer.team_name || 'Shift'}
+                {offer.title || offer.team_name || t('mySchedule.shiftFallback')}
               </span>
               <span className="block text-xs text-gray-500">
                 {formatDay(toISODate(new Date(offer.start)))} · {formatTime(offer.start)}–{formatTime(offer.end)}
-                {offer.location && ` · ${offer.location}`} · held by {offer.held_by}
+                {offer.location && ` · ${offer.location}`} · {t('mySchedule.heldBy', { name: offer.held_by })}
               </span>
             </span>
             <button
@@ -66,7 +69,7 @@ function SwapBoard({ festivalId, onTaken }: {
               disabled={busy === offer.assignment_id}
               className="shrink-0 min-h-11 rounded-xl bg-amber-600 text-white px-3 text-sm font-medium hover:bg-amber-700 transition-colors disabled:opacity-40"
             >
-              {busy === offer.assignment_id ? '…' : 'Take it'}
+              {busy === offer.assignment_id ? '…' : t('mySchedule.takeIt')}
             </button>
           </li>
         ))}
@@ -77,6 +80,7 @@ function SwapBoard({ festivalId, onTaken }: {
 }
 
 export default function MySchedule() {
+  const { t } = useTranslation()
   const [shifts, setShifts] = useState<MyShift[]>([])
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
@@ -96,7 +100,7 @@ export default function MySchedule() {
       const updated = await api.offerShift(shift.assignment_id, !shift.open_for_swap)
       setShifts(prev => prev.map(s => (s.assignment_id === updated.assignment_id ? updated : s)))
     } catch (err: any) {
-      setError(err?.detail ?? 'Could not change this shift.')
+      setError(err?.detail ?? t('mySchedule.errChange'))
     } finally {
       setOffering(0)
     }
@@ -116,12 +120,12 @@ export default function MySchedule() {
     }
   }
 
-  if (loading) return <p className="text-sm text-gray-400">Loading your schedule…</p>
+  if (loading) return <p className="text-sm text-gray-400">{t('mySchedule.loading')}</p>
 
   if (shifts.length === 0) {
     return (
       <p className="text-sm text-gray-400">
-        No shifts yet. Once a festival assigns you, they show up here.
+        {t('mySchedule.empty')}
       </p>
     )
   }
@@ -137,16 +141,18 @@ export default function MySchedule() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-gray-600">
-          <span className="font-semibold text-gray-900">{shifts.length}</span> shift
-          {shifts.length === 1 ? '' : 's'} · {Math.round(total)}h across{' '}
-          {byFestival.size} festival{byFestival.size === 1 ? '' : 's'}
+          {t('mySchedule.summary', {
+            shifts: t('mySchedule.shiftsCount', { count: shifts.length }),
+            hours: Math.round(total),
+            festivals: t('mySchedule.festivalsCount', { count: byFestival.size }),
+          })}
         </p>
         <button
           onClick={exportIcs}
           disabled={exporting}
           className="rounded-xl border border-gray-300 text-gray-700 px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40"
         >
-          {exporting ? '…' : 'Add to calendar'}
+          {exporting ? '…' : t('mySchedule.addToCalendar')}
         </button>
       </div>
 
@@ -194,14 +200,14 @@ export default function MySchedule() {
                           <button
                             onClick={() => toggleOffer(s)}
                             disabled={offering === s.assignment_id}
-                            title={s.open_for_swap ? 'Keep this shift after all' : 'Offer this shift to another volunteer'}
+                            title={s.open_for_swap ? t('mySchedule.keepShift') : t('mySchedule.offerShift')}
                             className={`ml-auto shrink-0 min-h-11 px-2.5 rounded-lg border text-xs font-medium transition-colors disabled:opacity-40 ${
                               s.open_for_swap
                                 ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
                                 : 'border-gray-300 text-gray-500 hover:bg-gray-50'
                             }`}
                           >
-                            {offering === s.assignment_id ? '…' : s.open_for_swap ? 'Offered — take back' : 'Give up'}
+                            {offering === s.assignment_id ? '…' : s.open_for_swap ? t('mySchedule.offered') : t('mySchedule.giveUp')}
                           </button>
                         )}
                       </li>

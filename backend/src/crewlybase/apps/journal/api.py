@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -23,8 +24,8 @@ def _festival_or_404_admin(request, festival_id: int):
     return festival, None
 
 
-_FORBIDDEN = {"detail": "You do not have permission to access this festival."}
-_NOT_FOUND = {"detail": "Not Found"}
+_FORBIDDEN = {"detail": _("You do not have permission to access this festival.")}
+_NOT_FOUND = {"detail": _("Not Found")}
 
 
 def _validation_error_detail(e: ValidationError) -> str:

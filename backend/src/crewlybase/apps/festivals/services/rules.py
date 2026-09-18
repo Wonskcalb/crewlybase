@@ -6,6 +6,7 @@ turned one on and with what value. Adding a rule therefore needs no migration.
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import FestivalSeries, SeriesRule
 from crewlybase.apps.journal.services import journal
@@ -83,7 +84,7 @@ RULES: dict[str, dict] = {
 
 def _require_organizer(user: User, series: FestivalSeries) -> None:
     if series.organizer_id != user.pk:
-        raise ValidationError({"series": "You do not own this festival series."})
+        raise ValidationError({"series": _("You do not own this festival series.")})
 
 
 def _clean_value(key: str, value: dict) -> dict:

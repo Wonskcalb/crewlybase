@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { api } from '../lib/api'
 
 function formatCode(raw: string): string {
@@ -13,6 +14,7 @@ function formatCode(raw: string): string {
 
 export default function JoinAdmin() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -25,7 +27,7 @@ export default function JoinAdmin() {
       const festival = await api.joinAsAdmin(code)
       navigate(`/festivals/${festival.id}`)
     } catch (err: any) {
-      setError(err.detail ?? 'Invalid code.')
+      setError(err.detail ?? t('join.invalidCode'))
     } finally {
       setLoading(false)
     }
@@ -35,21 +37,21 @@ export default function JoinAdmin() {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center gap-4">
         <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
-          ← Dashboard
+          ← {t('common.dashboard')}
         </Link>
         <span className="text-gray-300">/</span>
-        <span className="text-sm font-semibold text-gray-900">Join a festival</span>
+        <span className="text-sm font-semibold text-gray-900">{t('menu.joinFestival')}</span>
       </header>
 
       <main className="max-w-sm mx-auto px-4 py-16 space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-gray-900">Join as co-admin</h1>
-          <p className="text-sm text-gray-500">Enter the access code shared by the festival organizer.</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t('join.title')}</h1>
+          <p className="text-sm text-gray-500">{t('join.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Access code</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('join.accessCode')}</label>
             <input
               type="text"
               value={code}
@@ -66,7 +68,7 @@ export default function JoinAdmin() {
             disabled={loading || code.length < 12}
             className="w-full rounded-xl bg-indigo-600 text-white font-medium py-3 text-sm hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
-            {loading ? 'Joining…' : 'Join festival'}
+            {loading ? t('join.joining') : t('join.submit')}
           </button>
         </form>
       </main>

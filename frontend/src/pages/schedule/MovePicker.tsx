@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Shift } from '../../lib/api'
 import { formatDay, formatTime, shiftLabel, toISODate } from './utils'
 
@@ -11,6 +12,7 @@ export default function MovePicker({ name, current, allShifts, busy, onMove, onC
   onMove: (targetId: number, swapWith?: number) => void
   onCancel: () => void
 }) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [expanded, setExpanded] = useState<number | null>(null)
 
@@ -22,21 +24,21 @@ export default function MovePicker({ name, current, allShifts, busy, onMove, onC
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-gray-700">Move {name} to…</p>
+        <p className="text-xs font-medium text-gray-700">{t('schedule.moveTo', { name })}</p>
         <button onClick={onCancel} className="text-xs text-gray-400 hover:text-gray-700 shrink-0">
-          Cancel
+          {t('common.cancel')}
         </button>
       </div>
 
       <input
         value={query}
         onChange={e => setQuery(e.target.value)}
-        placeholder="Filter shifts"
+        placeholder={t('schedule.filterShifts')}
         className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
       />
 
       <div className="max-h-72 overflow-y-auto space-y-1">
-        {targets.length === 0 && <p className="text-xs text-gray-400 py-2">No other shift matches.</p>}
+        {targets.length === 0 && <p className="text-xs text-gray-400 py-2">{t('schedule.noOtherShift')}</p>}
         {targets.map(target => {
           const full = target.assignments.length >= target.capacity
           const open = expanded === target.id
@@ -54,7 +56,7 @@ export default function MovePicker({ name, current, allShifts, busy, onMove, onC
                   {formatDay(toISODate(new Date(target.start)))} · {formatTime(target.start)}–{formatTime(target.end)}
                   {' · '}
                   <span className={full ? 'text-amber-700' : ''}>
-                    {target.assignments.length}/{target.capacity}{full ? ' — full, pick someone to swap' : ''}
+                    {target.assignments.length}/{target.capacity}{full ? t('schedule.fullPickSwap') : ''}
                   </span>
                 </span>
               </button>
@@ -67,7 +69,7 @@ export default function MovePicker({ name, current, allShifts, busy, onMove, onC
                       disabled={busy}
                       className="w-full text-left text-xs text-gray-700 hover:text-indigo-700 transition-colors min-h-11 disabled:opacity-50"
                     >
-                      ⇄ Swap with {occupant.first_name} {occupant.last_name}
+                      ⇄ {t('schedule.swapWith', { name: `${occupant.first_name} ${occupant.last_name}` })}
                     </button>
                   ))}
                 </div>

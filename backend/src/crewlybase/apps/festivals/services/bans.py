@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.applications.models import Application, ApplicationStatus
 from crewlybase.apps.festivals.models import (
@@ -15,7 +16,9 @@ from crewlybase.apps.scheduling.models import Assignment
 
 def _require_series(festival: Festival) -> FestivalSeries:
     if festival.series_id is None:
-        raise ValidationError({"festival": "This festival has no series configured."})
+        raise ValidationError(
+            {"festival": _("This festival has no series configured.")}
+        )
     return festival.series  # type: ignore[return-value]
 
 
@@ -63,17 +66,19 @@ def ban_user(
     requesting_user: User, festival: Festival, banned_user_id: int, reason: str
 ) -> FestivalBan:
     if not is_festival_admin(requesting_user, festival):
-        raise ValidationError({"festival": "You do not have access to this festival."})
+        raise ValidationError(
+            {"festival": _("You do not have access to this festival.")}
+        )
     series = _require_series(festival)
     if banned_user_id == festival.series.organizer_id:
-        raise ValidationError({"user": "Cannot ban the festival organizer."})
+        raise ValidationError({"user": _("Cannot ban the festival organizer.")})
     # all_objects: a lifted ban still holds the unique (series, user) slot.
     existing = FestivalBan.all_objects.filter(
         series=series, banned_user_id=banned_user_id
     ).first()
     if existing is not None and existing.deleted_at is None:
         raise ValidationError(
-            {"user": "This user is already banned from this festival series."}
+            {"user": _("This user is already banned from this festival series.")}
         )
     with journal(requesting_user, "Banned a volunteer", festival=festival):
         _revoke_live_participation(series, banned_user_id)
@@ -93,14 +98,16 @@ def ban_user(
 
 def unban_user(requesting_user: User, festival: Festival, banned_user_id: int) -> None:
     if not is_festival_admin(requesting_user, festival):
-        raise ValidationError({"festival": "You do not have access to this festival."})
+        raise ValidationError(
+            {"festival": _("You do not have access to this festival.")}
+        )
     series = _require_series(festival)
     ban = FestivalBan.objects.filter(
         series=series, banned_user_id=banned_user_id
     ).first()
     if ban is None:
         raise ValidationError(
-            {"user": "This user is not banned from this festival series."}
+            {"user": _("This user is not banned from this festival series.")}
         )
     with journal(requesting_user, "Lifted a ban", festival=festival):
         # ponytail: lifting a ban restores nothing the ban revoked. Re-accepting

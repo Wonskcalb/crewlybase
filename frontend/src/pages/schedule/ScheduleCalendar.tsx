@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next'
 import type { FestivalTeam, Shift } from '../../lib/api'
 import type { Placed } from './utils'
 import {
@@ -119,6 +120,7 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
   highlighted: number | null
   onOpen: (s: Shift) => void
 }) {
+  const { t } = useTranslation()
   // ── one day, one column per team ──
   if (view === 'day') {
     const segments = shifts
@@ -129,11 +131,11 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
     const usedTeamIds = new Set(segments.map(x => x.shift.team_id ?? NO_TEAM))
     const columns = [
       ...teams.filter(t => usedTeamIds.has(t.id)).map(t => ({ id: t.id, name: t.name })),
-      ...(usedTeamIds.has(NO_TEAM) ? [{ id: NO_TEAM, name: 'Cross-team' }] : []),
+      ...(usedTeamIds.has(NO_TEAM) ? [{ id: NO_TEAM, name: t('schedule.crossTeam') }] : []),
     ]
 
     if (columns.length === 0) {
-      return <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl p-6 text-center">No shift on this day.</p>
+      return <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl p-6 text-center">{t('schedule.noShiftDay')}</p>
     }
 
     return (
@@ -153,7 +155,7 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
               <Column
                 key={col.id}
                 label={col.name}
-                sublabel={`${filled}/${slots} slots`}
+                sublabel={t('schedule.slots', { filled, slots })}
                 placed={layout(items)}
                 from={from}
                 to={to}
@@ -190,7 +192,7 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
           <Column
             key={d.day}
             label={formatShortDay(d.day)}
-            sublabel={`${d.items.length} shift${d.items.length === 1 ? '' : 's'}`}
+            sublabel={t('schedule.shiftCount', { count: d.items.length })}
             placed={layout(d.items)}
             from={from}
             to={to}

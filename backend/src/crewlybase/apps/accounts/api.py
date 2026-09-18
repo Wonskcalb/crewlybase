@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -60,7 +61,7 @@ def register(request, payload: RegisterIn):
 def login(request, payload: LoginIn):
     user = authenticate_user(payload.email, payload.password)
     if user is None:
-        return 401, {"detail": "Invalid email or password."}
+        return 401, {"detail": _("Invalid email or password.")}
     token = get_token(user)
     return 200, TokenOut(token=str(token.token))
 
@@ -85,6 +86,7 @@ def update_me(request, payload: AccountUpdateIn):
             last_name=payload.last_name,
             birth_date=payload.birth_date,
             location=payload.location,
+            language=payload.language,
         )
         return 200, UserOut.from_user(user)
     except ValidationError as e:

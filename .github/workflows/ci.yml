@@ -20,6 +20,35 @@ jobs:
       - run: uv sync --dev
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: gettext (makemessages / msgattrib)
+        run: sudo apt-get update && sudo apt-get install -y gettext
+      - name: Translations extracted and complete
+        run: |
+          DJANGO_CONFIGURATION=Dev uv run python src/manage.py makemessages -l fr --no-obsolete
+          git diff --exit-code locale/ || { echo "::error::locale/*.po out of date — run makemessages -l fr and commit"; exit 1; }
+          # Fail on any fuzzy or untranslated entry (msgfmt reports them; grep on
+          # msgid misses line-wrapped strings, so trust the stats line instead).
+          stats=$(msgfmt --statistics -o /dev/null locale/fr/LC_MESSAGES/django.po 2>&1)
+          echo "$stats"
+          case "$stats" in *fuzzy*|*untranslated*) echo "::error::fr.po has fuzzy/untranslated entries"; exit 1;; esac
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: node scripts/check-i18n.mjs
+      - run: npm run lint
+      - run: npm run build
 
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -41,7 +70,7 @@ jobs:
   deploy:
     name: Build & Deploy
     runs-on: ubuntu-latest
-    needs: [lint, test]
+    needs: [lint, test, frontend]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     environment: VPS
     permissions:

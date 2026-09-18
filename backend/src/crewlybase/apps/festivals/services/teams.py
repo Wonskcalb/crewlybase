@@ -1,6 +1,7 @@
 """TeamRequirement CRUD and the single qualification-matching function."""
 
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import (
     FestivalTeam,
@@ -48,11 +49,13 @@ def create_requirement(
 ) -> TeamRequirement:
     if question.festival_id != team.festival_id:
         raise ValidationError(
-            {"question": "Question does not belong to this festival."}
+            {"question": _("Question does not belong to this festival.")}
         )
     _check_question_type(question)
     if not accepted:
-        raise ValidationError({"accepted": "At least one accepted answer is required."})
+        raise ValidationError(
+            {"accepted": _("At least one accepted answer is required.")}
+        )
 
     existing = TeamRequirement.all_objects.filter(team=team, question=question).first()
     with journal(

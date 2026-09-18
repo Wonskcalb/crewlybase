@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import BooleanField, Case, Count, Value, When
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.applications.models import (
     Application,
@@ -53,7 +54,9 @@ def _check_festival_access(user: User, festival: Festival) -> None:
     if festival.series.organizer_id == user.pk:
         return
     if not FestivalCoAdmin.objects.filter(festival=festival, user=user).exists():
-        raise ValidationError({"festival": "You do not have access to this festival."})
+        raise ValidationError(
+            {"festival": _("You do not have access to this festival.")}
+        )
 
 
 def prior_accepted_counts(festival: Festival) -> dict[int, int]:
@@ -153,20 +156,20 @@ def apply_to_festival(
 ) -> Application:
     if festival.status != FestivalStatus.OPEN:
         raise ValidationError(
-            {"festival": "This festival is not open for applications."}
+            {"festival": _("This festival is not open for applications.")}
         )
     if festival.series.organizer_id == user.pk:
         raise ValidationError(
-            {"festival": "Organizers cannot apply to their own festival."}
+            {"festival": _("Organizers cannot apply to their own festival.")}
         )
     if not team_ids:
-        raise ValidationError({"teams": "At least one team must be selected."})
+        raise ValidationError({"teams": _("At least one team must be selected.")})
     valid_ids = set(
         FestivalTeam.objects.filter(festival=festival).values_list("pk", flat=True)
     )
     if set(team_ids) - valid_ids:
         raise ValidationError(
-            {"teams": "One or more selected teams do not belong to this festival."}
+            {"teams": _("One or more selected teams do not belong to this festival.")}
         )
     prior_accepted_count = (
         Application.objects.filter(
@@ -202,7 +205,7 @@ def apply_to_festival(
         )
     except IntegrityError:
         raise ValidationError(
-            {"festival": "You have already applied to this festival."}
+            {"festival": _("You have already applied to this festival.")}
         )
     _create_team_choices(application, team_ids)
     if answers is not None:
@@ -214,14 +217,18 @@ def update_answers(
     user: User, application: Application, answers: dict[int, str]
 ) -> list[FormAnswer]:
     if application.applicant_id != user.pk:
-        raise ValidationError({"application": "This is not your application."})
+        raise ValidationError({"application": _("This is not your application.")})
     if application.status != ApplicationStatus.PENDING:
         raise ValidationError(
-            {"application": "Answers can only be updated on pending applications."}
+            {"application": _("Answers can only be updated on pending applications.")}
         )
     if application.festival.status != FestivalStatus.OPEN:
         raise ValidationError(
-            {"application": "Answers can only be updated while the festival is open."}
+            {
+                "application": _(
+                    "Answers can only be updated while the festival is open."
+                )
+            }
         )
     _validate_and_save_answers(application, application.festival, answers)
     return list(
@@ -233,7 +240,7 @@ def get_application_detail(user, festival, application: Application) -> Applicat
     _check_festival_access(user, festival)
     if application.festival_id != festival.pk:
         raise ValidationError(
-            {"application": "Application not found in this festival."}
+            {"application": _("Application not found in this festival.")}
         )
     prior = list(
         Application.objects.filter(
@@ -252,10 +259,10 @@ def get_application_detail(user, festival, application: Application) -> Applicat
 
 def withdraw_application(user: User, application: Application) -> Application:
     if application.applicant_id != user.pk:
-        raise ValidationError({"application": "This is not your application."})
+        raise ValidationError({"application": _("This is not your application.")})
     if application.status != ApplicationStatus.PENDING:
         raise ValidationError(
-            {"application": "Only pending applications can be withdrawn."}
+            {"application": _("Only pending applications can be withdrawn.")}
         )
     application.status = ApplicationStatus.WITHDRAWN
     application.save(update_fields=["status"])
@@ -266,19 +273,23 @@ def review_application(
     user: User, application: Application, new_status: str
 ) -> Application:
     if application.festival.series.organizer_id != user.pk:
-        raise ValidationError({"application": "You do not own this festival."})
+        raise ValidationError({"application": _("You do not own this festival.")})
     if application.festival.status != FestivalStatus.REVIEWING:
         raise ValidationError(
             {
-                "application": "Applications can only be reviewed when the festival is in REVIEWING status."
+                "application": _(
+                    "Applications can only be reviewed when the festival is in REVIEWING status."
+                )
             }
         )
     if application.status != ApplicationStatus.PENDING:
         raise ValidationError(
-            {"application": "This application has already been reviewed."}
+            {"application": _("This application has already been reviewed.")}
         )
     if new_status not in (ApplicationStatus.ACCEPTED, ApplicationStatus.REJECTED):
-        raise ValidationError({"application": "Status must be ACCEPTED or REJECTED."})
+        raise ValidationError(
+            {"application": _("Status must be ACCEPTED or REJECTED.")}
+        )
     # Rejecting a banned applicant stays allowed — clearing the queue must not jam.
     if (
         new_status == ApplicationStatus.ACCEPTED

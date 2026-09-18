@@ -18,6 +18,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_save, pre_delete, pre_save
 from django.utils import timezone as dj_tz
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import Festival, FestivalStatus
 from crewlybase.apps.journal.models import JournalEntry
@@ -212,9 +213,9 @@ def _check_admin(user: User, festival: Festival) -> None:
     from crewlybase.apps.festivals.services import is_festival_admin
 
     if not is_festival_admin(user, festival):
-        raise ValidationError({"festival": "You are not an admin of this festival."})
+        raise ValidationError({"festival": _("You are not an admin of this festival.")})
     if festival.status == FestivalStatus.CLOSED:
-        raise ValidationError({"festival": "This festival is closed."})
+        raise ValidationError({"festival": _("This festival is closed.")})
 
 
 def _apply(entry: JournalEntry, side: str) -> None:
@@ -233,7 +234,7 @@ def undo(user: User, festival: Festival) -> JournalEntry:
         .first()
     )
     if entry is None:
-        raise ValidationError({"undo": "Nothing left to undo."})
+        raise ValidationError({"undo": _("Nothing left to undo.")})
     _check_admin(user, festival)
     with transaction.atomic():
         _apply(entry, "before")
@@ -249,7 +250,7 @@ def redo(user: User, festival: Festival) -> JournalEntry:
         .first()
     )
     if entry is None:
-        raise ValidationError({"redo": "Nothing to redo."})
+        raise ValidationError({"redo": _("Nothing to redo.")})
     _check_admin(user, festival)
     with transaction.atomic():
         _apply(entry, "after")

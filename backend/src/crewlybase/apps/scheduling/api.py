@@ -2,6 +2,7 @@ from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse
+from django.utils.translation import gettext_lazy as _
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -81,8 +82,8 @@ def _shift_or_404_admin(request, shift_id: int):
     return shift, None
 
 
-_FORBIDDEN = {"detail": "You do not have permission to access this festival."}
-_NOT_FOUND = {"detail": "Not Found"}
+_FORBIDDEN = {"detail": _("You do not have permission to access this festival.")}
+_NOT_FOUND = {"detail": _("Not Found")}
 
 
 @router.get(

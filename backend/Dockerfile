@@ -9,6 +9,7 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
 COPY src/ ./src/
+COPY locale/ ./locale/
 ENV PYTHONPATH=src
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000

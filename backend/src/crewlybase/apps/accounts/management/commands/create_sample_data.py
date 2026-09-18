@@ -475,15 +475,19 @@ class Command(BaseCommand):
 
         crew = []
         profile_rng = random.Random(1234)
-        for username, first, last, location, birth_date in [
-            *CREW_PROFILES,
-            *_extra_profiles(35, profile_rng),
-        ]:
+        for idx, (username, first, last, location, birth_date) in enumerate(
+            [
+                *CREW_PROFILES,
+                *_extra_profiles(35, profile_rng),
+            ]
+        ):
             email = f"{username}@example.com"
             user = _make_user(email, first, last)
             account = user.account
             account.location = location
             account.birth_date = datetime.date.fromisoformat(birth_date)
+            # Deterministic mix so both locales appear in sample data.
+            account.language = "fr" if idx % 2 else "en"
             account.save()
             crew.append(user)
 

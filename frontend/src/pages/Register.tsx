@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import 'altcha'
 import 'altcha/types/react'
 import 'altcha/altcha.css'
@@ -8,6 +9,7 @@ import { api, setToken, setUser } from '../lib/api'
 
 export default function Register() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -22,13 +24,13 @@ export default function Register() {
     let age = today.getFullYear() - bd.getFullYear()
     if (today.getMonth() < bd.getMonth() || (today.getMonth() === bd.getMonth() && today.getDate() < bd.getDate())) age--
     if (age < 18) {
-      setError('You must be at least 18 years old.')
+      setError(t('register.ageError'))
       setLoading(false)
       return
     }
     const altcha = form.get('altcha') as string
     if (!altcha) {
-      setError('Please wait for the anti-bot check to finish.')
+      setError(t('register.botWait'))
       setLoading(false)
       return
     }
@@ -51,7 +53,7 @@ export default function Register() {
       setUser(user)
       navigate('/dashboard')
     } catch (err: any) {
-      setError(err.detail ?? 'Registration failed')
+      setError(err.detail ?? t('register.failed'))
     } finally {
       setLoading(false)
     }
@@ -60,11 +62,11 @@ export default function Register() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-white px-4">
       <div className="w-full max-w-sm space-y-6">
-        <h1 className="text-3xl font-bold text-gray-900 text-center">Create account</h1>
+        <h1 className="text-3xl font-bold text-gray-900 text-center">{t('register.title')}</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex gap-3">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">First name</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.firstName')}</label>
               <input
                 name="first_name"
                 type="text"
@@ -74,7 +76,7 @@ export default function Register() {
               />
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Last name</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.lastName')}</label>
               <input
                 name="last_name"
                 type="text"
@@ -85,7 +87,7 @@ export default function Register() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.email')}</label>
             <input
               name="email"
               type="email"
@@ -96,7 +98,7 @@ export default function Register() {
           </div>
           <div className="flex gap-3">
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Date of birth</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.dob')}</label>
               <input
                 name="birth_date"
                 type="date"
@@ -105,19 +107,19 @@ export default function Register() {
               />
             </div>
             <div className="flex-1">
-              <label className="block text-sm font-medium text-gray-700 mb-1">City / region</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.cityRegion')}</label>
               <input
                 name="location"
                 type="text"
                 required
                 autoComplete="address-level2"
-                placeholder="e.g. Paris"
+                placeholder={t('register.cityPlaceholder')}
                 className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Password</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('register.password')}</label>
             <input
               name="password"
               type="password"
@@ -134,13 +136,13 @@ export default function Register() {
             disabled={loading}
             className="w-full rounded-xl bg-indigo-600 text-white font-medium py-3 hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
-            {loading ? 'Creating account…' : 'Sign up'}
+            {loading ? t('register.submitting') : t('common.signUp')}
           </button>
         </form>
         <p className="text-center text-sm text-gray-500">
-          Already have an account?{' '}
+          {t('register.haveAccount')}{' '}
           <Link to="/login" className="text-indigo-600 hover:underline">
-            Log in
+            {t('common.logIn')}
           </Link>
         </p>
       </div>

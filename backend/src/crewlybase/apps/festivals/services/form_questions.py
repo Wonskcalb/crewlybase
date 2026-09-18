@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import Festival, FormQuestion
 from crewlybase.apps.festivals.services.core import is_festival_admin
@@ -8,7 +9,7 @@ from crewlybase.apps.journal.services import journal
 
 def _check_admin(user: User, festival: Festival) -> None:
     if not is_festival_admin(user, festival):
-        raise ValidationError({"festival": "You are not an admin of this festival."})
+        raise ValidationError({"festival": _("You are not an admin of this festival.")})
 
 
 def list_questions(festival: Festival):
@@ -72,7 +73,7 @@ def reorder_questions(
     questions = {q.pk: q for q in FormQuestion.objects.filter(festival=festival)}
     if set(ordered_ids) != set(questions):
         raise ValidationError(
-            {"ids": "Provided IDs do not match this festival's questions."}
+            {"ids": _("Provided IDs do not match this festival's questions.")}
         )
     with journal(user, "Reordered questions", festival=festival):
         # save() per row rather than a queryset update(): update() emits no
@@ -90,9 +91,13 @@ def copy_questions_from_previous_edition(
     _check_admin(user, festival)
     existing = FormQuestion.objects.filter(festival=festival)
     if existing.exists() and not overwrite:
+        # Distinct key so the API can answer 409 — the frontend treats that as
+        # "prompt to replace", not a plain validation failure.
         raise ValidationError(
             {
-                "festival": "This festival already has questions. Pass overwrite=true to replace them."
+                "conflict": _(
+                    "This festival already has questions. Pass overwrite=true to replace them."
+                )
             }
         )
     previous = (
@@ -105,13 +110,15 @@ def copy_questions_from_previous_edition(
         .first()
     )
     if previous is None:
-        raise ValidationError({"festival": "No previous edition found in this series."})
+        raise ValidationError(
+            {"festival": _("No previous edition found in this series.")}
+        )
     source_questions = list(
         FormQuestion.objects.filter(festival=previous).order_by("order")
     )
     if not source_questions:
         raise ValidationError(
-            {"festival": "The previous edition has no questions to copy."}
+            {"festival": _("The previous edition has no questions to copy.")}
         )
     label = f"Copied {len(source_questions)} questions from {previous.name}"
     with journal(user, label, festival=festival):

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import type { Assignable, AutoAssignPlan, Festival, FestivalTeam, Shift } from '../../lib/api'
 import ConfirmModal from '../../components/ConfirmModal'
@@ -7,7 +8,7 @@ import ShiftPanel, { emptyForm, type ShiftForm } from './ShiftPanel'
 import {
   FILL_BADGE,
   FILL_BORDER,
-  FILL_LABEL,
+  fillLabel,
   type Fill,
   daysBetween,
   fillLevel,
@@ -31,6 +32,7 @@ function OpsWindowEditor({ festival, onChange }: {
   festival: Festival
   onChange: (f: Festival) => void
 }) {
+  const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const [start, setStart] = useState(festival.ops_start_date ?? festival.start_date)
   const [end, setEnd] = useState(festival.ops_end_date ?? festival.end_date)
@@ -47,7 +49,7 @@ function OpsWindowEditor({ festival, onChange }: {
       setStart(w.window_start); setEnd(w.window_end)
       setEditing(false)
     } catch (err: any) {
-      setError(err?.detail ?? 'Failed to save window')
+      setError(err?.detail ?? t('schedule.ops.errSave'))
     } finally {
       setSaving(false)
     }
@@ -59,14 +61,14 @@ function OpsWindowEditor({ festival, onChange }: {
     return (
       <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-gray-500">Working window</p>
+          <p className="text-xs text-gray-500">{t('schedule.ops.title')}</p>
           <p className="text-sm font-medium text-gray-900">
             {formatDay(festival.ops_start_date ?? festival.start_date)} → {formatDay(festival.ops_end_date ?? festival.end_date)}
           </p>
-          {!custom && <p className="text-xs text-gray-400 mt-0.5">Same as the festival dates. Widen it for build-up / tear-down.</p>}
+          {!custom && <p className="text-xs text-gray-400 mt-0.5">{t('schedule.ops.sameAsFestival')}</p>}
         </div>
         <button onClick={() => setEditing(true)} className="text-sm text-indigo-600 hover:text-indigo-800 font-medium shrink-0">
-          Edit
+          {t('common.edit')}
         </button>
       </div>
     )
@@ -74,28 +76,28 @@ function OpsWindowEditor({ festival, onChange }: {
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
-      <p className="text-xs text-gray-500">Working window — covers build-up and tear-down, not just the public dates.</p>
+      <p className="text-xs text-gray-500">{t('schedule.ops.editHint')}</p>
       <div className="flex flex-wrap gap-3">
         <label className="flex-1 min-w-32">
-          <span className="text-xs text-gray-500">From</span>
+          <span className="text-xs text-gray-500">{t('schedule.ops.from')}</span>
           <input type="date" value={start} onChange={e => setStart(e.target.value)} className={`${field} w-full`} />
         </label>
         <label className="flex-1 min-w-32">
-          <span className="text-xs text-gray-500">To</span>
+          <span className="text-xs text-gray-500">{t('schedule.ops.to')}</span>
           <input type="date" value={end} onChange={e => setEnd(e.target.value)} className={`${field} w-full`} />
         </label>
       </div>
       {error && <p className="text-xs text-red-600">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button onClick={() => save(start, end)} disabled={saving} className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-          {saving ? '…' : 'Save'}
+          {saving ? '…' : t('common.save')}
         </button>
         <button onClick={() => setEditing(false)} disabled={saving} className="rounded-xl border border-gray-300 text-gray-700 px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors">
-          Cancel
+          {t('common.cancel')}
         </button>
         {custom && (
           <button onClick={() => save(null, null)} disabled={saving} className="rounded-xl text-gray-500 px-3 py-2 text-sm hover:text-gray-700 transition-colors">
-            Reset to festival dates
+            {t('schedule.ops.reset')}
           </button>
         )}
       </div>
@@ -130,6 +132,7 @@ function AutoAssignPanel({ festivalId, onApplied }: {
   festivalId: number
   onApplied: () => void
 }) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState<AutoAssignPlan | null>(null)
   const [previewing, setPreviewing] = useState(false)
@@ -141,7 +144,7 @@ function AutoAssignPanel({ festivalId, onApplied }: {
     try {
       setPlan(await api.autoAssignPreview(festivalId))
     } catch (e: any) {
-      setError(e?.detail ?? 'Preview failed')
+      setError(e?.detail ?? t('schedule.auto.errPreview'))
     } finally {
       setPreviewing(false)
     }
@@ -156,10 +159,10 @@ function AutoAssignPanel({ festivalId, onApplied }: {
       onApplied()
     } catch (e: any) {
       if (e?.status === 409) {
-        setError('Schedule changed since preview — re-run preview first.')
+        setError(t('schedule.auto.errStale'))
         setPlan(null)
       } else {
-        setError(e?.detail ?? 'Apply failed')
+        setError(e?.detail ?? t('schedule.auto.errApply'))
       }
     } finally {
       setApplying(false)
@@ -172,7 +175,7 @@ function AutoAssignPanel({ festivalId, onApplied }: {
         onClick={() => setOpen(true)}
         className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors"
       >
-        Auto-assign
+        {t('schedule.auto.title')}
       </button>
     )
   }
@@ -180,24 +183,24 @@ function AutoAssignPanel({ festivalId, onApplied }: {
   return (
     <div className="bg-white border border-indigo-200 rounded-xl p-4 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-gray-900">Auto-assign</p>
-        <button onClick={() => { setOpen(false); setPlan(null); setError('') }} className="text-gray-400 hover:text-gray-600 text-xs">✕ Close</button>
+        <p className="text-sm font-semibold text-gray-900">{t('schedule.auto.title')}</p>
+        <button onClick={() => { setOpen(false); setPlan(null); setError('') }} className="text-gray-400 hover:text-gray-600 text-xs">✕ {t('schedule.auto.close')}</button>
       </div>
 
       {error && <p className="text-xs text-red-600">{error}</p>}
 
       {!plan && (
         <p className="text-xs text-gray-500">
-          Runs a scarcity-first solver over all unfilled seats. Previews the plan before writing anything.
+          {t('schedule.auto.intro')}
         </p>
       )}
 
       {plan && (
         <div className="space-y-2">
           <div className="flex gap-4 text-sm">
-            <span><span className="font-semibold text-green-700">{plan.filled}</span> filled</span>
-            <span><span className="font-semibold text-red-600">{plan.unfilled}</span> unfilled</span>
-            <span className="text-gray-400">of {plan.seats} open seats</span>
+            <span><span className="font-semibold text-green-700">{plan.filled}</span> {t('schedule.auto.filled')}</span>
+            <span><span className="font-semibold text-red-600">{plan.unfilled}</span> {t('schedule.auto.unfilled')}</span>
+            <span className="text-gray-400">{t('schedule.auto.ofSeats', { count: plan.seats })}</span>
           </div>
 
           {plan.warnings.length > 0 && (
@@ -211,12 +214,12 @@ function AutoAssignPanel({ festivalId, onApplied }: {
           {plan.unfilled_seats.length > 0 && (
             <details className="text-xs text-gray-600">
               <summary className="cursor-pointer hover:text-gray-900 font-medium">
-                {plan.unfilled_seats.length} unfilled shift{plan.unfilled_seats.length === 1 ? '' : 's'}
+                {t('schedule.auto.unfilledShifts', { count: plan.unfilled_seats.length })}
               </summary>
               <ul className="mt-1 space-y-0.5 pl-2">
                 {plan.unfilled_seats.map(u => (
                   <li key={u.shift_id}>
-                    Shift {u.shift_id}: {u.seats_missing} missing —{' '}
+                    {t('schedule.auto.seatMissing', { id: u.shift_id, missing: u.seats_missing })}{' '}
                     {Object.entries(u.blocked).map(([code, n]) => `${n}×${code}`).join(', ')}
                   </li>
                 ))}
@@ -225,11 +228,11 @@ function AutoAssignPanel({ festivalId, onApplied }: {
           )}
 
           {plan.repairs.length > 0 && (
-            <p className="text-xs text-gray-500">{plan.repairs.length} repair{plan.repairs.length === 1 ? '' : 's'} via ejection chain</p>
+            <p className="text-xs text-gray-500">{t('schedule.auto.repairs', { count: plan.repairs.length })}</p>
           )}
 
           <p className="text-xs text-gray-400">
-            Fairness: avg {plan.fairness.mean_hours}h · p90 {plan.fairness.p90_hours}h
+            {t('schedule.auto.fairness', { mean: plan.fairness.mean_hours, p90: plan.fairness.p90_hours })}
           </p>
         </div>
       )}
@@ -240,7 +243,7 @@ function AutoAssignPanel({ festivalId, onApplied }: {
           disabled={previewing || applying}
           className="rounded-xl border border-indigo-300 text-indigo-700 px-3 py-1.5 text-sm font-medium hover:bg-indigo-50 transition-colors disabled:opacity-50"
         >
-          {previewing ? 'Computing…' : plan ? 'Re-preview' : 'Preview'}
+          {previewing ? t('schedule.auto.computing') : plan ? t('schedule.auto.rePreview') : t('schedule.auto.preview')}
         </button>
         {plan && (
           <button
@@ -248,7 +251,7 @@ function AutoAssignPanel({ festivalId, onApplied }: {
             disabled={applying}
             className="rounded-xl bg-indigo-600 text-white px-3 py-1.5 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
-            {applying ? 'Applying…' : `Apply (${plan.filled} assignments)`}
+            {applying ? t('schedule.auto.applying') : t('schedule.auto.apply', { count: plan.filled })}
           </button>
         )}
       </div>
@@ -266,6 +269,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   isAdmin: boolean
   onFestivalChange: (f: Festival) => void
 }) {
+  const { t } = useTranslation()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [assignable, setAssignable] = useState<Assignable[]>([])
   const [loading, setLoading] = useState(true)
@@ -360,7 +364,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
     setCollapsed(next)
   }
 
-  if (loading) return <p className="text-sm text-gray-400">Loading schedule…</p>
+  if (loading) return <p className="text-sm text-gray-400">{t('schedule.loading')}</p>
 
   return (
     <div className="flex gap-6 items-start">
@@ -379,8 +383,8 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
 
         <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-gray-700">
-            <span className="font-semibold text-gray-900">{totals.filled}/{totals.slots}</span> slots filled
-            {totals.short > 0 && <span className="text-red-600"> · {totals.short} shift{totals.short === 1 ? '' : 's'} short</span>}
+            <span className="font-semibold text-gray-900">{totals.filled}/{totals.slots}</span> {t('schedule.slotsFilled')}
+            {totals.short > 0 && <span className="text-red-600"> · {t('schedule.short', { count: totals.short })}</span>}
           </p>
           <div className="flex items-center gap-2">
             {isAdmin && (
@@ -388,7 +392,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                 onClick={() => setClearConfirm(true)}
                 className="text-xs text-red-500 hover:text-red-700 transition-colors"
               >
-                Clear assignments
+                {t('schedule.clearAssignments')}
               </button>
             )}
             <div className="flex gap-1 bg-gray-100 rounded-full p-0.5">
@@ -396,11 +400,11 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                 <button
                   key={v}
                   onClick={() => setView(v)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium capitalize transition-colors ${
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                     view === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
                   }`}
                 >
-                  {v}
+                  {t(`schedule.view.${v}`)}
                 </button>
               ))}
             </div>
@@ -410,17 +414,17 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
         <div className="flex flex-wrap gap-2">
           {teams.length > 0 && (
             <>
-              <Pill active={teamFilter === null} onClick={() => setTeamFilter(null)}>All teams</Pill>
+              <Pill active={teamFilter === null} onClick={() => setTeamFilter(null)}>{t('schedule.allTeams')}</Pill>
               {teams.map(t => (
                 <Pill key={t.id} active={teamFilter === t.id} onClick={() => setTeamFilter(t.id)}>{t.name}</Pill>
               ))}
             </>
           )}
           <span className="w-px bg-gray-200 mx-1" />
-          <Pill active={fillFilter === null} onClick={() => setFillFilter(null)}>Any fill</Pill>
+          <Pill active={fillFilter === null} onClick={() => setFillFilter(null)}>{t('schedule.anyFill')}</Pill>
           {(['empty', 'partial', 'full'] as Fill[]).map(f => (
             <Pill key={f} tone={f} active={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
-              {FILL_LABEL[f]}
+              {fillLabel(f)}
             </Pill>
           ))}
         </div>
@@ -430,7 +434,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
             onClick={() => setHighlighted(null)}
             className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
           >
-            Clear volunteer highlight
+            {t('schedule.clearHighlight')}
           </button>
         )}
 
@@ -476,16 +480,16 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                       <span className="text-sm font-medium text-gray-900">{formatDay(day)}</span>
                       {outsidePublic && (
                         <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">
-                          off-festival
+                          {t('schedule.offFestival')}
                         </span>
                       )}
-                      <span className="text-xs text-gray-400">{dayShifts.length || 'no'} shift{dayShifts.length === 1 ? '' : 's'}</span>
+                      <span className="text-xs text-gray-400">{t('schedule.dayShifts', { count: dayShifts.length })}</span>
                     </button>
                     {isAdmin && (
                       <button
                         onClick={() => startCreate(day)}
                         className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 text-lg leading-none hover:bg-indigo-100 transition-colors shrink-0"
-                        title="Add a shift"
+                        title={t('schedule.addShift')}
                       >
                         +
                       </button>
@@ -496,7 +500,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                     <div className="border-t border-gray-100 bg-amber-50 px-4 py-2 space-y-0.5">
                       {gaps.map((g, i) => (
                         <p key={i} className="text-xs text-amber-800">
-                          <span className="font-medium">{g.teamName}</span> uncovered {formatTime(g.start)} → {formatTime(g.end)}
+                          <span className="font-medium">{g.teamName}</span> {t('schedule.uncovered', { from: formatTime(g.start), to: formatTime(g.end) })}
                         </p>
                       ))}
                     </div>
@@ -563,9 +567,9 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
 
       {deleting && (
         <ConfirmModal
-          title="Delete shift"
-          message={`Delete "${shiftLabel(deleting)}" on ${formatDay(toISODate(new Date(deleting.start)))}?`}
-          confirmLabel="Delete"
+          title={t('schedule.deleteTitle')}
+          message={t('schedule.deleteMsg', { label: shiftLabel(deleting), day: formatDay(toISODate(new Date(deleting.start))) })}
+          confirmLabel={t('common.delete')}
           onConfirm={async () => {
             await api.deleteShift(deleting.id)
             setShifts(shifts.filter(s => s.id !== deleting.id))
@@ -578,9 +582,9 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
 
       {clearConfirm && (
         <ConfirmModal
-          title="Clear all assignments"
-          message="This will remove every assignment from all visible shifts. The action is reversible via Undo."
-          confirmLabel="Clear assignments"
+          title={t('schedule.clearTitle')}
+          message={t('schedule.clearMsg')}
+          confirmLabel={t('schedule.clearAssignments')}
           onConfirm={async () => {
             await api.clearAssignments(festival.id)
             const [s, a] = await Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])

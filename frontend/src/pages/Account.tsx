@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { api, clearToken, getUser, setUser } from '../lib/api'
 import type { User } from '../lib/api'
+import { setLanguage } from '../i18n/setLanguage'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -33,11 +35,12 @@ function SectionCard({ title, children }: { title: string; children: React.React
   )
 }
 
-function SaveButton({ loading, label = 'Save changes' }: { loading: boolean; label?: string }) {
+function SaveButton({ loading, label }: { loading: boolean; label: string }) {
+  const { t } = useTranslation()
   return (
     <button type="submit" disabled={loading}
       className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-      {loading ? 'Saving…' : label}
+      {loading ? t('account.saving') : label}
     </button>
   )
 }
@@ -64,6 +67,7 @@ function ageFromDateString(dateStr: string): number {
 // ── Profile section ───────────────────────────────────────────────────────────
 
 function ProfileSection({ user, onUpdated }: { user: User; onUpdated: (u: User) => void }) {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -74,7 +78,7 @@ function ProfileSection({ user, onUpdated }: { user: User; onUpdated: (u: User) 
     const form = new FormData(e.currentTarget)
     const birth_date = form.get('birth_date') as string
     if (ageFromDateString(birth_date) < 18) {
-      setError('You must be at least 18 years old.')
+      setError(t('account.ageError'))
       return
     }
     setLoading(true)
@@ -87,28 +91,72 @@ function ProfileSection({ user, onUpdated }: { user: User; onUpdated: (u: User) 
       })
       setUser(updated)
       onUpdated(updated)
-      setSuccess('Profile updated.')
+      setSuccess(t('account.profile.updated'))
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to save.')
+      setError(err.detail ?? t('account.saveFailed'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <SectionCard title="Profile">
+    <SectionCard title={t('account.profile.title')}>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex gap-3">
-          <Field label="First name" name="first_name" defaultValue={user.first_name} required autoComplete="given-name" className="flex-1" />
-          <Field label="Last name"  name="last_name"  defaultValue={user.last_name}  required autoComplete="family-name" className="flex-1" />
+          <Field label={t('account.firstName')} name="first_name" defaultValue={user.first_name} required autoComplete="given-name" className="flex-1" />
+          <Field label={t('account.lastName')}  name="last_name"  defaultValue={user.last_name}  required autoComplete="family-name" className="flex-1" />
         </div>
         <div className="flex gap-3">
-          <Field label="Date of birth" name="birth_date" type="date" defaultValue={user.birth_date ?? ''} required className="flex-1" />
-          <Field label="City / region" name="location" defaultValue={user.location} required placeholder="e.g. Paris" autoComplete="address-level2" className="flex-1" />
+          <Field label={t('account.dob')} name="birth_date" type="date" defaultValue={user.birth_date ?? ''} required className="flex-1" />
+          <Field label={t('account.cityRegion')} name="location" defaultValue={user.location} required placeholder={t('account.cityPlaceholder')} autoComplete="address-level2" className="flex-1" />
         </div>
         <Feedback error={error} success={success} />
-        <SaveButton loading={loading} />
+        <SaveButton loading={loading} label={t('account.save')} />
       </form>
+    </SectionCard>
+  )
+}
+
+// ── Language section ──────────────────────────────────────────────────────────
+
+function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User) => void }) {
+  const { t } = useTranslation()
+  const [saving, setSaving] = useState(false)
+  const [success, setSuccess] = useState('')
+
+  async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
+    const language = e.target.value
+    setLanguage(language) // flips the UI immediately (and Accept-Language for the call below)
+    setSaving(true); setSuccess('')
+    try {
+      const updated = await api.updateMe({
+        first_name: user.first_name,
+        last_name: user.last_name,
+        birth_date: user.birth_date ?? '',
+        location: user.location,
+        language,
+      })
+      setUser(updated)
+      onUpdated(updated)
+      setSuccess(t('account.language.updated'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <SectionCard title={t('account.language.title')}>
+      <label className="block text-sm font-medium text-gray-700 mb-1">{t('account.language.label')}</label>
+      <select
+        value={user.language}
+        onChange={handleChange}
+        disabled={saving}
+        className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+      >
+        <option value="en">English</option>
+        <option value="fr">Français</option>
+      </select>
+      {success && <p className="text-sm text-green-600">{success}</p>}
     </SectionCard>
   )
 }
@@ -116,6 +164,7 @@ function ProfileSection({ user, onUpdated }: { user: User; onUpdated: (u: User) 
 // ── Email section ─────────────────────────────────────────────────────────────
 
 function EmailSection({ user, onUpdated }: { user: User; onUpdated: (u: User) => void }) {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -132,23 +181,23 @@ function EmailSection({ user, onUpdated }: { user: User; onUpdated: (u: User) =>
       })
       setUser(updated)
       onUpdated(updated)
-      setSuccess('Email updated.')
+      setSuccess(t('account.email.updated'))
       e.currentTarget.reset()
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to update email.')
+      setError(err.detail ?? t('account.email.failed'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <SectionCard title="Email address">
-      <p className="text-sm text-gray-500">Current: <span className="font-medium text-gray-800">{user.email}</span></p>
+    <SectionCard title={t('account.email.title')}>
+      <p className="text-sm text-gray-500">{t('account.email.current')} <span className="font-medium text-gray-800">{user.email}</span></p>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="New email" name="email" type="email" required autoComplete="email" />
-        <Field label="Current password" name="current_password" type="password" required autoComplete="current-password" />
+        <Field label={t('account.email.new')} name="email" type="email" required autoComplete="email" />
+        <Field label={t('account.email.currentPassword')} name="current_password" type="password" required autoComplete="current-password" />
         <Feedback error={error} success={success} />
-        <SaveButton loading={loading} label="Update email" />
+        <SaveButton loading={loading} label={t('account.email.submit')} />
       </form>
     </SectionCard>
   )
@@ -157,6 +206,7 @@ function EmailSection({ user, onUpdated }: { user: User; onUpdated: (u: User) =>
 // ── Password section ──────────────────────────────────────────────────────────
 
 function PasswordSection() {
+  const { t } = useTranslation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -168,7 +218,7 @@ function PasswordSection() {
     const newPassword = form.get('new_password') as string
     const confirm = form.get('confirm_password') as string
     if (newPassword !== confirm) {
-      setError('New passwords do not match.')
+      setError(t('account.password.mismatch'))
       return
     }
     setLoading(true)
@@ -177,23 +227,23 @@ function PasswordSection() {
         current_password: form.get('current_password') as string,
         new_password: newPassword,
       })
-      setSuccess('Password updated.')
+      setSuccess(t('account.password.updated'))
       e.currentTarget.reset()
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to update password.')
+      setError(err.detail ?? t('account.password.failed'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <SectionCard title="Password">
+    <SectionCard title={t('account.password.title')}>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <Field label="Current password" name="current_password" type="password" required autoComplete="current-password" />
-        <Field label="New password"     name="new_password"     type="password" required autoComplete="new-password" />
-        <Field label="Confirm new password" name="confirm_password" type="password" required autoComplete="new-password" />
+        <Field label={t('account.password.current')} name="current_password" type="password" required autoComplete="current-password" />
+        <Field label={t('account.password.new')}     name="new_password"     type="password" required autoComplete="new-password" />
+        <Field label={t('account.password.confirm')} name="confirm_password" type="password" required autoComplete="new-password" />
         <Feedback error={error} success={success} />
-        <SaveButton loading={loading} label="Update password" />
+        <SaveButton loading={loading} label={t('account.password.submit')} />
       </form>
     </SectionCard>
   )
@@ -203,6 +253,7 @@ function PasswordSection() {
 
 export default function Account() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const [user, setLocalUser] = useState<User | null>(getUser())
 
   useEffect(() => {
@@ -226,18 +277,19 @@ export default function Account() {
       <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
-            ← Dashboard
+            ← {t('account.backToDashboard')}
           </Link>
           <span className="text-gray-300">/</span>
-          <span className="text-sm font-semibold text-gray-900">My account</span>
+          <span className="text-sm font-semibold text-gray-900">{t('account.title')}</span>
         </div>
         <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-gray-800 transition-colors">
-          Log out
+          {t('common.logOut')}
         </button>
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-8 space-y-5">
         <ProfileSection  user={user} onUpdated={handleUpdated} />
+        <LanguageSection user={user} onUpdated={handleUpdated} />
         <EmailSection    user={user} onUpdated={handleUpdated} />
         <PasswordSection />
       </main>

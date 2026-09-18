@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -42,7 +43,7 @@ def withdraw(request, application_id: int):
         Application.objects.filter(pk=application_id).select_related("festival").first()
     )
     if application is None:
-        return 404, {"detail": "Application not found."}
+        return 404, {"detail": _("Application not found.")}
     try:
         return 200, withdraw_application(request.auth, application)
     except ValidationError as e:
@@ -63,7 +64,7 @@ def update_application_answers(request, application_id: int, payload: UpdateAnsw
         .first()
     )
     if application is None:
-        return 404, {"detail": "Application not found."}
+        return 404, {"detail": _("Application not found.")}
     try:
         result = update_answers(request.auth, application, payload.answers)
         return 200, result
@@ -81,7 +82,7 @@ def update_application_answers(request, application_id: int, payload: UpdateAnsw
 def apply(request, festival_id: int, payload: ApplicationIn):
     festival = Festival.objects.filter(pk=festival_id).select_related("series").first()
     if festival is None:
-        return 404, {"detail": "Festival not found."}
+        return 404, {"detail": _("Festival not found.")}
     try:
         application = apply_to_festival(
             request.auth,

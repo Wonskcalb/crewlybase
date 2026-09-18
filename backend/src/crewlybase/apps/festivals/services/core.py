@@ -6,6 +6,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Prefetch
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import (
     Festival,
@@ -41,7 +42,9 @@ def _generate_code() -> str:
 
 def _validate_dates(start_date: date, end_date: date) -> None:
     if end_date < start_date:
-        raise ValidationError({"end_date": "end_date must be on or after start_date."})
+        raise ValidationError(
+            {"end_date": _("end_date must be on or after start_date.")}
+        )
 
 
 def is_festival_admin(user: User, festival: Festival) -> bool:
@@ -54,7 +57,9 @@ def _check_name_not_taken(name: str, organizer: User) -> None:
     if FestivalSeries.objects.filter(name=name).exclude(organizer=organizer).exists():
         raise ValidationError(
             {
-                "name": "A festival with this name already exists under a different organizer."
+                "name": _(
+                    "A festival with this name already exists under a different organizer."
+                )
             }
         )
 
@@ -98,7 +103,7 @@ def create_festival_edition(
 ) -> Festival:
     series = FestivalSeries.objects.filter(pk=series_id, organizer=organizer).first()
     if series is None:
-        raise ValidationError({"series": "Series not found or you do not own it."})
+        raise ValidationError({"series": _("Series not found or you do not own it.")})
     _validate_dates(start_date, end_date)
     with transaction.atomic():
         festival = Festival.objects.create(
@@ -169,7 +174,7 @@ def update_festival(
 ) -> Festival:
     if festival.status != FestivalStatus.DRAFT:
         raise ValidationError(
-            {"status": "Festival can only be edited in DRAFT status."}
+            {"status": _("Festival can only be edited in DRAFT status.")}
         )
     _validate_dates(start_date, end_date)
     with journal(user, "Edited the festival details", festival=festival):
@@ -203,7 +208,7 @@ def transition_festival(festival: Festival, new_status: str) -> Festival:
         and not FestivalTeam.objects.filter(festival=festival).exists()
     ):
         raise ValidationError(
-            {"teams": "A festival must have at least one team before opening."}
+            {"teams": _("A festival must have at least one team before opening.")}
         )
     festival.status = new_status
     festival.save(update_fields=["status"])
@@ -224,9 +229,9 @@ def set_ops_window(
 ) -> Festival:
     """Widen (or reset) the window volunteers actually work — build-up, tear-down."""
     if not is_festival_admin(user, festival):
-        raise ValidationError({"festival": "You are not an admin of this festival."})
+        raise ValidationError({"festival": _("You are not an admin of this festival.")})
     if festival.status == FestivalStatus.CLOSED:
-        raise ValidationError({"festival": "This festival is closed."})
+        raise ValidationError({"festival": _("This festival is closed.")})
     if ops_start_date and ops_end_date and ops_end_date < ops_start_date:
         raise ValidationError(
             {"ops_end_date": "ops_end_date must be on or after ops_start_date."}

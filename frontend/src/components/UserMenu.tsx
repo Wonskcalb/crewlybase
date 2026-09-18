@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useTranslation } from 'react-i18next'
 import { api, clearToken, getUser } from '../lib/api'
 
 export default function UserMenu() {
   const navigate = useNavigate()
+  const { t } = useTranslation()
   const user = getUser()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -40,16 +42,16 @@ export default function UserMenu() {
         <div className="absolute right-0 mt-1 w-44 bg-white border border-gray-200 rounded-xl shadow-lg py-1 z-50">
           <Link to="/account" onClick={() => setOpen(false)}
             className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
-            My account
+            {t('menu.myAccount')}
           </Link>
           <Link to="/join-admin" onClick={() => setOpen(false)}
             className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
-            Join a festival
+            {t('menu.joinFestival')}
           </Link>
           <div className="border-t border-gray-100 my-1" />
           <button onClick={handleLogout}
             className="w-full text-left flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors">
-            Log out
+            {t('menu.logOut')}
           </button>
         </div>
       )}

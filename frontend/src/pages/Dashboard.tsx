@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Trans, useTranslation } from 'react-i18next'
 
+import i18n from '../i18n'
 import { api } from '../lib/api'
 import ConfirmModal from '../components/ConfirmModal'
 import UserMenu from '../components/UserMenu'
@@ -26,7 +28,10 @@ type MyApplication = {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const fmt = (d: string) =>
-  new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(d).toLocaleDateString(i18n.language, { day: 'numeric', month: 'short', year: 'numeric' })
+
+// Backend status/enum codes → translation keys under dashboard.*
+const statusLabel = (code: string) => i18n.t(`dashboard.status.${code}`, code)
 
 const STATUS_STYLES: Record<string, string> = {
   DRAFT: 'bg-gray-100 text-gray-600',
@@ -35,12 +40,8 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 const NEXT_STATUS: Record<string, string> = { DRAFT: 'OPEN', OPEN: 'REVIEWING', REVIEWING: 'CLOSED' }
-const NEXT_LABEL: Record<string, string> = { DRAFT: 'Open registration', OPEN: 'Close registration', REVIEWING: 'Finalize & close' }
-const TRANSITION_CONFIRM: Record<string, string> = {
-  DRAFT:     'This will open registration. Volunteers will be able to apply.',
-  OPEN:      'This will close registration. No new applications will be accepted.',
-  REVIEWING: 'This will finalize the festival. This action cannot be undone.',
-}
+const nextLabel = (status: string) => i18n.t(`dashboard.next.${status}`)
+const transitionConfirm = (status: string) => i18n.t(`dashboard.transitionConfirm.${status}`)
 
 // ── Shared card shell ─────────────────────────────────────────────────────────
 
@@ -53,11 +54,12 @@ function Card({ children }: { children: React.ReactNode }) {
 type Tab = 'discover' | 'applications' | 'schedule' | 'organizer'
 
 function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void }) {
+  const { t } = useTranslation()
   const tabs: { id: Tab; label: string }[] = [
-    { id: 'discover', label: 'Discover' },
-    { id: 'applications', label: 'My applications' },
-    { id: 'schedule', label: 'My schedule' },
-    { id: 'organizer', label: 'My festivals' },
+    { id: 'discover', label: t('dashboard.tabs.discover') },
+    { id: 'applications', label: t('dashboard.tabs.applications') },
+    { id: 'schedule', label: t('dashboard.tabs.schedule') },
+    { id: 'organizer', label: t('dashboard.tabs.organizer') },
   ]
   return (
     <div className="flex border-b border-gray-200 mb-6">
@@ -97,6 +99,7 @@ function Field({ label, name, type = 'text', required, className = '', defaultVa
 function CreateFestivalModal({ onClose, onCreated }: {
   onClose: () => void; onCreated: (f: Festival) => void
 }) {
+  const { t } = useTranslation()
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const backdropRef = useRef<HTMLDivElement>(null)
@@ -116,7 +119,7 @@ function CreateFestivalModal({ onClose, onCreated }: {
       })
       onCreated(festival)
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to create festival')
+      setError(err.detail ?? t('dashboard.createFestival.err'))
       setLoading(false)
     }
   }
@@ -128,16 +131,16 @@ function CreateFestivalModal({ onClose, onCreated }: {
       onClick={e => { if (e.target === backdropRef.current) onClose() }}
     >
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
-        <h2 className="text-xl font-bold text-gray-900">New festival</h2>
+        <h2 className="text-xl font-bold text-gray-900">{t('dashboard.createFestival.title')}</h2>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Name" name="name" required />
-          <Field label="Location" name="location" required />
+          <Field label={t('dashboard.fields.name')} name="name" required />
+          <Field label={t('dashboard.fields.location')} name="location" required />
           <div className="flex gap-3">
-            <Field label="Start date" name="start_date" type="date" required className="flex-1" />
-            <Field label="End date" name="end_date" type="date" required className="flex-1" />
+            <Field label={t('dashboard.fields.startDate')} name="start_date" type="date" required className="flex-1" />
+            <Field label={t('dashboard.fields.endDate')} name="end_date" type="date" required className="flex-1" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('dashboard.fields.description')}</label>
             <textarea
               name="description" required rows={3}
               className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
@@ -147,11 +150,11 @@ function CreateFestivalModal({ onClose, onCreated }: {
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose}
               className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-3 text-sm font-medium hover:bg-gray-50 transition-colors">
-              Cancel
+              {t('common.cancel')}
             </button>
             <button type="submit" disabled={loading}
               className="flex-1 rounded-xl bg-indigo-600 text-white py-3 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-              {loading ? 'Creating…' : 'Create'}
+              {loading ? t('dashboard.creating') : t('dashboard.create')}
             </button>
           </div>
         </form>
@@ -168,6 +171,7 @@ function QuestionField({ question, value, onChange }: {
   onChange: (v: string) => void
 }) {
   if (question.type === 'yes_no') {
+    // Value stays the canonical "Yes"/"No" the backend expects; only the label is localized.
     return (
       <div className="flex gap-3">
         {['Yes', 'No'].map(opt => (
@@ -176,7 +180,7 @@ function QuestionField({ question, value, onChange }: {
               value === opt ? 'border-indigo-500 bg-indigo-50 text-indigo-800' : 'border-gray-200 text-gray-600 hover:border-gray-300'
             }`}
           >
-            {opt}
+            {i18n.t(opt === 'Yes' ? 'common.yes' : 'common.no')}
           </button>
         ))}
       </div>
@@ -257,13 +261,14 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
   const [answers, setAnswers] = useState<Record<number, string>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const { t } = useTranslation()
 
   useEffect(() => {
     api.getFestivalForm(festivalId)
       .then(data => { setTeams(data.teams); setQuestions(data.questions) })
-      .catch(() => setError('Failed to load festival details.'))
+      .catch(() => setError(t('dashboard.apply.errLoad')))
       .finally(() => setLoading(false))
-  }, [festivalId])
+  }, [festivalId, t])
 
   function toggleTeam(id: number) {
     setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
@@ -271,15 +276,15 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (selectedIds.length === 0) { setError('Select at least one team.'); return }
+    if (selectedIds.length === 0) { setError(t('dashboard.apply.errNoTeam')); return }
     const missing = questions.filter(q => q.required && !answers[q.id]?.trim())
-    if (missing.length > 0) { setError(`Please answer: ${missing.map(q => q.text).join(', ')}`); return }
+    if (missing.length > 0) { setError(t('dashboard.apply.errMissing', { list: missing.map(q => q.text).join(', ') })); return }
     setError('')
     setSubmitting(true)
     try {
       await onSubmit(selectedIds, teammate, answers)
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to apply.')
+      setError(err.detail ?? t('dashboard.apply.errApply'))
       setSubmitting(false)
     }
   }
@@ -288,16 +293,16 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
     <div className="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90dvh] flex flex-col">
         <div className="p-5 border-b border-gray-100 shrink-0">
-          <h2 className="font-semibold text-gray-900">Apply to {festivalName}</h2>
+          <h2 className="font-semibold text-gray-900">{t('dashboard.apply.title', { name: festivalName })}</h2>
         </div>
         {loading ? (
-          <div className="p-5 text-sm text-gray-400">Loading…</div>
+          <div className="p-5 text-sm text-gray-400">{t('common.loadingText')}</div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-5 overflow-y-auto">
             <div>
               <p className="text-sm font-medium text-gray-700 mb-2">
-                Which teams would you like to join?{' '}
-                <span className="text-gray-400 font-normal">Select all that interest you — tap in order of preference.</span>
+                {t('dashboard.apply.whichTeams')}{' '}
+                <span className="text-gray-400 font-normal">{t('dashboard.apply.teamsHint')}</span>
               </p>
               <div className="flex flex-col gap-2">
                 {teams.map(team => {
@@ -322,17 +327,17 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
             </div>
             <div>
               <label className="text-sm font-medium text-gray-700 block mb-1">
-                Teammate preference <span className="text-gray-400 font-normal">(optional)</span>
+                {t('dashboard.apply.teammate')} <span className="text-gray-400 font-normal">{t('common.optional')}</span>
               </label>
               <input type="text" value={teammate} onChange={e => setTeammate(e.target.value)}
-                placeholder="e.g. Alice Martin" maxLength={500}
+                placeholder={t('dashboard.apply.teammatePlaceholder')} maxLength={500}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
-              <p className="text-xs text-gray-400 mt-1">Someone you'd like to work alongside. We'll do our best to accommodate.</p>
+              <p className="text-xs text-gray-400 mt-1">{t('dashboard.apply.teammateHint')}</p>
             </div>
             {questions.length > 0 && (
               <div className="space-y-4">
-                <p className="text-sm font-semibold text-gray-700 border-t border-gray-100 pt-4">Application questions</p>
+                <p className="text-sm font-semibold text-gray-700 border-t border-gray-100 pt-4">{t('dashboard.apply.questions')}</p>
                 {questions.map(q => (
                   <div key={q.id}>
                     <label className="text-sm font-medium text-gray-700 block mb-1.5">
@@ -352,11 +357,11 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
             <div className="flex gap-3 pt-1">
               <button type="button" onClick={onClose}
                 className="flex-1 px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors">
-                Cancel
+                {t('common.cancel')}
               </button>
               <button type="submit" disabled={submitting}
                 className="flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-                {submitting ? 'Applying…' : 'Apply'}
+                {submitting ? t('dashboard.apply.applying') : t('dashboard.apply.submit')}
               </button>
             </div>
           </form>
@@ -369,6 +374,7 @@ function ApplyModal({ festivalId, festivalName, onClose, onSubmit }: {
 // ── Tab: Discover ─────────────────────────────────────────────────────────────
 
 function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
+  const { t } = useTranslation()
   const [festivals, setFestivals] = useState<OpenFestival[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -382,8 +388,8 @@ function DiscoverTab({ onApplied }: { onApplied: (id: number) => void }) {
     onApplied(id)
   }
 
-  if (loading) return <p className="text-gray-400 text-sm">Loading…</p>
-  if (festivals.length === 0) return <p className="text-gray-400 text-sm">No festivals open for applications right now.</p>
+  if (loading) return <p className="text-gray-400 text-sm">{t('common.loadingText')}</p>
+  if (festivals.length === 0) return <p className="text-gray-400 text-sm">{t('dashboard.discover.empty')}</p>
 
   return (
     <div className="flex flex-col gap-4">
@@ -398,6 +404,7 @@ function DiscoverCard({ festival, onApply }: {
   festival: OpenFestival
   onApply: (teamIds: number[], teammate: string, answers: Record<number, string>) => Promise<void>
 }) {
+  const { t } = useTranslation()
   const [showModal, setShowModal] = useState(false)
   const [error, setError] = useState('')
 
@@ -418,7 +425,7 @@ function DiscoverCard({ festival, onApply }: {
         <div className="flex items-center gap-3">
           <button onClick={() => { setError(''); setShowModal(true) }}
             className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors">
-            Apply
+            {t('dashboard.apply.submit')}
           </button>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
@@ -462,6 +469,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
   onWithdraw: () => void
   onReapply: () => void
 }) {
+  const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   return (
     <Card>
@@ -473,7 +481,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
           </p>
         </div>
         <span className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${APP_STATUS_STYLES[app.status] ?? 'bg-gray-100 text-gray-600'}`}>
-          {app.status}
+          {statusLabel(app.status)}
         </span>
       </div>
       <p className="text-sm text-gray-600">{app.festival.description}</p>
@@ -492,14 +500,14 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
             onClick={() => setExpanded(e => !e)}
             className="text-xs text-gray-400 hover:text-gray-600 font-medium transition-colors flex items-center gap-1"
           >
-            {expanded ? '▾' : '▸'} {app.answers.length} answer{app.answers.length !== 1 ? 's' : ''}
+            {expanded ? '▾' : '▸'} {t('dashboard.applications.answers', { count: app.answers.length })}
           </button>
           {expanded && (
             <dl className="mt-2 space-y-2 border-t border-gray-100 pt-2">
               {app.answers.map(a => (
                 <div key={a.question_id}>
                   <dt className="text-xs font-medium text-gray-500">{a.question_text}</dt>
-                  <dd className="text-sm text-gray-800 mt-0.5">{a.answer || <em className="text-gray-400">No answer</em>}</dd>
+                  <dd className="text-sm text-gray-800 mt-0.5">{a.answer || <em className="text-gray-400">{t('dashboard.applications.noAnswer')}</em>}</dd>
                 </div>
               ))}
             </dl>
@@ -507,7 +515,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
         </div>
       )}
       <div className="flex items-center justify-between">
-        <p className="text-xs text-gray-400">Applied {fmt(app.applied_at)}</p>
+        <p className="text-xs text-gray-400">{t('dashboard.applications.appliedOn', { date: fmt(app.applied_at) })}</p>
         <div className="flex gap-2">
           {app.status === 'PENDING' && (
             <button
@@ -515,7 +523,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
               disabled={withdrawing}
               className="text-xs text-gray-400 hover:text-red-600 font-medium transition-colors disabled:opacity-40"
             >
-              {withdrawing ? 'Withdrawing…' : 'Withdraw'}
+              {withdrawing ? t('dashboard.applications.withdrawing') : t('dashboard.applications.withdraw')}
             </button>
           )}
           {app.status === 'WITHDRAWN' && app.festival.status === 'OPEN' && (
@@ -523,7 +531,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
               onClick={onReapply}
               className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors"
             >
-              Re-apply
+              {t('dashboard.applications.reapply')}
             </button>
           )}
         </div>
@@ -533,6 +541,7 @@ function ApplicationCard({ app, withdrawing, onWithdraw, onReapply }: {
 }
 
 function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onReapplied: () => void }) {
+  const { t } = useTranslation()
   const [applications, setApplications] = useState<MyApplication[]>([])
   const [loading, setLoading] = useState(true)
   const [sort, setSort] = useState<SortKey>('date_desc')
@@ -565,24 +574,24 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
     onReapplied()
   }
 
-  if (loading) return <p className="text-gray-400 text-sm">Loading…</p>
-  if (applications.length === 0) return <p className="text-gray-400 text-sm">No applications yet.</p>
+  if (loading) return <p className="text-gray-400 text-sm">{t('common.loadingText')}</p>
+  if (applications.length === 0) return <p className="text-gray-400 text-sm">{t('dashboard.applications.empty')}</p>
 
   const sorted = sortApplications(applications, sort)
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">{applications.length} application{applications.length !== 1 ? 's' : ''}</p>
+        <p className="text-sm text-gray-500">{t('dashboard.applications.count', { count: applications.length })}</p>
         <select
           value={sort}
           onChange={e => setSort(e.target.value as SortKey)}
           className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 text-gray-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         >
-          <option value="date_desc">Newest first</option>
-          <option value="date_asc">Oldest first</option>
-          <option value="name">Festival name</option>
-          <option value="status">Status</option>
+          <option value="date_desc">{t('dashboard.applications.sort.newest')}</option>
+          <option value="date_asc">{t('dashboard.applications.sort.oldest')}</option>
+          <option value="name">{t('dashboard.applications.sort.name')}</option>
+          <option value="status">{t('dashboard.applications.sort.status')}</option>
         </select>
       </div>
 
@@ -600,9 +609,9 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
 
       {confirm && (
         <ConfirmModal
-          title="Withdraw application"
-          message={`Withdraw your application for ${confirm.name}? You can re-apply later if registration is still open.`}
-          confirmLabel="Withdraw"
+          title={t('dashboard.applications.withdrawTitle')}
+          message={t('dashboard.applications.withdrawMsg', { name: confirm.name })}
+          confirmLabel={t('dashboard.applications.withdraw')}
           onConfirm={() => handleWithdraw(confirm.id)}
           onCancel={() => setConfirm(null)}
         />
@@ -620,6 +629,7 @@ function ApplicationsTab({ refreshKey, onReapplied }: { refreshKey: number; onRe
 }
 
 function CoAdminFestivalCard({ festival }: { festival: Festival }) {
+  const { t } = useTranslation()
   return (
     <Card>
       <div className="flex items-start justify-between gap-2">
@@ -628,16 +638,16 @@ function CoAdminFestivalCard({ festival }: { festival: Festival }) {
           <p className="text-sm text-gray-500 mt-0.5">{festival.location} · {fmt(festival.start_date)} – {fmt(festival.end_date)}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          <span className="text-xs font-medium px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">Co-admin</span>
+          <span className="text-xs font-medium px-2 py-1 rounded-full bg-indigo-100 text-indigo-700">{t('dashboard.organizer.coAdmin')}</span>
           <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[festival.status] ?? 'bg-gray-100 text-gray-600'}`}>
-            {festival.status}
+            {statusLabel(festival.status)}
           </span>
         </div>
       </div>
       <p className="text-sm text-gray-600">{festival.description}</p>
       <div className="flex justify-end">
         <Link to={`/festivals/${festival.id}`} className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
-          Manage →
+          {t('dashboard.organizer.manage')}
         </Link>
       </div>
     </Card>
@@ -649,6 +659,7 @@ function CoAdminFestivalCard({ festival }: { festival: Festival }) {
 function CreateEditionModal({ series, onClose, onCreated }: {
   series: Series; onClose: () => void; onCreated: (edition: SeriesEdition) => void
 }) {
+  const { t } = useTranslation()
   const latest = series.editions[0]
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -677,7 +688,7 @@ function CreateEditionModal({ series, onClose, onCreated }: {
         status: festival.status,
       })
     } catch (err: any) {
-      setError(err.detail ?? 'Failed to create edition')
+      setError(err.detail ?? t('dashboard.createEdition.err'))
       setLoading(false)
     }
   }
@@ -690,18 +701,18 @@ function CreateEditionModal({ series, onClose, onCreated }: {
     >
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-5">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">New edition</h2>
-          <p className="text-sm text-gray-500 mt-1">Adding to <span className="font-medium">{series.name}</span>. Co-admins from the previous edition will be copied.</p>
+          <h2 className="text-xl font-bold text-gray-900">{t('dashboard.createEdition.title')}</h2>
+          <p className="text-sm text-gray-500 mt-1"><Trans i18nKey="dashboard.createEdition.subtitle" values={{ series: series.name }} components={{ b: <span className="font-medium" /> }} /></p>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Field label="Edition name" name="name" required defaultValue={latest?.name ?? series.name} />
-          <Field label="Location" name="location" required defaultValue={latest?.location ?? ''} />
+          <Field label={t('dashboard.createEdition.name')} name="name" required defaultValue={latest?.name ?? series.name} />
+          <Field label={t('dashboard.fields.location')} name="location" required defaultValue={latest?.location ?? ''} />
           <div className="flex gap-3">
-            <Field label="Start date" name="start_date" type="date" required className="flex-1" />
-            <Field label="End date" name="end_date" type="date" required className="flex-1" />
+            <Field label={t('dashboard.fields.startDate')} name="start_date" type="date" required className="flex-1" />
+            <Field label={t('dashboard.fields.endDate')} name="end_date" type="date" required className="flex-1" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">{t('dashboard.fields.description')}</label>
             <textarea
               name="description" required rows={3}
               defaultValue={latest?.description ?? ''}
@@ -712,11 +723,11 @@ function CreateEditionModal({ series, onClose, onCreated }: {
           <div className="flex gap-3 pt-1">
             <button type="button" onClick={onClose}
               className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-3 text-sm font-medium hover:bg-gray-50 transition-colors">
-              Cancel
+              {t('common.cancel')}
             </button>
             <button type="submit" disabled={loading}
               className="flex-1 rounded-xl bg-indigo-600 text-white py-3 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
-              {loading ? 'Creating…' : 'Create edition'}
+              {loading ? t('dashboard.creating') : t('dashboard.createEdition.submit')}
             </button>
           </div>
         </form>
@@ -730,6 +741,7 @@ function CreateEditionModal({ series, onClose, onCreated }: {
 function EditionRow({ edition, onTransitioned }: {
   edition: SeriesEdition; onTransitioned: (e: SeriesEdition) => void
 }) {
+  const { t } = useTranslation()
   const [transitioning, setTransitioning] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const next = NEXT_STATUS[edition.status]
@@ -754,25 +766,25 @@ function EditionRow({ edition, onTransitioned }: {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLES[edition.status] ?? 'bg-gray-100 text-gray-600'}`}>
-            {edition.status}
+            {statusLabel(edition.status)}
           </span>
           {next && (
             <button onClick={() => setConfirming(true)} disabled={transitioning}
               className="text-xs text-indigo-600 hover:text-indigo-800 font-medium transition-colors disabled:opacity-50">
-              {transitioning ? '…' : NEXT_LABEL[edition.status]}
+              {transitioning ? '…' : nextLabel(edition.status)}
             </button>
           )}
           <Link to={`/festivals/${edition.id}`}
             className="text-xs text-gray-400 hover:text-gray-700 transition-colors">
-            Manage →
+            {t('dashboard.organizer.manage')}
           </Link>
         </div>
       </div>
       {confirming && (
         <ConfirmModal
-          title={NEXT_LABEL[edition.status]}
-          message={TRANSITION_CONFIRM[edition.status] ?? 'Are you sure?'}
-          confirmLabel={NEXT_LABEL[edition.status]}
+          title={nextLabel(edition.status)}
+          message={transitionConfirm(edition.status)}
+          confirmLabel={nextLabel(edition.status)}
           onConfirm={doTransition}
           onCancel={() => setConfirming(false)}
         />
@@ -784,6 +796,7 @@ function EditionRow({ edition, onTransitioned }: {
 function SeriesCard({ series, onUpdate }: {
   series: Series; onUpdate: (s: Series) => void
 }) {
+  const { t } = useTranslation()
   const [showAddEdition, setShowAddEdition] = useState(false)
 
   function handleEditionCreated(edition: SeriesEdition) {
@@ -804,11 +817,11 @@ function SeriesCard({ series, onUpdate }: {
             onClick={() => setShowAddEdition(true)}
             className="text-xs px-3 py-1.5 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 font-medium transition-colors shrink-0"
           >
-            + Add edition
+            {t('dashboard.organizer.addEdition')}
           </button>
         </div>
         {series.editions.length === 0 ? (
-          <p className="text-sm text-gray-400">No editions yet.</p>
+          <p className="text-sm text-gray-400">{t('dashboard.organizer.noEditions')}</p>
         ) : (
           <div>
             {series.editions.map(e => (
@@ -829,6 +842,7 @@ function SeriesCard({ series, onUpdate }: {
 }
 
 function OrganizerTab() {
+  const { t } = useTranslation()
   const [seriesList, setSeriesList] = useState<Series[]>([])
   const [coAdminFestivals, setCoAdminFestivals] = useState<Festival[]>([])
   const [loading, setLoading] = useState(true)
@@ -865,15 +879,15 @@ function OrganizerTab() {
       <div className="flex justify-end mb-4">
         <button onClick={() => setShowCreate(true)}
           className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors">
-          + New festival
+          {t('dashboard.organizer.newFestival')}
         </button>
       </div>
       {loading ? (
-        <p className="text-gray-400 text-sm">Loading…</p>
+        <p className="text-gray-400 text-sm">{t('common.loadingText')}</p>
       ) : (
         <>
           {seriesList.length === 0 && coAdminFestivals.length === 0 ? (
-            <p className="text-gray-400 text-sm">No festivals yet. Create one to get started.</p>
+            <p className="text-gray-400 text-sm">{t('dashboard.organizer.empty')}</p>
           ) : (
             <div className="flex flex-col gap-4">
               {seriesList.map(s => (

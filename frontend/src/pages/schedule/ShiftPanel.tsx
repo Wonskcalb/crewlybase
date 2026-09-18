@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { api } from '../../lib/api'
 import type { Assignable, Assignment, Festival, FestivalTeam, Shift } from '../../lib/api'
 import PanelShell from '../../components/PanelShell'
@@ -91,10 +92,11 @@ function DayChips({ days, selected, onPick }: {
 const QUICK_LENGTHS = [60, 90, 120, 180, 240, 0]
 
 function SlotLength({ minutes, onChange }: { minutes: number; onChange: (m: number) => void }) {
+  const { t } = useTranslation()
   const box = 'w-14 rounded-xl border border-gray-300 px-2 py-2 text-sm text-center focus:outline-none focus:ring-2 focus:ring-indigo-500'
   return (
     <div className="space-y-1.5">
-      <span className="text-xs text-gray-500">Split into</span>
+      <span className="text-xs text-gray-500">{t('schedule.panel.splitInto')}</span>
       <div className="flex items-center gap-1.5">
         <input
           type="number" min="0" max="24" className={box}
@@ -119,7 +121,7 @@ function SlotLength({ minutes, onChange }: { minutes: number; onChange: (m: numb
               minutes === m ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            {m === 0 ? 'whole window' : formatDuration(m)}
+            {m === 0 ? t('schedule.panel.wholeWindow') : formatDuration(m)}
           </button>
         ))}
       </div>
@@ -129,6 +131,7 @@ function SlotLength({ minutes, onChange }: { minutes: number; onChange: (m: numb
 
 /** Every day produces the same slots, so one row of times describes the matrix. */
 function Preview({ form }: { form: ShiftForm }) {
+  const { t } = useTranslation()
   const slots = slotsInWindow(form.startTime, form.endTime, form.slotMinutes)
   const nominal = form.slotMinutes > 0 ? form.slotMinutes : slots[0].minutes
   const tail = slots[slots.length - 1]
@@ -137,9 +140,9 @@ function Preview({ form }: { form: ShiftForm }) {
   return (
     <div className="bg-gray-50 rounded-xl px-3 py-2 space-y-1">
       <p className="text-xs font-semibold text-gray-700">
-        Preview · {total} shift{total === 1 ? '' : 's'}
+        {t('schedule.panel.previewCount', { count: total })}
         {form.days.length > 1 && (
-          <span className="font-normal text-gray-500"> · {form.days.length} days × {slots.length}</span>
+          <span className="font-normal text-gray-500"> · {t('schedule.panel.daysTimes', { days: form.days.length, slots: slots.length })}</span>
         )}
       </p>
       <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-[11px] text-gray-600 tabular-nums">
@@ -152,7 +155,7 @@ function Preview({ form }: { form: ShiftForm }) {
       </div>
       {tail.minutes !== nominal && (
         <p className="text-[11px] text-amber-700">
-          Last slot absorbs the remainder — {tail.start}–{tail.end} runs {formatDuration(tail.minutes)}.
+          {t('schedule.panel.tailNote', { start: tail.start, end: tail.end, duration: formatDuration(tail.minutes) })}
         </p>
       )}
     </div>
@@ -169,6 +172,7 @@ function ShiftEditor({ initial, teams, isNew, windowDays, onSave, onCancel }: {
   onSave: (f: ShiftForm) => Promise<void>
   onCancel: () => void
 }) {
+  const { t } = useTranslation()
   const [form, setForm] = useState(initial)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -190,7 +194,7 @@ function ShiftEditor({ initial, teams, isNew, windowDays, onSave, onCancel }: {
     try {
       await onSave(form)
     } catch (err: any) {
-      setError(err?.detail ?? 'Failed to save shift')
+      setError(err?.detail ?? t('schedule.panel.errSave'))
     } finally {
       setSaving(false)
     }
@@ -198,62 +202,62 @@ function ShiftEditor({ initial, teams, isNew, windowDays, onSave, onCancel }: {
 
   return (
     <div className="space-y-3">
-      <h3 className="text-sm font-semibold text-gray-900">{isNew ? 'New shifts' : 'Edit shift'}</h3>
+      <h3 className="text-sm font-semibold text-gray-900">{isNew ? t('schedule.panel.newTitle') : t('schedule.panel.editTitle')}</h3>
 
       <label className="block">
-        <span className="text-xs text-gray-500">Team</span>
+        <span className="text-xs text-gray-500">{t('schedule.panel.team')}</span>
         <select
           value={form.teamId ?? ''}
           onChange={e => setForm({ ...form, teamId: e.target.value ? Number(e.target.value) : null })}
           className={FIELD}
         >
-          <option value="">No team (cross-team)</option>
-          {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+          <option value="">{t('schedule.panel.noTeam')}</option>
+          {teams.map(tm => <option key={tm.id} value={tm.id}>{tm.name}</option>)}
         </select>
       </label>
 
       <div className="space-y-1.5">
-        <span className="text-xs text-gray-500">{isNew ? 'Days' : 'Day'}</span>
+        <span className="text-xs text-gray-500">{isNew ? t('schedule.panel.days') : t('schedule.panel.day')}</span>
         <DayChips days={windowDays} selected={form.days} onPick={pickDay} />
       </div>
 
       <div className="flex gap-3">
         <label className="flex-1">
-          <span className="text-xs text-gray-500">{isNew ? 'Covers from' : 'Start'}</span>
+          <span className="text-xs text-gray-500">{isNew ? t('schedule.panel.coversFrom') : t('schedule.panel.start')}</span>
           <input type="time" value={form.startTime} onChange={e => setForm({ ...form, startTime: e.target.value })} className={FIELD} />
         </label>
         <label className="flex-1">
-          <span className="text-xs text-gray-500">{isNew ? 'to' : 'End'}</span>
+          <span className="text-xs text-gray-500">{isNew ? t('schedule.panel.coversTo') : t('schedule.panel.end')}</span>
           <input type="time" value={form.endTime} onChange={e => setForm({ ...form, endTime: e.target.value })} className={FIELD} />
         </label>
       </div>
-      {overnight && <p className="text-xs text-amber-600">Ends the next morning.</p>}
+      {overnight && <p className="text-xs text-amber-600">{t('schedule.panel.overnight')}</p>}
 
       {isNew && <SlotLength minutes={form.slotMinutes} onChange={m => setForm({ ...form, slotMinutes: m })} />}
 
       <label className="block">
-        <span className="text-xs text-gray-500">Title (optional)</span>
+        <span className="text-xs text-gray-500">{t('schedule.panel.titleOptional')}</span>
         <input
           value={form.title}
           onChange={e => setForm({ ...form, title: e.target.value })}
-          placeholder={teams.find(t => t.id === form.teamId)?.name ?? 'Shift'}
+          placeholder={teams.find(tm => tm.id === form.teamId)?.name ?? t('common.shift')}
           className={FIELD}
         />
       </label>
 
       <div className="flex gap-3">
         <label className="w-24">
-          <span className="text-xs text-gray-500">Slots{isNew && ' each'}</span>
+          <span className="text-xs text-gray-500">{isNew ? t('schedule.panel.slotsEach') : t('schedule.panel.slots')}</span>
           <input type="number" min="1" value={form.capacity} onChange={e => setForm({ ...form, capacity: Math.max(1, Number(e.target.value)) })} className={FIELD} />
         </label>
         <label className="flex-1">
-          <span className="text-xs text-gray-500">Location</span>
+          <span className="text-xs text-gray-500">{t('schedule.panel.location')}</span>
           <input value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} className={FIELD} />
         </label>
       </div>
 
       <label className="block">
-        <span className="text-xs text-gray-500">Notes</span>
+        <span className="text-xs text-gray-500">{t('schedule.panel.notes')}</span>
         <textarea rows={2} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} className={FIELD} />
       </label>
 
@@ -263,10 +267,10 @@ function ShiftEditor({ initial, teams, isNew, windowDays, onSave, onCancel }: {
 
       <div className="flex gap-2">
         <button onClick={onCancel} disabled={saving} className="flex-1 rounded-xl border border-gray-300 text-gray-700 py-2 text-sm font-medium hover:bg-gray-50 transition-colors disabled:opacity-40">
-          Cancel
+          {t('common.cancel')}
         </button>
         <button onClick={handleSave} disabled={saving} className="flex-1 rounded-xl bg-indigo-600 text-white py-2 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-40">
-          {saving ? '…' : isNew ? `Create ${count}` : 'Save'}
+          {saving ? '…' : isNew ? t('schedule.panel.create', { count }) : t('common.save')}
         </button>
       </div>
     </div>
@@ -280,13 +284,14 @@ function MemberSchedule({ allShifts, applicationId, currentShiftId }: {
   applicationId: number
   currentShiftId: number
 }) {
+  const { t } = useTranslation()
   const own = shiftsForApplication(allShifts, applicationId)
   const hours = own.reduce((n, s) => n + durationHours(s), 0)
 
   return (
     <div className="bg-gray-50 rounded-xl px-3 py-2 space-y-1">
       <p className="text-[11px] text-gray-500">
-        {own.length} shift{own.length === 1 ? '' : 's'} · {Math.round(hours)}h total
+        {t('schedule.panel.memberTotal', { count: own.length, hours: Math.round(hours) })}
       </p>
       {own.map(s => (
         <p
@@ -308,17 +313,18 @@ function Summary({ shifts, assignable, teams }: {
   assignable: Assignable[]
   teams: FestivalTeam[]
 }) {
+  const { t } = useTranslation()
   const coverage = coverageByTeam(shifts, teams)
   const idle = unassignedVolunteers(shifts, assignable)
   const busiest = busiestVolunteers(shifts)
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-gray-400">Pick a shift to assign volunteers.</p>
+      <p className="text-sm text-gray-400">{t('schedule.panel.pickShift')}</p>
 
       {coverage.length > 0 && (
         <div className="space-y-1.5">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Coverage by team</h3>
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('schedule.panel.coverageByTeam')}</h3>
           {coverage.map(t => {
             const pct = t.slots === 0 ? 0 : Math.round((t.filled / t.slots) * 100)
             return (
@@ -342,7 +348,7 @@ function Summary({ shifts, assignable, teams }: {
       {idle.length > 0 && (
         <div className="space-y-1">
           <h3 className="text-xs font-semibold text-red-600 uppercase tracking-wide">
-            {idle.length} accepted volunteer{idle.length === 1 ? '' : 's'} with no shift
+            {t('schedule.panel.idle', { count: idle.length })}
           </h3>
           <p className="text-xs text-gray-600">{idle.map(v => `${v.first_name} ${v.last_name}`).join(', ')}</p>
         </div>
@@ -350,7 +356,7 @@ function Summary({ shifts, assignable, teams }: {
 
       {busiest.length > 0 && (
         <div className="space-y-1">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Busiest</h3>
+          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">{t('schedule.panel.busiest')}</h3>
           {busiest.map(v => (
             <p key={v.application_id} className="flex justify-between text-xs text-gray-600">
               <span className="truncate">{v.name}</span>
@@ -388,6 +394,7 @@ export default function ShiftPanel({
   onClose: () => void
   onBackToOverview: () => void
 }) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -442,7 +449,7 @@ export default function ShiftPanel({
       onShiftsChange(Array.isArray(result) ? result : [result])
       return true
     } catch (err: any) {
-      setError(err?.detail ?? 'Something went wrong')
+      setError(err?.detail ?? t('common.somethingWentWrong'))
       return false
     } finally {
       setBusy(false)
@@ -451,7 +458,7 @@ export default function ShiftPanel({
 
   function load(applicationId: number) {
     const w = workload.get(applicationId) ?? { day: 0, total: 0 }
-    return `${w.day} this day · ${w.total} total`
+    return t('schedule.panel.load', { day: w.day, total: w.total })
   }
 
   return (
@@ -461,7 +468,7 @@ export default function ShiftPanel({
           onClick={onBackToOverview}
           className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
         >
-          ← Festival overview
+          ← {t('schedule.panel.backOverview')}
         </button>
 
         <div className="flex items-start justify-between gap-2">
@@ -479,7 +486,7 @@ export default function ShiftPanel({
                 onClick={() => onEdit({ form: formFromShift(shift), isNew: false })}
                 className="px-2 py-1 text-xs text-gray-500 hover:text-indigo-600 transition-colors"
               >
-                Edit
+                {t('common.edit')}
               </button>
               <button onClick={() => onDelete(shift)} className="px-2 py-1 text-xs text-gray-400 hover:text-red-600 transition-colors">
                 ✕
@@ -526,7 +533,7 @@ export default function ShiftPanel({
                   <button
                     onClick={() => onHighlight(open ? null : a.application_id)}
                     className="flex-1 min-w-0 text-left"
-                    title="Highlight this volunteer's shifts"
+                    title={t('schedule.panel.highlightTitle')}
                   >
                     <span className="block text-sm text-gray-900 truncate">{a.first_name} {a.last_name}</span>
                     <span className="block text-[11px] text-gray-400">{load(a.application_id)}</span>
@@ -539,7 +546,7 @@ export default function ShiftPanel({
                       <button
                         onClick={() => { setMoving(a); setError('') }}
                         disabled={busy}
-                        title="Move to another shift"
+                        title={t('schedule.panel.moveTitle')}
                         className="text-xs text-gray-400 hover:text-indigo-600 transition-colors shrink-0"
                       >
                         ⇄
@@ -574,7 +581,7 @@ export default function ShiftPanel({
               className="w-full flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-gray-300 text-left hover:border-indigo-400 hover:bg-indigo-50/50 transition-colors disabled:hover:border-gray-300 disabled:hover:bg-transparent"
             >
               <span className="w-1.5 h-1.5 rounded-full border border-gray-300 shrink-0" />
-              <span className="text-sm text-gray-400">empty slot</span>
+              <span className="text-sm text-gray-400">{t('schedule.panel.emptySlot')}</span>
             </button>
           ))}
         </div>
@@ -585,12 +592,12 @@ export default function ShiftPanel({
               autoFocus
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search accepted volunteers"
+              placeholder={t('schedule.panel.searchVolunteers')}
               className={FIELD}
             />
             <ul className="space-y-1 max-h-72 overflow-y-auto">
               {candidates.length === 0 && (
-                <li className="text-sm text-gray-400 px-1 py-2">No accepted volunteer left to add.</li>
+                <li className="text-sm text-gray-400 px-1 py-2">{t('schedule.panel.noVolunteerLeft')}</li>
               )}
               {candidates.map(c => {
                 const warnings = volunteerWarnings(allShifts, c.application_id, shift, c.rank)

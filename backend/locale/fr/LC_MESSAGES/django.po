@@ -1,0 +1,425 @@
+# Crewlybase French translations.
+# Copyright (C) Crewlybase
+# This file is distributed under the same license as the Crewlybase package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Crewlybase\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-09-18 12:59+0000\n"
+"PO-Revision-Date: 2026-09-18 00:00+0000\n"
+"Last-Translator: Crewlybase\n"
+"Language-Team: French\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: src/crewlybase/apps/accounts/api.py:64
+msgid "Invalid email or password."
+msgstr "E-mail ou mot de passe incorrect."
+
+#: src/crewlybase/apps/accounts/services.py:38
+#: src/crewlybase/apps/accounts/services.py:43
+msgid "Captcha verification failed."
+msgstr "Échec de la vérification du captcha."
+
+#: src/crewlybase/apps/accounts/services.py:51
+msgid "Captcha already used."
+msgstr "Captcha déjà utilisé."
+
+#: src/crewlybase/apps/accounts/services.py:67
+msgid "You must be at least 18 years old."
+msgstr "Vous devez avoir au moins 18 ans."
+
+#: src/crewlybase/apps/accounts/services.py:82
+msgid "A user with this email already exists."
+msgstr "Un utilisateur avec cette adresse e-mail existe déjà."
+
+#: src/crewlybase/apps/accounts/services.py:123
+msgid "Unsupported language."
+msgstr "Langue non prise en charge."
+
+#: src/crewlybase/apps/accounts/services.py:139
+#: src/crewlybase/apps/accounts/services.py:150
+msgid "Incorrect password."
+msgstr "Mot de passe incorrect."
+
+#: src/crewlybase/apps/accounts/services.py:141
+msgid "This email is already in use."
+msgstr "Cette adresse e-mail est déjà utilisée."
+
+#: src/crewlybase/apps/applications/api.py:46
+#: src/crewlybase/apps/applications/api.py:67
+#: src/crewlybase/apps/festivals/api.py:838
+#: src/crewlybase/apps/festivals/api.py:862
+msgid "Application not found."
+msgstr "Candidature introuvable."
+
+#: src/crewlybase/apps/applications/api.py:85
+msgid "Festival not found."
+msgstr "Festival introuvable."
+
+#: src/crewlybase/apps/applications/services.py:58
+#: src/crewlybase/apps/festivals/services/bans.py:70
+#: src/crewlybase/apps/festivals/services/bans.py:102
+msgid "You do not have access to this festival."
+msgstr "Vous n'avez pas accès à ce festival."
+
+#: src/crewlybase/apps/applications/services.py:159
+#: src/crewlybase/apps/festivals/api.py:665
+msgid "This festival is not open for applications."
+msgstr "Ce festival n'est pas ouvert aux candidatures."
+
+#: src/crewlybase/apps/applications/services.py:163
+msgid "Organizers cannot apply to their own festival."
+msgstr "Les organisateurs ne peuvent pas candidater à leur propre festival."
+
+#: src/crewlybase/apps/applications/services.py:166
+msgid "At least one team must be selected."
+msgstr "Au moins une équipe doit être sélectionnée."
+
+#: src/crewlybase/apps/applications/services.py:172
+msgid "One or more selected teams do not belong to this festival."
+msgstr ""
+"Une ou plusieurs équipes sélectionnées n'appartiennent pas à ce festival."
+
+#: src/crewlybase/apps/applications/services.py:208
+msgid "You have already applied to this festival."
+msgstr "Vous avez déjà candidaté à ce festival."
+
+#: src/crewlybase/apps/applications/services.py:220
+#: src/crewlybase/apps/applications/services.py:262
+msgid "This is not your application."
+msgstr "Ce n'est pas votre candidature."
+
+#: src/crewlybase/apps/applications/services.py:223
+msgid "Answers can only be updated on pending applications."
+msgstr ""
+"Les réponses ne peuvent être modifiées que sur les candidatures en attente."
+
+#: src/crewlybase/apps/applications/services.py:229
+msgid "Answers can only be updated while the festival is open."
+msgstr ""
+"Les réponses ne peuvent être modifiées que tant que le festival est ouvert."
+
+#: src/crewlybase/apps/applications/services.py:243
+msgid "Application not found in this festival."
+msgstr "Candidature introuvable dans ce festival."
+
+#: src/crewlybase/apps/applications/services.py:265
+msgid "Only pending applications can be withdrawn."
+msgstr "Seules les candidatures en attente peuvent être retirées."
+
+#: src/crewlybase/apps/applications/services.py:276
+msgid "You do not own this festival."
+msgstr "Vous n'êtes pas propriétaire de ce festival."
+
+#: src/crewlybase/apps/applications/services.py:281
+msgid ""
+"Applications can only be reviewed when the festival is in REVIEWING status."
+msgstr ""
+"Les candidatures ne peuvent être examinées que lorsque le festival est au "
+"statut REVIEWING."
+
+#: src/crewlybase/apps/applications/services.py:287
+msgid "This application has already been reviewed."
+msgstr "Cette candidature a déjà été examinée."
+
+#: src/crewlybase/apps/applications/services.py:291
+msgid "Status must be ACCEPTED or REJECTED."
+msgstr "Le statut doit être ACCEPTED ou REJECTED."
+
+#: src/crewlybase/apps/festivals/api.py:172
+#: src/crewlybase/apps/festivals/api.py:185
+#: src/crewlybase/apps/festivals/api.py:201
+#: src/crewlybase/apps/festivals/api.py:214
+#: src/crewlybase/apps/festivals/api.py:261
+#: src/crewlybase/apps/festivals/api.py:274
+#: src/crewlybase/apps/festivals/api.py:289
+#: src/crewlybase/apps/festivals/api.py:313
+#: src/crewlybase/apps/festivals/api.py:336
+#: src/crewlybase/apps/festivals/api.py:352
+#: src/crewlybase/apps/festivals/api.py:364
+#: src/crewlybase/apps/festivals/api.py:380
+#: src/crewlybase/apps/festivals/api.py:393
+#: src/crewlybase/apps/festivals/api.py:410
+#: src/crewlybase/apps/festivals/api.py:426
+#: src/crewlybase/apps/festivals/api.py:438
+#: src/crewlybase/apps/festivals/api.py:454
+#: src/crewlybase/apps/festivals/api.py:473
+#: src/crewlybase/apps/festivals/api.py:486
+#: src/crewlybase/apps/festivals/api.py:504
+#: src/crewlybase/apps/festivals/api.py:529
+#: src/crewlybase/apps/festivals/api.py:546
+#: src/crewlybase/apps/festivals/api.py:565
+#: src/crewlybase/apps/festivals/api.py:583
+#: src/crewlybase/apps/festivals/api.py:607
+#: src/crewlybase/apps/festivals/api.py:663
+#: src/crewlybase/apps/festivals/api.py:677
+#: src/crewlybase/apps/festivals/api.py:696
+#: src/crewlybase/apps/festivals/api.py:722
+#: src/crewlybase/apps/festivals/api.py:752
+#: src/crewlybase/apps/festivals/api.py:771
+#: src/crewlybase/apps/festivals/api.py:787
+#: src/crewlybase/apps/festivals/api.py:811
+#: src/crewlybase/apps/festivals/api.py:828
+#: src/crewlybase/apps/festivals/api.py:852
+#: src/crewlybase/apps/journal/api.py:28
+#: src/crewlybase/apps/scheduling/api.py:86
+msgid "Not Found"
+msgstr "Introuvable"
+
+#: src/crewlybase/apps/festivals/api.py:174
+#: src/crewlybase/apps/festivals/api.py:187
+#: src/crewlybase/apps/festivals/services/rules.py:87
+msgid "You do not own this festival series."
+msgstr "Vous n'êtes pas propriétaire de cette série de festivals."
+
+#: src/crewlybase/apps/festivals/api.py:203
+#: src/crewlybase/apps/festivals/api.py:216
+#: src/crewlybase/apps/festivals/api.py:263
+#: src/crewlybase/apps/festivals/api.py:276
+#: src/crewlybase/apps/festivals/api.py:291
+#: src/crewlybase/apps/festivals/api.py:315
+#: src/crewlybase/apps/festivals/api.py:338
+#: src/crewlybase/apps/festivals/api.py:382
+#: src/crewlybase/apps/festivals/api.py:428
+#: src/crewlybase/apps/festivals/api.py:440
+#: src/crewlybase/apps/festivals/api.py:456
+#: src/crewlybase/apps/festivals/api.py:475
+#: src/crewlybase/apps/festivals/api.py:488
+#: src/crewlybase/apps/festivals/api.py:506
+#: src/crewlybase/apps/festivals/api.py:531
+#: src/crewlybase/apps/festivals/api.py:548
+#: src/crewlybase/apps/festivals/api.py:567
+#: src/crewlybase/apps/festivals/api.py:585
+#: src/crewlybase/apps/festivals/api.py:609
+#: src/crewlybase/apps/festivals/api.py:813
+#: src/crewlybase/apps/festivals/api.py:830
+#: src/crewlybase/apps/journal/api.py:27
+#: src/crewlybase/apps/scheduling/api.py:85
+msgid "You do not have permission to access this festival."
+msgstr "Vous n'avez pas la permission d'accéder à ce festival."
+
+#: src/crewlybase/apps/festivals/api.py:354
+msgid "Only the organizer can view the access code."
+msgstr "Seul l'organisateur peut voir le code d'accès."
+
+#: src/crewlybase/apps/festivals/api.py:366
+msgid "Only the organizer can rotate the access code."
+msgstr "Seul l'organisateur peut renouveler le code d'accès."
+
+#: src/crewlybase/apps/festivals/api.py:395
+#: src/crewlybase/apps/festivals/services/team.py:96
+msgid "Only the organizer can remove co-admins."
+msgstr "Seul l'organisateur peut retirer des co-administrateurs."
+
+#: src/crewlybase/apps/festivals/api.py:412
+#: src/crewlybase/apps/festivals/services/team.py:115
+msgid "Only the organizer can transfer ownership."
+msgstr "Seul l'organisateur peut transférer la propriété."
+
+#: src/crewlybase/apps/festivals/api.py:509
+#: src/crewlybase/apps/festivals/api.py:534
+#: src/crewlybase/apps/festivals/api.py:570
+#: src/crewlybase/apps/festivals/api.py:588
+#: src/crewlybase/apps/festivals/api.py:612
+msgid "Team not found."
+msgstr "Équipe introuvable."
+
+#: src/crewlybase/apps/festivals/api.py:591
+msgid "Question not found in this festival."
+msgstr "Question introuvable dans ce festival."
+
+#: src/crewlybase/apps/festivals/api.py:617
+msgid "Requirement not found."
+msgstr "Exigence introuvable."
+
+#: src/crewlybase/apps/festivals/api.py:679
+#: src/crewlybase/apps/festivals/api.py:698
+#: src/crewlybase/apps/festivals/api.py:724
+#: src/crewlybase/apps/festivals/api.py:754
+#: src/crewlybase/apps/festivals/api.py:773
+#: src/crewlybase/apps/festivals/api.py:789
+msgid "Forbidden"
+msgstr "Interdit"
+
+#: src/crewlybase/apps/festivals/api.py:729
+#: src/crewlybase/apps/festivals/api.py:759
+msgid "Question not found"
+msgstr "Question introuvable"
+
+#: src/crewlybase/apps/festivals/api.py:854
+msgid "Only the organizer can review applications."
+msgstr "Seul l'organisateur peut examiner les candidatures."
+
+#: src/crewlybase/apps/festivals/services/bans.py:20
+msgid "This festival has no series configured."
+msgstr "Ce festival n'a aucune série configurée."
+
+#: src/crewlybase/apps/festivals/services/bans.py:74
+msgid "Cannot ban the festival organizer."
+msgstr "Impossible de bannir l'organisateur du festival."
+
+#: src/crewlybase/apps/festivals/services/bans.py:81
+msgid "This user is already banned from this festival series."
+msgstr "Cet utilisateur est déjà banni de cette série de festivals."
+
+#: src/crewlybase/apps/festivals/services/bans.py:110
+msgid "This user is not banned from this festival series."
+msgstr "Cet utilisateur n'est pas banni de cette série de festivals."
+
+#: src/crewlybase/apps/festivals/services/core.py:46
+msgid "end_date must be on or after start_date."
+msgstr "La date de fin doit être postérieure ou égale à la date de début."
+
+#: src/crewlybase/apps/festivals/services/core.py:61
+msgid "A festival with this name already exists under a different organizer."
+msgstr "Un festival portant ce nom existe déjà chez un autre organisateur."
+
+#: src/crewlybase/apps/festivals/services/core.py:106
+msgid "Series not found or you do not own it."
+msgstr "Série introuvable ou dont vous n'êtes pas propriétaire."
+
+#: src/crewlybase/apps/festivals/services/core.py:177
+msgid "Festival can only be edited in DRAFT status."
+msgstr "Le festival ne peut être modifié qu'au statut BROUILLON."
+
+#: src/crewlybase/apps/festivals/services/core.py:211
+msgid "A festival must have at least one team before opening."
+msgstr "Un festival doit avoir au moins une équipe avant d'ouvrir."
+
+#: src/crewlybase/apps/festivals/services/core.py:232
+#: src/crewlybase/apps/festivals/services/festival_teams.py:12
+#: src/crewlybase/apps/festivals/services/form_questions.py:12
+#: src/crewlybase/apps/journal/services.py:216
+#: src/crewlybase/apps/scheduling/services.py:37
+msgid "You are not an admin of this festival."
+msgstr "Vous n'êtes pas administrateur de ce festival."
+
+#: src/crewlybase/apps/festivals/services/core.py:234
+#: src/crewlybase/apps/journal/services.py:218
+#: src/crewlybase/apps/scheduling/services.py:39
+#: src/crewlybase/apps/scheduling/services.py:563
+msgid "This festival is closed."
+msgstr "Ce festival est fermé."
+
+#: src/crewlybase/apps/festivals/services/festival_teams.py:26
+#: src/crewlybase/apps/festivals/services/festival_teams.py:54
+msgid "A team with this name already exists."
+msgstr "Une équipe portant ce nom existe déjà."
+
+#: src/crewlybase/apps/festivals/services/festival_teams.py:85
+msgid "Provided IDs do not match this festival's teams."
+msgstr ""
+"Les identifiants fournis ne correspondent pas aux équipes de ce festival."
+
+#: src/crewlybase/apps/festivals/services/form_questions.py:76
+msgid "Provided IDs do not match this festival's questions."
+msgstr ""
+"Les identifiants fournis ne correspondent pas aux questions de ce festival."
+
+#: src/crewlybase/apps/festivals/services/form_questions.py:99
+msgid ""
+"This festival already has questions. Pass overwrite=true to replace them."
+msgstr ""
+"Ce festival a déjà des questions. Utilisez overwrite=true pour les remplacer."
+
+#: src/crewlybase/apps/festivals/services/form_questions.py:114
+msgid "No previous edition found in this series."
+msgstr "Aucune édition précédente trouvée dans cette série."
+
+#: src/crewlybase/apps/festivals/services/form_questions.py:121
+msgid "The previous edition has no questions to copy."
+msgstr "L'édition précédente n'a aucune question à copier."
+
+#: src/crewlybase/apps/festivals/services/team.py:21
+msgid "You already have admin access to this festival."
+msgstr "Vous avez déjà un accès administrateur à ce festival."
+
+#: src/crewlybase/apps/festivals/services/team.py:82
+msgid "Invalid access code."
+msgstr "Code d'accès invalide."
+
+#: src/crewlybase/apps/festivals/services/team.py:85
+msgid "You are already the organizer of this festival."
+msgstr "Vous êtes déjà l'organisateur de ce festival."
+
+#: src/crewlybase/apps/festivals/services/team.py:99
+msgid "Cannot remove the series organizer."
+msgstr "Impossible de retirer l'organisateur de la série."
+
+#: src/crewlybase/apps/festivals/services/team.py:103
+msgid "This user is not a co-admin of this festival."
+msgstr "Cet utilisateur n'est pas co-administrateur de ce festival."
+
+#: src/crewlybase/apps/festivals/services/team.py:122
+msgid "Target user is not a co-admin of this festival."
+msgstr "L'utilisateur cible n'est pas co-administrateur de ce festival."
+
+#: src/crewlybase/apps/festivals/services/teams.py:52
+msgid "Question does not belong to this festival."
+msgstr "La question n'appartient pas à ce festival."
+
+#: src/crewlybase/apps/festivals/services/teams.py:57
+msgid "At least one accepted answer is required."
+msgstr "Au moins une réponse acceptée est requise."
+
+#: src/crewlybase/apps/festivals/templates/admin/festivals/add_edition.html:6
+msgid "Home"
+msgstr "Accueil"
+
+#: src/crewlybase/apps/journal/services.py:237
+msgid "Nothing left to undo."
+msgstr "Plus rien à annuler."
+
+#: src/crewlybase/apps/journal/services.py:253
+msgid "Nothing to redo."
+msgstr "Rien à rétablir."
+
+#: src/crewlybase/apps/scheduling/services.py:49
+msgid "end must be after start."
+msgstr "La fin doit être postérieure au début."
+
+#: src/crewlybase/apps/scheduling/services.py:51
+msgid "A shift cannot last more than 24 hours."
+msgstr "Un créneau ne peut pas durer plus de 24 heures."
+
+#: src/crewlybase/apps/scheduling/services.py:102
+msgid "Team not found in this festival."
+msgstr "Équipe introuvable dans ce festival."
+
+#: src/crewlybase/apps/scheduling/services.py:262
+msgid "Applicant not found in this festival."
+msgstr "Candidat introuvable dans ce festival."
+
+#: src/crewlybase/apps/scheduling/services.py:266
+msgid "Only accepted applicants can be assigned."
+msgstr "Seuls les candidats acceptés peuvent être affectés."
+
+#: src/crewlybase/apps/scheduling/services.py:363
+msgid "Already assigned to this shift."
+msgstr "Déjà affecté à ce créneau."
+
+#: src/crewlybase/apps/scheduling/services.py:555
+msgid "This is not your shift."
+msgstr "Ce n'est pas votre créneau."
+
+#: src/crewlybase/apps/scheduling/services.py:629
+msgid "Only accepted volunteers of this festival can take a shift."
+msgstr ""
+"Seuls les bénévoles acceptés de ce festival peuvent prendre un créneau."
+
+#: src/crewlybase/apps/scheduling/services.py:636
+msgid "You are banned from this festival."
+msgstr "Vous êtes banni de ce festival."
+
+#: src/crewlybase/apps/scheduling/services.py:644
+msgid "This shift is no longer up for grabs."
+msgstr "Ce créneau n'est plus disponible."
+
+#: src/crewlybase/apps/scheduling/services.py:647
+msgid "This shift is already yours."
+msgstr "Ce créneau est déjà le vôtre."

@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.festivals.models import Festival, FestivalTeam
 from crewlybase.apps.festivals.services.core import is_festival_admin
@@ -8,7 +9,7 @@ from crewlybase.apps.journal.services import journal
 
 def _check_admin(user: User, festival: Festival) -> None:
     if not is_festival_admin(user, festival):
-        raise ValidationError({"festival": "You are not an admin of this festival."})
+        raise ValidationError({"festival": _("You are not an admin of this festival.")})
 
 
 def list_teams(festival: Festival):
@@ -22,7 +23,7 @@ def create_team(
     # all_objects: a deleted team still holds the unique name slot.
     existing = FestivalTeam.all_objects.filter(festival=festival, name=name).first()
     if existing is not None and existing.deleted_at is None:
-        raise ValidationError({"name": "A team with this name already exists."})
+        raise ValidationError({"name": _("A team with this name already exists.")})
     next_order = FestivalTeam.objects.filter(festival=festival).count()
     with journal(user, f"Added team {name}", festival=festival):
         if existing is not None:
@@ -50,7 +51,7 @@ def update_team(
         .exclude(pk=team.pk)
         .exists()
     ):
-        raise ValidationError({"name": "A team with this name already exists."})
+        raise ValidationError({"name": _("A team with this name already exists.")})
     with journal(user, f"Edited team {team.name}", festival=festival):
         team.name = name
         team.capacity = capacity
@@ -81,7 +82,7 @@ def reorder_teams(
     teams = {t.pk: t for t in FestivalTeam.objects.filter(festival=festival)}
     if set(ordered_ids) != set(teams):
         raise ValidationError(
-            {"ids": "Provided IDs do not match this festival's teams."}
+            {"ids": _("Provided IDs do not match this festival's teams.")}
         )
     with journal(user, "Reordered teams", festival=festival):
         # save() per row rather than a queryset update(): update() emits no

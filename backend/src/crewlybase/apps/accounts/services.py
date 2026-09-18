@@ -10,6 +10,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone as dj_tz
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.accounts.models import Account, SolvedCaptcha, Token
 
@@ -30,16 +31,16 @@ def create_captcha_challenge() -> dict:
 
 
 def verify_captcha(payload: str) -> None:
-    ok, _ = altcha.verify_solution_v1(
+    ok, _err = altcha.verify_solution_v1(
         payload, settings.ALTCHA_HMAC_KEY, check_expires=True
     )
     if not ok:
-        raise ValidationError({"captcha": "Captcha verification failed."})
+        raise ValidationError({"captcha": _("Captcha verification failed.")})
 
     try:
         challenge = json.loads(base64.b64decode(payload))["challenge"]
     except (ValueError, KeyError, TypeError) as exc:
-        raise ValidationError({"captcha": "Captcha verification failed."}) from exc
+        raise ValidationError({"captcha": _("Captcha verification failed.")}) from exc
 
     # Atomic anti-replay: the unique constraint rejects a re-spent challenge.
     # The savepoint keeps the IntegrityError from poisoning an outer transaction.
@@ -47,7 +48,7 @@ def verify_captcha(payload: str) -> None:
         with transaction.atomic():
             SolvedCaptcha.objects.create(challenge=challenge)
     except IntegrityError as exc:
-        raise ValidationError({"captcha": "Captcha already used."}) from exc
+        raise ValidationError({"captcha": _("Captcha already used.")}) from exc
 
     # Opportunistic cleanup: rows past double the expiry can't be replayed
     # (verify_solution already rejects them as expired), so drop them.
@@ -63,7 +64,7 @@ def _validate_age(birth_date: date) -> None:
         - ((today.month, today.day) < (birth_date.month, birth_date.day))
     )
     if age < 18:
-        raise ValidationError({"birth_date": "You must be at least 18 years old."})
+        raise ValidationError({"birth_date": _("You must be at least 18 years old.")})
 
 
 def register_user(
@@ -78,7 +79,7 @@ def register_user(
     verify_captcha(captcha)
 
     if User.objects.filter(email=email).exists():
-        raise ValidationError({"email": "A user with this email already exists."})
+        raise ValidationError({"email": _("A user with this email already exists.")})
 
     _validate_age(birth_date)
     validate_password(password)
@@ -115,22 +116,29 @@ def update_account(
     last_name: str,
     birth_date: date,
     location: str,
+    language: str | None = None,
 ) -> User:
     _validate_age(birth_date)
+    if language is not None and language not in dict(Account.LANGUAGE_CHOICES):
+        raise ValidationError({"language": _("Unsupported language.")})
     user.first_name = first_name
     user.last_name = last_name
     user.save(update_fields=["first_name", "last_name"])
     user.account.birth_date = birth_date
     user.account.location = location
-    user.account.save(update_fields=["birth_date", "location"])
+    fields = ["birth_date", "location"]
+    if language is not None:
+        user.account.language = language
+        fields.append("language")
+    user.account.save(update_fields=fields)
     return user
 
 
 def update_email(user: User, email: str, current_password: str) -> User:
     if not user.check_password(current_password):
-        raise ValidationError({"current_password": "Incorrect password."})
+        raise ValidationError({"current_password": _("Incorrect password.")})
     if User.objects.filter(email=email).exclude(pk=user.pk).exists():
-        raise ValidationError({"email": "This email is already in use."})
+        raise ValidationError({"email": _("This email is already in use.")})
     user.email = email
     user.username = email
     user.save(update_fields=["email", "username"])
@@ -139,7 +147,7 @@ def update_email(user: User, email: str, current_password: str) -> User:
 
 def update_password(user: User, current_password: str, new_password: str) -> None:
     if not user.check_password(current_password):
-        raise ValidationError({"current_password": "Incorrect password."})
+        raise ValidationError({"current_password": _("Incorrect password.")})
     validate_password(new_password, user)
     user.set_password(new_password)
     user.save(update_fields=["password"])

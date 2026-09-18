@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone as dj_tz
+from django.utils.translation import gettext_lazy as _
 
 from crewlybase.apps.applications.models import (
     Application,
@@ -33,9 +34,9 @@ MAX_SHIFT_DURATION = datetime.timedelta(hours=24)
 
 def _check_admin(user: User, festival: Festival) -> None:
     if not is_festival_admin(user, festival):
-        raise ValidationError({"festival": "You are not an admin of this festival."})
+        raise ValidationError({"festival": _("You are not an admin of this festival.")})
     if festival.status == FestivalStatus.CLOSED:
-        raise ValidationError({"festival": "This festival is closed."})
+        raise ValidationError({"festival": _("This festival is closed.")})
 
 
 def _check_window(festival: Festival, start: datetime.datetime, end: datetime.datetime):
@@ -45,9 +46,9 @@ def _check_window(festival: Festival, start: datetime.datetime, end: datetime.da
     ends the morning after it, and that is normal, not an overflow.
     """
     if end <= start:
-        raise ValidationError({"end": "end must be after start."})
+        raise ValidationError({"end": _("end must be after start.")})
     if end - start > MAX_SHIFT_DURATION:
-        raise ValidationError({"end": "A shift cannot last more than 24 hours."})
+        raise ValidationError({"end": _("A shift cannot last more than 24 hours.")})
     ops_start, ops_end = festival.ops_window
     day = dj_tz.localtime(start).date()
     if day < ops_start:
@@ -98,7 +99,7 @@ def _resolve_team(festival: Festival, team_id: int | None) -> FestivalTeam | Non
         return None
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        raise ValidationError({"team_id": "Team not found in this festival."})
+        raise ValidationError({"team_id": _("Team not found in this festival.")})
     return team
 
 
@@ -258,11 +259,11 @@ def _resolve_applicant(festival: Festival, application_id: int) -> Application:
     ).first()
     if application is None:
         raise ValidationError(
-            {"application_id": "Applicant not found in this festival."}
+            {"application_id": _("Applicant not found in this festival.")}
         )
     if application.status != ApplicationStatus.ACCEPTED:
         raise ValidationError(
-            {"application_id": "Only accepted applicants can be assigned."}
+            {"application_id": _("Only accepted applicants can be assigned.")}
         )
     return application
 
@@ -359,7 +360,7 @@ def _check_assignable(
     # "Already assigned" is a special case outside violations(): it's not a
     # capacity or overlap issue — the row already exists and must be revived.
     if live.filter(shift=shift, application=application).exists():
-        raise ValidationError({"application_id": "Already assigned to this shift."})
+        raise ValidationError({"application_id": _("Already assigned to this shift.")})
 
     state = _build_eligibility_state(application, shift, live)
     viols = violations(application, shift, state)
@@ -551,7 +552,7 @@ def build_ics(shifts) -> str:
 
 def _own_assignment(user: User, assignment: Assignment) -> Application:
     if assignment.application.applicant_id != user.pk:
-        raise ValidationError({"assignment": "This is not your shift."})
+        raise ValidationError({"assignment": _("This is not your shift.")})
     return assignment.application
 
 
@@ -559,7 +560,7 @@ def _check_swappable(shift: Shift) -> None:
     """Gates that apply to both sides of a swap: team lock, and the freeze date."""
     festival = shift.festival
     if festival.status == FestivalStatus.CLOSED:
-        raise ValidationError({"festival": "This festival is closed."})
+        raise ValidationError({"festival": _("This festival is closed.")})
     if shift.team_id is not None and shift.team.swap_locked:
         raise ValidationError(
             {"shift": f"{shift.team.name} shifts cannot be swapped between volunteers."}
@@ -624,13 +625,15 @@ def take_swap(user: User, assignment: Assignment) -> Assignment:
     if taker is None:
         raise ValidationError(
             {
-                "assignment": "Only accepted volunteers of this festival can take a shift."
+                "assignment": _(
+                    "Only accepted volunteers of this festival can take a shift."
+                )
             }
         )
     # _check_assignable below catches this too; kept here for the second person
     # wording a volunteer should read, and to fail before taking the row lock.
     if taker.applicant_id in banned_user_ids_for_festival(festival):
-        raise ValidationError({"assignment": "You are banned from this festival."})
+        raise ValidationError({"assignment": _("You are banned from this festival.")})
 
     with transaction.atomic():
         # Lock the row, then re-read the flag: two volunteers clicking at once
@@ -638,10 +641,10 @@ def take_swap(user: User, assignment: Assignment) -> Assignment:
         locked = Assignment.objects.select_for_update().filter(pk=assignment.pk).first()
         if locked is None or not locked.open_for_swap:
             raise ValidationError(
-                {"assignment": "This shift is no longer up for grabs."}
+                {"assignment": _("This shift is no longer up for grabs.")}
             )
         if locked.application_id == taker.pk:
-            raise ValidationError({"assignment": "This shift is already yours."})
+            raise ValidationError({"assignment": _("This shift is already yours.")})
         _check_swappable(locked.shift)
         _check_assignable(taker, locked.shift, exclude_assignment_ids=(locked.pk,))
 

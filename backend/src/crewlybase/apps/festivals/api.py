@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext_lazy as _
 from ninja import Router
 
 from crewlybase.apps.accounts.auth import BearerAuth
@@ -168,9 +169,9 @@ def _series_or_404(request, series_id: int):
 def series_rules(request, series_id: int):
     series, error = _series_or_404(request, series_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not own this festival series."}
+        return 403, {"detail": _("You do not own this festival series.")}
     return 200, list_rules(request.auth, series)
 
 
@@ -181,9 +182,9 @@ def series_rules(request, series_id: int):
 def update_series_rule(request, series_id: int, key: str, payload: SeriesRuleIn):
     series, error = _series_or_404(request, series_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not own this festival series."}
+        return 403, {"detail": _("You do not own this festival series.")}
     try:
         return 200, set_rule(request.auth, series, key, payload.enabled, payload.value)
     except ValidationError as e:
@@ -197,9 +198,9 @@ def update_series_rule(request, series_id: int, key: str, payload: SeriesRuleIn)
 def series_volunteers(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     return 200, list_series_volunteers(request.auth, festival)
 
 
@@ -210,9 +211,9 @@ def series_volunteers(request, festival_id: int):
 def series_volunteer_detail(request, festival_id: int, user_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         return 200, get_series_volunteer_detail(request.auth, festival, user_id)
     except ValidationError as e:
@@ -257,9 +258,9 @@ def join_admin(request, payload: JoinAdminIn):
 def retrieve(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     return 200, festival
 
 
@@ -270,9 +271,9 @@ def retrieve(request, festival_id: int):
 def update_status(request, festival_id: int, payload: FestivalStatusIn):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         return 200, transition_festival(festival, payload.status)
     except ValidationError as e:
@@ -285,9 +286,9 @@ def update_status(request, festival_id: int, payload: FestivalStatusIn):
 def replace(request, festival_id: int, payload: FestivalIn):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         updated = update_festival(
             user=request.auth,
@@ -309,9 +310,9 @@ def replace(request, festival_id: int, payload: FestivalIn):
 def partial_update(request, festival_id: int, payload: FestivalPatchIn):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     data = payload.model_dump(exclude_unset=True)
     try:
         updated = update_festival(
@@ -332,9 +333,9 @@ def partial_update(request, festival_id: int, payload: FestivalPatchIn):
 def destroy(request, festival_id: int):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     delete_festival(festival)
     return 204, None
 
@@ -348,9 +349,9 @@ def destroy(request, festival_id: int):
 def access_code(request, festival_id: int):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Only the organizer can view the access code."}
+        return 403, {"detail": _("Only the organizer can view the access code.")}
     return 200, {"access_code": festival.access_code or ""}
 
 
@@ -360,9 +361,9 @@ def access_code(request, festival_id: int):
 def rotate_code(request, festival_id: int):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Only the organizer can rotate the access code."}
+        return 403, {"detail": _("Only the organizer can rotate the access code.")}
     festival = rotate_access_code(festival)
     return 200, {"access_code": festival.access_code or ""}
 
@@ -376,9 +377,9 @@ def rotate_code(request, festival_id: int):
 def festival_team(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     return 200, get_festival_team(festival)
 
 
@@ -389,9 +390,9 @@ def festival_team(request, festival_id: int):
 def kick_co_admin(request, festival_id: int, user_id: int):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Only the organizer can remove co-admins."}
+        return 403, {"detail": _("Only the organizer can remove co-admins.")}
     try:
         remove_co_admin(request.auth, festival, user_id)
         return 204, None
@@ -406,9 +407,9 @@ def kick_co_admin(request, festival_id: int, user_id: int):
 def transfer_ownership_view(request, festival_id: int, payload: TransferOwnershipIn):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Only the organizer can transfer ownership."}
+        return 403, {"detail": _("Only the organizer can transfer ownership.")}
     try:
         return 200, transfer_ownership(request.auth, festival, payload.user_id)
     except ValidationError as e:
@@ -422,9 +423,9 @@ def transfer_ownership_view(request, festival_id: int, payload: TransferOwnershi
 def festival_bans(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     return 200, list(list_festival_bans(festival))
 
 
@@ -434,9 +435,9 @@ def festival_bans(request, festival_id: int):
 def create_ban(request, festival_id: int, payload: BanIn):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         return 201, ban_user(request.auth, festival, payload.user_id, payload.reason)
     except ValidationError as e:
@@ -450,9 +451,9 @@ def create_ban(request, festival_id: int, payload: BanIn):
 def remove_ban(request, festival_id: int, user_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         unban_user(request.auth, festival, user_id)
         return 204, None
@@ -469,9 +470,9 @@ def remove_ban(request, festival_id: int, user_id: int):
 def list_festival_teams(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     return 200, list(list_teams(festival))
 
 
@@ -482,9 +483,9 @@ def list_festival_teams(request, festival_id: int):
 def create_festival_team(request, festival_id: int, payload: FestivalTeamIn):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         return 201, create_team(request.auth, festival, payload.name, payload.capacity)
     except ValidationError as e:
@@ -500,12 +501,12 @@ def update_festival_team(
 ):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        return 404, {"detail": "Team not found."}
+        return 404, {"detail": _("Team not found.")}
     try:
         return 200, update_team(
             request.auth,
@@ -525,12 +526,12 @@ def update_festival_team(
 def delete_festival_team(request, festival_id: int, team_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        return 404, {"detail": "Team not found."}
+        return 404, {"detail": _("Team not found.")}
     delete_team(request.auth, festival, team)
     return 204, None
 
@@ -542,9 +543,9 @@ def delete_festival_team(request, festival_id: int, team_id: int):
 def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         return 200, reorder_teams(request.auth, festival, payload.ids)
     except ValidationError as e:
@@ -561,12 +562,12 @@ def reorder_festival_teams(request, festival_id: int, payload: ReorderTeamsIn):
 def team_requirements(request, festival_id: int, team_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        return 404, {"detail": "Team not found."}
+        return 404, {"detail": _("Team not found.")}
     return 200, list_requirements(team)
 
 
@@ -579,15 +580,15 @@ def create_team_requirement(
 ):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        return 404, {"detail": "Team not found."}
+        return 404, {"detail": _("Team not found.")}
     question = festival.questions.filter(pk=payload.question_id).first()
     if question is None:
-        return 404, {"detail": "Question not found in this festival."}
+        return 404, {"detail": _("Question not found in this festival.")}
     try:
         return 201, create_requirement(team, question, payload.accepted)
     except ValidationError as e:
@@ -603,17 +604,17 @@ def delete_team_requirement(
 ):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     team = FestivalTeam.objects.filter(pk=team_id, festival=festival).first()
     if team is None:
-        return 404, {"detail": "Team not found."}
+        return 404, {"detail": _("Team not found.")}
     from crewlybase.apps.festivals.models import TeamRequirement
 
     req = TeamRequirement.objects.filter(pk=requirement_id, team=team).first()
     if req is None:
-        return 404, {"detail": "Requirement not found."}
+        return 404, {"detail": _("Requirement not found.")}
     delete_requirement(req)
     return 204, None
 
@@ -659,9 +660,9 @@ def festival_form(request, festival_id: int):
         .first()
     )
     if festival is None:
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if festival.status != FestivalStatus.OPEN:
-        return 422, {"detail": "This festival is not open for applications."}
+        return 422, {"detail": _("This festival is not open for applications.")}
     return 200, _form_response(festival)
 
 
@@ -673,9 +674,9 @@ def festival_form_manage(request, festival_id: int):
     """Organizer/co-admin view: returns form data for any festival status."""
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     festival = (
         Festival.objects.filter(pk=festival_id)
         .select_related("series")
@@ -692,9 +693,9 @@ def festival_form_manage(request, festival_id: int):
 def create_form_question(request, festival_id: int, payload: FormQuestionIn):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     try:
         question = create_question(
             request.auth,
@@ -718,14 +719,14 @@ def update_form_question(
 ):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     from crewlybase.apps.festivals.models import FormQuestion
 
     question = FormQuestion.objects.filter(pk=question_id, festival=festival).first()
     if question is None:
-        return 404, {"detail": "Question not found"}
+        return 404, {"detail": _("Question not found")}
     try:
         question = update_question(
             request.auth,
@@ -748,14 +749,14 @@ def update_form_question(
 def delete_form_question(request, festival_id: int, question_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     from crewlybase.apps.festivals.models import FormQuestion
 
     question = FormQuestion.objects.filter(pk=question_id, festival=festival).first()
     if question is None:
-        return 404, {"detail": "Question not found"}
+        return 404, {"detail": _("Question not found")}
     delete_question(request.auth, festival, question)
     return 204, None
 
@@ -767,9 +768,9 @@ def delete_form_question(request, festival_id: int, question_id: int):
 def reorder_form_questions(request, festival_id: int, payload: ReorderQuestionsIn):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     try:
         return 200, reorder_questions(request.auth, festival, payload.ids)
     except ValidationError as e:
@@ -778,19 +779,22 @@ def reorder_form_questions(request, festival_id: int, payload: ReorderQuestionsI
 
 @router.post(
     "/{festival_id}/form/copy-from-previous",
-    response={200: list[FormQuestionOut], 403: dict, 404: dict, 422: dict},
+    response={200: list[FormQuestionOut], 403: dict, 404: dict, 409: dict, 422: dict},
 )
 def copy_form_from_previous(request, festival_id: int, overwrite: bool = False):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Forbidden"}
+        return 403, {"detail": _("Forbidden")}
     try:
         return 200, copy_questions_from_previous_edition(
             request.auth, festival, overwrite
         )
     except ValidationError as e:
+        # "conflict" = questions already exist; the frontend re-asks with overwrite.
+        if "conflict" in e.message_dict:
+            return 409, {"detail": _validation_error_detail(e)}
         return 422, {"detail": _validation_error_detail(e)}
 
 
@@ -804,9 +808,9 @@ def copy_form_from_previous(request, festival_id: int, overwrite: bool = False):
 def festival_applications(request, festival_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     try:
         apps = list_festival_applications(request.auth, festival)
         return 200, list(apps)
@@ -821,9 +825,9 @@ def festival_applications(request, festival_id: int):
 def application_detail(request, festival_id: int, app_id: int):
     festival, error = _get_or_404_admin(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "You do not have permission to access this festival."}
+        return 403, {"detail": _("You do not have permission to access this festival.")}
     application = (
         Application.objects.filter(pk=app_id, festival=festival)
         .select_related("applicant__account", "festival__series")
@@ -831,7 +835,7 @@ def application_detail(request, festival_id: int, app_id: int):
         .first()
     )
     if application is None:
-        return 404, {"detail": "Application not found."}
+        return 404, {"detail": _("Application not found.")}
     try:
         return 200, get_application_detail(request.auth, festival, application)
     except ValidationError as e:
@@ -845,9 +849,9 @@ def application_detail(request, festival_id: int, app_id: int):
 def review_app(request, festival_id: int, app_id: int, payload: ApplicationReviewIn):
     festival, error = _get_or_404(request, festival_id)
     if error == "not_found":
-        return 404, {"detail": "Not Found"}
+        return 404, {"detail": _("Not Found")}
     if error == "forbidden":
-        return 403, {"detail": "Only the organizer can review applications."}
+        return 403, {"detail": _("Only the organizer can review applications.")}
     application = (
         Application.objects.filter(pk=app_id, festival=festival)
         .select_related("applicant__account", "festival__series")
@@ -855,7 +859,7 @@ def review_app(request, festival_id: int, app_id: int, payload: ApplicationRevie
         .first()
     )
     if application is None:
-        return 404, {"detail": "Application not found."}
+        return 404, {"detail": _("Application not found.")}
     try:
         return 200, review_application(request.auth, application, payload.status)
     except ValidationError as e:
