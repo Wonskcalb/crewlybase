@@ -4,6 +4,8 @@
     "signUp": "S'inscrire",
     "logOut": "Se déconnecter",
     "cancel": "Annuler",
+    "close": "Fermer",
+    "retry": "Réessayer",
     "confirm": "Confirmer",
     "somethingWentWrong": "Une erreur est survenue.",
     "loading": "…",
@@ -18,7 +20,49 @@
     "no": "Non"
   },
   "landing": {
-    "tagline": "Gérez les bénévoles de festival — des candidatures aux créneaux."
+    "tagline": "Gérez les bénévoles de festival — des candidatures aux créneaux.",
+    "eyebrow": "Gestion des bénévoles de festival",
+    "eyebrowShort": "Ops crew",
+    "headlineLine1": "La bonne équipe",
+    "headlineLine2": "sur le bon créneau.",
+    "sub": "Candidatures, revue, équipes et un planning qui se remplit tout seul — un seul endroit pour gérer les gens qui font tourner votre festival.",
+    "nav": {
+      "how": "Comment ça marche",
+      "volunteers": "Pour les bénévoles"
+    },
+    "ctaOrganizer": "Créer un festival",
+    "ctaVolunteer": "Devenir bénévole",
+    "ctaAccount": "Créer un compte",
+    "ctaOrganizeMobile": "J'organise un festival",
+    "legal": "Mentions légales",
+    "contact": "Contact",
+    "joinWithCode": "Rejoindre avec un code",
+    "proof": {
+      "seats": "places",
+      "day": "Ven. 12 sept.",
+      "autoAssign": "Auto-assignation · aperçu",
+      "nothingWritten": "rien n'est encore écrit",
+      "reversible": "Chaque action dans la console est réversible — annuler est à un raccourci près.",
+      "stat1": "places planifiées en un clic",
+      "stat2": "bénévoles habitués auto-acceptés",
+      "stat3": "app web et mobile",
+      "yourShifts": "Vos créneaux · Sam. 13 sept.",
+      "barTeam": "Respo bar",
+      "stageTeam": "Scène",
+      "offered": "Proposé"
+    },
+    "steps": {
+      "org1Title": "Ouvrir les inscriptions",
+      "org1Body": "Construisez le formulaire de candidature, listez vos équipes — Son, Lumière, Bar, Sécurité — et laissez l'équipe classer ce qu'elle préfère faire.",
+      "org2Title": "Examiner avec du contexte",
+      "org2Body": "Chaque candidat porte son historique : combien d'éditions il a déjà faites, ce qu'il a répondu, s'il a été banni.",
+      "org3Title": "Remplir le planning",
+      "org3Body": "Le solveur propose un plan équitable selon vos règles — temps de repos, plafonds journaliers, répartition équitable. Vous le voyez avant que rien ne soit écrit.",
+      "vol1Title": "Classez vos équipes, dans l'ordre",
+      "vol1Body": "Son, Lumière, Bar, Accueil — classez ce que vous préférez faire.",
+      "vol2Title": "Revenez, entrez plus vite",
+      "vol2Body": "Les bénévoles ayant déjà fait des éditions peuvent être acceptés sur-le-champ."
+    }
   },
   "login": {
     "title": "Connexion",
@@ -82,6 +126,15 @@
       "title": "Langue",
       "label": "Langue de l'interface",
       "updated": "Langue mise à jour."
+    },
+    "appearance": {
+      "title": "Apparence",
+      "label": "Thème",
+      "dark": "Sombre",
+      "light": "Clair",
+      "system": "Système",
+      "note": "S'applique à l'application web et mobile, sur tous les appareils où vous êtes connecté.",
+      "updated": "Apparence mise à jour."
     }
   },
   "menu": {
@@ -100,6 +153,7 @@
   "mySchedule": {
     "shiftFallback": "Créneau",
     "loading": "Chargement de votre planning…",
+    "errLoad": "Impossible de charger votre planning.",
     "empty": "Aucun créneau pour l'instant. Dès qu'un festival vous affecte, ils apparaîtront ici.",
     "upForGrabs_one": "{{count}} créneau à prendre",
     "upForGrabs_other": "{{count}} créneaux à prendre",
@@ -107,6 +161,10 @@
     "takeIt": "Le prendre",
     "errTake": "Impossible de prendre ce créneau.",
     "errChange": "Impossible de modifier ce créneau.",
+    "errExport": "Impossible d'exporter le calendrier.",
+    "toastTaken": "Créneau pris.",
+    "toastOffered": "Créneau proposé à l'échange.",
+    "toastWithdrawnOffer": "Proposition retirée.",
     "shiftsCount_one": "{{count}} créneau",
     "shiftsCount_other": "{{count}} créneaux",
     "festivalsCount_one": "{{count}} festival",
@@ -138,6 +196,7 @@
     "fullPickSwap": " — complet, choisissez qui échanger",
     "swapWith": "Échanger avec {{name}}",
     "loading": "Chargement du planning…",
+    "errLoad": "Impossible de charger le planning.",
     "slotsFilled": "places pourvues",
     "short_one": "{{count}} créneau incomplet",
     "short_other": "{{count}} créneaux incomplets",
@@ -148,12 +207,18 @@
     "dayShifts_one": "{{count}} créneau",
     "dayShifts_other": "{{count}} créneaux",
     "addShift": "Ajouter un créneau",
+    "emptyTitle": "Aucun créneau pour l'instant",
+    "emptyReason": "Ajoutez les créneaux dont vos équipes ont besoin, puis laissez l'auto-assignation les remplir. {{count}} bénévoles acceptés attendent.",
     "uncovered": "non couvert {{from}} → {{to}}",
     "deleteTitle": "Supprimer le créneau",
+    "toastShiftDeleted": "Créneau supprimé.",
+    "toastCleared": "Affectations effacées.",
     "deleteMsg": "Supprimer « {{label}} » le {{day}} ?",
     "clearTitle": "Vider toutes les affectations",
     "clearMsg": "Cela retirera toutes les affectations de tous les créneaux visibles. L'action est réversible via Annuler.",
+    "filterTeam": "Équipe",
     "allTeams": "Toutes les équipes",
+    "filterFill": "Remplissage",
     "anyFill": "Tout remplissage",
     "view": { "list": "Liste", "day": "Jour", "week": "Semaine" },
     "ops": {
@@ -182,6 +247,7 @@
       "repairs_one": "{{count}} réparation par chaîne d'éjection",
       "repairs_other": "{{count}} réparations par chaîne d'éjection",
       "fairness": "Équité : moy. {{mean}} h · p90 {{p90}} h",
+      "reversible": "Rien n'est écrit avant l'application. Relancez l'aperçu à tout moment.",
       "computing": "Calcul…",
       "rePreview": "Réactualiser l'aperçu",
       "preview": "Aperçu",
@@ -221,6 +287,8 @@
       "idle_one": "{{count}} bénévole accepté sans créneau",
       "idle_other": "{{count}} bénévoles acceptés sans créneau",
       "busiest": "Les plus sollicités",
+      "assign": "Assigner",
+      "noOpenShift": "Aucun créneau libre ne correspond à ses équipes.",
       "load": "{{day}} ce jour · {{total}} au total",
       "backOverview": "Vue d'ensemble du festival",
       "highlightTitle": "Mettre en évidence les créneaux de ce bénévole",
@@ -286,7 +354,8 @@
       "submit": "Candidater"
     },
     "discover": {
-      "empty": "Aucun festival ouvert aux candidatures pour le moment."
+      "empty": "Aucun festival ouvert aux candidatures pour le moment.",
+      "errLoad": "Impossible de charger les festivals ouverts."
     },
     "applications": {
       "answers_one": "{{count}} réponse",
@@ -296,7 +365,10 @@
       "withdrawing": "Retrait…",
       "withdraw": "Retirer",
       "reapply": "Recandidater",
+      "toastApplied": "Candidature envoyée.",
+      "toastWithdrawn": "Candidature retirée.",
       "empty": "Aucune candidature pour l'instant.",
+      "errLoad": "Impossible de charger vos candidatures.",
       "count_one": "{{count}} candidature",
       "count_other": "{{count}} candidatures",
       "sort": {
@@ -309,6 +381,7 @@
       "withdrawMsg": "Retirer votre candidature pour {{name}} ? Vous pourrez recandidater plus tard si les inscriptions sont encore ouvertes."
     },
     "organizer": {
+      "errLoad": "Impossible de charger vos festivals.",
       "coAdmin": "Co-administrateur",
       "manage": "Gérer →",
       "addEdition": "+ Ajouter une édition",
@@ -393,6 +466,10 @@
       "accepted": "{{count}} acceptées",
       "full": "Complet",
       "left": "{{count}} restantes",
+      "toastAccepted": "{{name}} accepté·e.",
+      "toastRejected": "{{name}} refusé·e.",
+      "toastBanned": "{{name}} banni·e.",
+      "toastUnbanned": "{{name}} débanni·e.",
       "unbanTitle": "Débannir l'utilisateur",
       "unbanMsg": "Lever le bannissement de {{name}} ? Cette personne pourra rejoindre les futures éditions de cette série.",
       "unban": "Débannir",
@@ -416,6 +493,7 @@
       "notOpen": "Les candidatures apparaîtront ici une fois les inscriptions ouvertes.",
       "page": "page {{page}} sur {{total}}",
       "closeHint": "Fermez les inscriptions pour accepter ou refuser.",
+      "closeRegistration": "Fermer les inscriptions",
       "col": { "applicant": "Candidat", "teams": "Équipes", "applied": "Candidaté", "status": "Statut" },
       "range": "{{from}}–{{to}} sur {{total}}",
       "prev": "← Précédent",
@@ -425,6 +503,7 @@
       "errAdd": "Échec de l'ajout de la question",
       "deleteTitle": "Supprimer la question",
       "deleteMsg": "Supprimer « {{text}} » ? Toutes les réponses existantes seront perdues.",
+      "toastDeleted": "Question supprimée.",
       "replaceTitle": "Remplacer les questions existantes ?",
       "replaceMsg": "Cela remplacera les {{count}} question(s) existantes par les questions de l'édition précédente.",
       "replace": "Remplacer",
@@ -437,6 +516,8 @@
       "noQuestions": "Aucune question pour l'instant.",
       "addQuestion": "Ajouter une question",
       "questionText": "Texte de la question",
+      "moveUp": "Déplacer « {{text}} » vers le haut",
+      "moveDown": "Déplacer « {{text}} » vers le bas",
       "required": "Obligatoire",
       "oneChoice": "Un choix par ligne",
       "adding": "Ajout…",
@@ -451,7 +532,10 @@
       }
     },
     "teams": {
+      "moveUp": "Déplacer {{name}} vers le haut",
+      "moveDown": "Déplacer {{name}} vers le bas",
       "errAdd": "Échec de l'ajout de l'équipe",
+      "toastDeleted": "Équipe « {{name}} » supprimée.",
       "deleteTitle": "Supprimer l'équipe",
       "deleteMsg": "Supprimer « {{name}} » ? Cette action est irréversible.",
       "empty": "Aucune équipe pour l'instant. Ajoutez-en une ci-dessous.",
@@ -499,7 +583,8 @@
       "redoTitle": "Rétablir : {{label}}",
       "nothingRedo": "Rien à rétablir",
       "undo": "Annuler",
-      "redo": "Rétablir"
+      "redo": "Rétablir",
+      "history": "Historique"
     },
     "vol": {
       "errLoad": "Impossible de charger ce bénévole.",
@@ -549,7 +634,8 @@
       "schedule": "Planning",
       "rules": "Règles de la série",
       "messaging": "Messagerie",
-      "soon": "bientôt"
+      "soon": "bientôt",
+      "more": "Plus"
     }
   }
 }

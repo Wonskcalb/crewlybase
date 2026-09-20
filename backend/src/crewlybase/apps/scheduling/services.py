@@ -53,11 +53,17 @@ def _check_window(festival: Festival, start: datetime.datetime, end: datetime.da
     day = dj_tz.localtime(start).date()
     if day < ops_start:
         raise ValidationError(
-            {"start": f"Shift starts before the operational window ({ops_start})."}
+            {
+                "start": _("Shift starts before the operational window (%(date)s).")
+                % {"date": ops_start}
+            }
         )
     if day > ops_end:
         raise ValidationError(
-            {"start": f"Shift starts after the operational window ({ops_end})."}
+            {
+                "start": _("Shift starts after the operational window (%(date)s).")
+                % {"date": ops_end}
+            }
         )
 
 
@@ -152,7 +158,10 @@ def create_shift(
     )
     if len(offsets) > MAX_REPEAT_DAYS:
         raise ValidationError(
-            {"extra_days": f"Cannot spread over more than {MAX_REPEAT_DAYS} days."}
+            {
+                "extra_days": _("Cannot spread over more than %(max)s days.")
+                % {"max": MAX_REPEAT_DAYS}
+            }
         )
 
     windows = []
@@ -171,8 +180,10 @@ def create_shift(
     if len(rows) > MAX_SHIFTS_PER_CREATE:
         raise ValidationError(
             {
-                "slot_minutes": f"That would create {len(rows)} shifts, "
-                f"more than the {MAX_SHIFTS_PER_CREATE} allowed at once."
+                "slot_minutes": _(
+                    "That would create %(count)s shifts, more than the %(max)s allowed at once."
+                )
+                % {"count": len(rows), "max": MAX_SHIFTS_PER_CREATE}
             }
         )
 
@@ -428,11 +439,11 @@ def move_assignment(
     _check_admin(user, festival)
     if assignment.shift.festival_id != festival.pk:
         raise ValidationError(
-            {"target_shift_id": "Both shifts must belong to the same festival."}
+            {"target_shift_id": _("Both shifts must belong to the same festival.")}
         )
     if assignment.shift_id == target_shift.pk:
         raise ValidationError(
-            {"target_shift_id": "This volunteer is already on that shift."}
+            {"target_shift_id": _("This volunteer is already on that shift.")}
         )
 
     moving = assignment.application
@@ -452,7 +463,11 @@ def move_assignment(
     ).first()
     if counterpart is None:
         raise ValidationError(
-            {"swap_with_application_id": "That volunteer is not on the target shift."}
+            {
+                "swap_with_application_id": _(
+                    "That volunteer is not on the target shift."
+                )
+            }
         )
     both = (assignment.pk, counterpart.pk)
     _check_assignable(moving, target_shift, exclude_assignment_ids=both)
@@ -563,14 +578,20 @@ def _check_swappable(shift: Shift) -> None:
         raise ValidationError({"festival": _("This festival is closed.")})
     if shift.team_id is not None and shift.team.swap_locked:
         raise ValidationError(
-            {"shift": f"{shift.team.name} shifts cannot be swapped between volunteers."}
+            {
+                "shift": _("%(team)s shifts cannot be swapped between volunteers.")
+                % {"team": shift.team.name}
+            }
         )
     freeze = rule_value(festival.series_id, "swap_freeze_days_before")
     if freeze is not None:
         deadline = festival.start_date - datetime.timedelta(days=freeze["days"])
         if dj_tz.now().date() >= deadline:
             raise ValidationError(
-                {"shift": f"Swaps closed on {deadline}; ask an admin instead."}
+                {
+                    "shift": _("Swaps closed on %(deadline)s; ask an admin instead.")
+                    % {"deadline": deadline}
+                }
             )
 
 
@@ -740,7 +761,7 @@ def apply_auto_assign(
     if snapshot.input_fingerprint != input_fingerprint:
         raise ValidationError(
             {
-                "input_fingerprint": (
+                "input_fingerprint": _(
                     "The schedule changed since the preview was generated. "
                     "Re-run the preview to get a fresh fingerprint."
                 )

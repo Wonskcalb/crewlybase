@@ -122,7 +122,10 @@ def _validate_and_save_answers(
     if missing:
         missing_texts = [q.text for q in questions if q.pk in missing]
         raise ValidationError(
-            {"answers": f"Required questions not answered: {', '.join(missing_texts)}"}
+            {
+                "answers": _("Required questions not answered: %(list)s")
+                % {"list": ", ".join(missing_texts)}
+            }
         )
     valid_ids = {q.pk for q in questions}
     # Hard delete: the volunteer is replacing their own answers wholesale, so
@@ -298,7 +301,7 @@ def review_application(
     ):
         raise ValidationError(
             {
-                "application": (
+                "application": _(
                     "This person is banned from this festival series. "
                     "Lift the ban before accepting them."
                 )
@@ -413,7 +416,7 @@ def get_series_volunteer_detail(
         # Refused rather than empty: an id from another series must not read as
         # "this person simply did nothing here".
         raise ValidationError(
-            {"user_id": "This volunteer has no history with this series."}
+            {"user_id": _("This volunteer has no history with this series.")}
         )
 
     ban = FestivalBan.objects.filter(

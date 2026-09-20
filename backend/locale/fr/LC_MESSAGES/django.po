@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Crewlybase\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-18 12:59+0000\n"
+"POT-Creation-Date: 2026-09-21 06:06+0000\n"
 "PO-Revision-Date: 2026-09-18 00:00+0000\n"
 "Last-Translator: Crewlybase\n"
 "Language-Team: French\n"
@@ -37,16 +37,20 @@ msgstr "Vous devez avoir au moins 18 ans."
 msgid "A user with this email already exists."
 msgstr "Un utilisateur avec cette adresse e-mail existe déjà."
 
-#: src/crewlybase/apps/accounts/services.py:123
+#: src/crewlybase/apps/accounts/services.py:124
 msgid "Unsupported language."
 msgstr "Langue non prise en charge."
 
-#: src/crewlybase/apps/accounts/services.py:139
-#: src/crewlybase/apps/accounts/services.py:150
+#: src/crewlybase/apps/accounts/services.py:126
+msgid "Unsupported theme."
+msgstr "Thème non pris en charge."
+
+#: src/crewlybase/apps/accounts/services.py:145
+#: src/crewlybase/apps/accounts/services.py:156
 msgid "Incorrect password."
 msgstr "Mot de passe incorrect."
 
-#: src/crewlybase/apps/accounts/services.py:141
+#: src/crewlybase/apps/accounts/services.py:147
 msgid "This email is already in use."
 msgstr "Cette adresse e-mail est déjà utilisée."
 
@@ -67,69 +71,86 @@ msgstr "Festival introuvable."
 msgid "You do not have access to this festival."
 msgstr "Vous n'avez pas accès à ce festival."
 
-#: src/crewlybase/apps/applications/services.py:159
+#: src/crewlybase/apps/applications/services.py:126
+#, python-format
+msgid "Required questions not answered: %(list)s"
+msgstr "Questions obligatoires sans réponse : %(list)s"
+
+#: src/crewlybase/apps/applications/services.py:162
 #: src/crewlybase/apps/festivals/api.py:665
 msgid "This festival is not open for applications."
 msgstr "Ce festival n'est pas ouvert aux candidatures."
 
-#: src/crewlybase/apps/applications/services.py:163
+#: src/crewlybase/apps/applications/services.py:166
 msgid "Organizers cannot apply to their own festival."
 msgstr "Les organisateurs ne peuvent pas candidater à leur propre festival."
 
-#: src/crewlybase/apps/applications/services.py:166
+#: src/crewlybase/apps/applications/services.py:169
 msgid "At least one team must be selected."
 msgstr "Au moins une équipe doit être sélectionnée."
 
-#: src/crewlybase/apps/applications/services.py:172
+#: src/crewlybase/apps/applications/services.py:175
 msgid "One or more selected teams do not belong to this festival."
 msgstr ""
 "Une ou plusieurs équipes sélectionnées n'appartiennent pas à ce festival."
 
-#: src/crewlybase/apps/applications/services.py:208
+#: src/crewlybase/apps/applications/services.py:211
 msgid "You have already applied to this festival."
 msgstr "Vous avez déjà candidaté à ce festival."
 
-#: src/crewlybase/apps/applications/services.py:220
-#: src/crewlybase/apps/applications/services.py:262
+#: src/crewlybase/apps/applications/services.py:223
+#: src/crewlybase/apps/applications/services.py:265
 msgid "This is not your application."
 msgstr "Ce n'est pas votre candidature."
 
-#: src/crewlybase/apps/applications/services.py:223
+#: src/crewlybase/apps/applications/services.py:226
 msgid "Answers can only be updated on pending applications."
 msgstr ""
 "Les réponses ne peuvent être modifiées que sur les candidatures en attente."
 
-#: src/crewlybase/apps/applications/services.py:229
+#: src/crewlybase/apps/applications/services.py:232
 msgid "Answers can only be updated while the festival is open."
 msgstr ""
 "Les réponses ne peuvent être modifiées que tant que le festival est ouvert."
 
-#: src/crewlybase/apps/applications/services.py:243
+#: src/crewlybase/apps/applications/services.py:246
 msgid "Application not found in this festival."
 msgstr "Candidature introuvable dans ce festival."
 
-#: src/crewlybase/apps/applications/services.py:265
+#: src/crewlybase/apps/applications/services.py:268
 msgid "Only pending applications can be withdrawn."
 msgstr "Seules les candidatures en attente peuvent être retirées."
 
-#: src/crewlybase/apps/applications/services.py:276
+#: src/crewlybase/apps/applications/services.py:279
 msgid "You do not own this festival."
 msgstr "Vous n'êtes pas propriétaire de ce festival."
 
-#: src/crewlybase/apps/applications/services.py:281
+#: src/crewlybase/apps/applications/services.py:284
 msgid ""
 "Applications can only be reviewed when the festival is in REVIEWING status."
 msgstr ""
 "Les candidatures ne peuvent être examinées que lorsque le festival est au "
 "statut REVIEWING."
 
-#: src/crewlybase/apps/applications/services.py:287
+#: src/crewlybase/apps/applications/services.py:290
 msgid "This application has already been reviewed."
 msgstr "Cette candidature a déjà été examinée."
 
-#: src/crewlybase/apps/applications/services.py:291
+#: src/crewlybase/apps/applications/services.py:294
 msgid "Status must be ACCEPTED or REJECTED."
 msgstr "Le statut doit être ACCEPTED ou REJECTED."
+
+#: src/crewlybase/apps/applications/services.py:305
+msgid ""
+"This person is banned from this festival series. Lift the ban before "
+"accepting them."
+msgstr ""
+"Cette personne est bannie de cette série de festivals. Levez le bannissement "
+"avant de l'accepter."
+
+#: src/crewlybase/apps/applications/services.py:419
+msgid "This volunteer has no history with this series."
+msgstr "Ce bénévole n'a aucun historique avec cette série."
 
 #: src/crewlybase/apps/festivals/api.py:172
 #: src/crewlybase/apps/festivals/api.py:185
@@ -302,7 +323,7 @@ msgstr "Vous n'êtes pas administrateur de ce festival."
 #: src/crewlybase/apps/festivals/services/core.py:234
 #: src/crewlybase/apps/journal/services.py:218
 #: src/crewlybase/apps/scheduling/services.py:39
-#: src/crewlybase/apps/scheduling/services.py:563
+#: src/crewlybase/apps/scheduling/services.py:578
 msgid "This festival is closed."
 msgstr "Ce festival est fermé."
 
@@ -379,6 +400,25 @@ msgstr "Plus rien à annuler."
 msgid "Nothing to redo."
 msgstr "Rien à rétablir."
 
+#: src/crewlybase/apps/scheduling/autoassign.py:981
+#, python-format
+msgid "%(count)s volunteers have no assignment at all"
+msgstr "%(count)s bénévoles n'ont aucune affectation"
+
+#: src/crewlybase/apps/scheduling/autoassign.py:1000
+#, python-format
+msgid "Team id=%(team_id)s is %(pct)s%% understaffed"
+msgstr "L'équipe id=%(team_id)s est en sous-effectif de %(pct)s%%"
+
+#: src/crewlybase/apps/scheduling/autoassign.py:1016
+#, python-format
+msgid ""
+"Team id=%(team_id)s has requirements; only %(qualified)s of %(total)s "
+"volunteers qualify"
+msgstr ""
+"L'équipe id=%(team_id)s a des prérequis ; seuls %(qualified)s bénévoles sur "
+"%(total)s sont qualifiés"
+
 #: src/crewlybase/apps/scheduling/services.py:49
 msgid "end must be after start."
 msgstr "La fin doit être postérieure au début."
@@ -387,39 +427,91 @@ msgstr "La fin doit être postérieure au début."
 msgid "A shift cannot last more than 24 hours."
 msgstr "Un créneau ne peut pas durer plus de 24 heures."
 
-#: src/crewlybase/apps/scheduling/services.py:102
+#: src/crewlybase/apps/scheduling/services.py:57
+#, python-format
+msgid "Shift starts before the operational window (%(date)s)."
+msgstr "Le créneau commence avant la plage opérationnelle (%(date)s)."
+
+#: src/crewlybase/apps/scheduling/services.py:64
+#, python-format
+msgid "Shift starts after the operational window (%(date)s)."
+msgstr "Le créneau commence après la plage opérationnelle (%(date)s)."
+
+#: src/crewlybase/apps/scheduling/services.py:108
 msgid "Team not found in this festival."
 msgstr "Équipe introuvable dans ce festival."
 
-#: src/crewlybase/apps/scheduling/services.py:262
+#: src/crewlybase/apps/scheduling/services.py:162
+#, python-format
+msgid "Cannot spread over more than %(max)s days."
+msgstr "Impossible de s'étaler sur plus de %(max)s jours."
+
+#: src/crewlybase/apps/scheduling/services.py:184
+#, python-format
+msgid ""
+"That would create %(count)s shifts, more than the %(max)s allowed at once."
+msgstr ""
+"Cela créerait %(count)s créneaux, plus que les %(max)s autorisés en une fois."
+
+#: src/crewlybase/apps/scheduling/services.py:273
 msgid "Applicant not found in this festival."
 msgstr "Candidat introuvable dans ce festival."
 
-#: src/crewlybase/apps/scheduling/services.py:266
+#: src/crewlybase/apps/scheduling/services.py:277
 msgid "Only accepted applicants can be assigned."
 msgstr "Seuls les candidats acceptés peuvent être affectés."
 
-#: src/crewlybase/apps/scheduling/services.py:363
+#: src/crewlybase/apps/scheduling/services.py:374
 msgid "Already assigned to this shift."
 msgstr "Déjà affecté à ce créneau."
 
-#: src/crewlybase/apps/scheduling/services.py:555
+#: src/crewlybase/apps/scheduling/services.py:442
+msgid "Both shifts must belong to the same festival."
+msgstr "Les deux créneaux doivent appartenir au même festival."
+
+#: src/crewlybase/apps/scheduling/services.py:446
+msgid "This volunteer is already on that shift."
+msgstr "Ce bénévole est déjà sur ce créneau."
+
+#: src/crewlybase/apps/scheduling/services.py:468
+msgid "That volunteer is not on the target shift."
+msgstr "Ce bénévole n'est pas sur le créneau cible."
+
+#: src/crewlybase/apps/scheduling/services.py:570
 msgid "This is not your shift."
 msgstr "Ce n'est pas votre créneau."
 
-#: src/crewlybase/apps/scheduling/services.py:629
+#: src/crewlybase/apps/scheduling/services.py:582
+#, python-format
+msgid "%(team)s shifts cannot be swapped between volunteers."
+msgstr "Les créneaux %(team)s ne peuvent pas être échangés entre bénévoles."
+
+#: src/crewlybase/apps/scheduling/services.py:592
+#, python-format
+msgid "Swaps closed on %(deadline)s; ask an admin instead."
+msgstr "Échanges fermés depuis le %(deadline)s ; contactez un administrateur."
+
+#: src/crewlybase/apps/scheduling/services.py:650
 msgid "Only accepted volunteers of this festival can take a shift."
 msgstr ""
 "Seuls les bénévoles acceptés de ce festival peuvent prendre un créneau."
 
-#: src/crewlybase/apps/scheduling/services.py:636
+#: src/crewlybase/apps/scheduling/services.py:657
 msgid "You are banned from this festival."
 msgstr "Vous êtes banni de ce festival."
 
-#: src/crewlybase/apps/scheduling/services.py:644
+#: src/crewlybase/apps/scheduling/services.py:665
 msgid "This shift is no longer up for grabs."
 msgstr "Ce créneau n'est plus disponible."
 
-#: src/crewlybase/apps/scheduling/services.py:647
+#: src/crewlybase/apps/scheduling/services.py:668
 msgid "This shift is already yours."
 msgstr "Ce créneau est déjà le vôtre."
+
+#: src/crewlybase/apps/scheduling/services.py:765
+msgid ""
+"The schedule changed since the preview was generated. Re-run the preview to "
+"get a fresh fingerprint."
+msgstr ""
+"Le planning a changé depuis la génération de l'aperçu. Relancez l'aperçu "
+"pour obtenir une empreinte à jour."

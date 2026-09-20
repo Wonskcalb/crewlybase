@@ -270,3 +270,55 @@ def test_update_account_rejects_unknown_language(db):
         )
     user.account.refresh_from_db()
     assert user.account.language == "en"
+
+
+@pytest.mark.django_db
+def test_update_account_default_theme_is_dark(db):
+    """
+    Given a newly registered user
+    When no theme has ever been set
+    Then the Account defaults to "DARK"
+    """
+    user = UserFactory()
+    assert user.account.theme == "DARK"
+
+
+@pytest.mark.django_db
+def test_update_account_persists_theme(db):
+    """
+    Given an existing user with the default DARK theme
+    When update_account is called with theme="LIGHT"
+    Then the Account stores "LIGHT"
+    """
+    user = UserFactory()
+    update_account(
+        user,
+        first_name="A",
+        last_name="B",
+        birth_date=date(1990, 1, 1),
+        location="Paris",
+        theme="LIGHT",
+    )
+    user.account.refresh_from_db()
+    assert user.account.theme == "LIGHT"
+
+
+@pytest.mark.django_db
+def test_update_account_rejects_unknown_theme(db):
+    """
+    Given an existing user
+    When update_account is called with an unsupported theme value
+    Then a ValidationError is raised and the stored preference is unchanged
+    """
+    user = UserFactory()
+    with pytest.raises(ValidationError, match="theme"):
+        update_account(
+            user,
+            first_name="A",
+            last_name="B",
+            birth_date=date(1990, 1, 1),
+            location="Paris",
+            theme="BLUE",
+        )
+    user.account.refresh_from_db()
+    assert user.account.theme == "DARK"

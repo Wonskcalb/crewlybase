@@ -34,24 +34,24 @@ export default function JoinAdmin() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center gap-4">
-        <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
+    <div className="min-h-screen bg-canvas">
+      <header className="bg-surface border-b border-line px-6 py-4 flex items-center gap-4">
+        <Link to="/dashboard" className="text-sm text-ink-muted hover:text-ink transition-colors">
           ← {t('common.dashboard')}
         </Link>
-        <span className="text-gray-300">/</span>
-        <span className="text-sm font-semibold text-gray-900">{t('menu.joinFestival')}</span>
+        <span className="text-ink-muted">/</span>
+        <span className="text-sm font-semibold text-ink">{t('menu.joinFestival')}</span>
       </header>
 
       <main className="max-w-sm mx-auto px-4 py-16 space-y-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-gray-900">{t('join.title')}</h1>
-          <p className="text-sm text-gray-500">{t('join.subtitle')}</p>
+          <h1 className="text-2xl font-bold text-ink">{t('join.title')}</h1>
+          <p className="text-sm text-ink-secondary">{t('join.subtitle')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('join.accessCode')}</label>
+            <label className="block text-sm font-medium text-ink mb-1">{t('join.accessCode')}</label>
             <input
               type="text"
               value={code}
@@ -59,14 +59,14 @@ export default function JoinAdmin() {
               placeholder="XXXX-XXX-XXXX"
               required
               spellCheck={false}
-              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm font-mono tracking-widest focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <button
             type="submit"
             disabled={loading || code.length < 12}
-            className="w-full rounded-xl bg-indigo-600 text-white font-medium py-3 text-sm hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            className="w-full rounded-sm bg-action text-action-on font-medium py-3 text-sm hover:bg-action-hover transition-colors disabled:opacity-50"
           >
             {loading ? t('join.joining') : t('join.submit')}
           </button>

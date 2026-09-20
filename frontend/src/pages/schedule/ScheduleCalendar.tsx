@@ -41,18 +41,18 @@ function Block({ placed, offset, selected, dimmed, onClick }: {
         width: `${100 / lanes}%`,
       }}
       className={`absolute px-1.5 py-0.5 rounded-lg border-l-4 text-left overflow-hidden hover:brightness-95 transition-all ${FILL_BLOCK[fill]} ${
-        selected ? 'ring-2 ring-indigo-600 ring-offset-1 z-10' : ''
+        selected ? 'ring-[length:var(--size-bar)] ring-action ring-offset-1 z-10' : ''
       } ${dimmed ? 'opacity-30' : ''}`}
     >
-      <span className={`block font-medium text-gray-900 truncate ${short ? 'text-[10px]' : 'text-xs'}`}>
+      <span className={`block font-medium text-ink truncate ${short ? 'text-[10px]' : 'text-xs'}`}>
         {shiftLabel(shift)}
       </span>
       {!short && (
-        <span className="block text-[10px] text-gray-500 truncate">
+        <span className="block text-[10px] text-ink-secondary truncate">
           {formatTime(shift.start)}–{formatTime(shift.end)}{clipped && ' (+1)'}
         </span>
       )}
-      <span className="block text-[10px] font-semibold text-gray-700 tabular-nums">
+      <span className="block text-[10px] font-semibold text-ink tabular-nums">
         {shift.assignments.length}/{shift.capacity}
       </span>
     </button>
@@ -65,7 +65,7 @@ function HourGutter({ from, to }: { from: number; to: number }) {
       {Array.from({ length: to - from }, (_, i) => (
         <div
           key={i}
-          className="absolute right-1 text-[10px] text-gray-400 tabular-nums -translate-y-1/2"
+          className="absolute right-1 text-[10px] text-ink-muted tabular-nums -translate-y-1/2"
           style={{ top: `${i * PX_PER_HOUR}px` }}
         >
           {String(from + i).padStart(2, '0')}:00
@@ -86,14 +86,14 @@ function Column({ label, sublabel, placed, from, to, selectedId, highlighted, on
   onOpen: (s: Shift) => void
 }) {
   return (
-    <div className="flex-1 min-w-32 border-l border-gray-100">
-      <div className="h-10 px-2 py-1 border-b border-gray-200 sticky top-0 bg-white z-10 flex flex-col justify-center">
-        <p className="text-xs font-medium text-gray-900 truncate leading-tight">{label}</p>
-        {sublabel && <p className="text-[10px] text-gray-400 leading-tight">{sublabel}</p>}
+    <div className="flex-1 min-w-32 border-l border-line-subtle">
+      <div className="h-10 px-2 py-1 border-b border-line sticky top-0 bg-surface z-10 flex flex-col justify-center">
+        <p className="text-xs font-medium text-ink truncate leading-tight">{label}</p>
+        {sublabel && <p className="text-[10px] text-ink-muted leading-tight">{sublabel}</p>}
       </div>
       <div className="relative" style={{ height: `${(to - from) * PX_PER_HOUR}px` }}>
         {Array.from({ length: to - from }, (_, i) => (
-          <div key={i} className="absolute inset-x-0 border-t border-gray-100" style={{ top: `${i * PX_PER_HOUR}px` }} />
+          <div key={i} className="absolute inset-x-0 border-t border-line-subtle" style={{ top: `${i * PX_PER_HOUR}px` }} />
         ))}
         {placed.map(p => (
           <Block
@@ -135,14 +135,14 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
     ]
 
     if (columns.length === 0) {
-      return <p className="text-sm text-gray-400 bg-white border border-gray-200 rounded-xl p-6 text-center">{t('schedule.noShiftDay')}</p>
+      return <p className="text-sm text-ink-muted bg-surface border border-line rounded-sm p-6 text-center">{t('schedule.noShiftDay')}</p>
     }
 
     return (
-      <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+      <div className="bg-surface border border-line rounded-sm overflow-x-auto">
         <div className="flex min-w-max">
           <div className="w-12 shrink-0">
-            <div className="h-10 border-b border-gray-200" />
+            <div className="h-10 border-b border-line" />
             <HourGutter from={from} to={to} />
           </div>
           {columns.map(col => {
@@ -182,10 +182,10 @@ export default function ScheduleCalendar({ view, day, days, shifts, teams, selec
   const [from, to] = hourRange(perDay.flatMap(d => d.items))
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl overflow-x-auto">
+    <div className="bg-surface border border-line rounded-sm overflow-x-auto">
       <div className="flex min-w-max">
         <div className="w-12 shrink-0">
-          <div className="h-10 border-b border-gray-200" />
+          <div className="h-10 border-b border-line" />
           <HourGutter from={from} to={to} />
         </div>
         {perDay.map(d => (

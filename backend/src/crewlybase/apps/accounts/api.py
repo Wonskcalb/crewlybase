@@ -87,6 +87,7 @@ def update_me(request, payload: AccountUpdateIn):
             birth_date=payload.birth_date,
             location=payload.location,
             language=payload.language,
+            theme=payload.theme,
         )
         return 200, UserOut.from_user(user)
     except ValidationError as e:

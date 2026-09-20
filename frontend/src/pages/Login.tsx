@@ -35,42 +35,42 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white px-4">
+    <div className="min-h-screen flex items-center justify-center bg-surface px-4">
       <div className="w-full max-w-sm space-y-6">
-        <h1 className="text-3xl font-bold text-gray-900 text-center">{t('login.title')}</h1>
+        <h1 className="text-3xl font-bold text-ink text-center">{t('login.title')}</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('login.email')}</label>
+            <label className="block text-sm font-medium text-ink mb-1">{t('login.email')}</label>
             <input
               name="email"
               type="email"
               required
               autoComplete="email"
-              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{t('login.password')}</label>
+            <label className="block text-sm font-medium text-ink mb-1">{t('login.password')}</label>
             <input
               name="password"
               type="password"
               required
               autoComplete="current-password"
-              className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
             />
           </div>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-indigo-600 text-white font-medium py-3 hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            className="w-full rounded-sm bg-action text-action-on font-medium py-3 hover:bg-action-hover transition-colors disabled:opacity-50"
           >
             {loading ? t('login.submitting') : t('common.logIn')}
           </button>
         </form>
-        <p className="text-center text-sm text-gray-500">
+        <p className="text-center text-sm text-ink-secondary">
           {t('login.noAccount')}{' '}
-          <Link to="/register" className="text-indigo-600 hover:underline">
+          <Link to="/register" className="text-action hover:underline">
             {t('common.signUp')}
           </Link>
         </p>
