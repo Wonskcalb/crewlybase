@@ -1,1 +1,146 @@
 @import "tailwindcss";
+
+/* ── Theme values ─────────────────────────────────────────── */
+:root {                                   /* dark — the default */
+  --c-canvas:        #12120F;
+  --c-surface:       #1B1B17;
+  --c-sunken:        #24241F;
+  --c-contrast:      #F2F0E9;   /* inverts between themes */
+
+  --c-text:          #F2F0E9;
+  --c-text-2:        #B5B0A3;
+  --c-text-muted:    #8A857A;
+  --c-text-on-contrast: #12120F;
+
+  --c-line-subtle:   #24241F;
+  --c-line:          #2F2F28;
+  --c-line-strong:   #45453C;
+
+  --c-action:        #E4573A;
+  --c-action-hover:  #F2705A;
+  --c-action-on:     #12120F;   /* label ON an action fill */
+  --c-action-focus:  #8A4436;
+
+  --c-filled:        #D8FF3E;   /* signal.filled — filled seats */
+  --c-empty:         #5A2C24;
+
+  --c-success:       #C6F24E;  --c-success-bg: #1E3326;
+  --c-warning:       #E8B64A;  --c-warning-bg: #2E2513;
+  --c-danger:        #FF6F5E;  --c-danger-bg:  #3A1A16;
+  --c-neutral:       #B5B0A3;  --c-neutral-bg: #2A2A24;
+  --c-info:          #6FA8DC;  --c-info-bg:    #16242E;
+
+  --c-team-1: #6FA8DC; --c-team-2: #E8B64A; --c-team-3: #B18AE0; --c-team-4: #5FC98D;
+  --c-team-5: #E0894A; --c-team-6: #9BC96A; --c-team-7: #E08AAE; --c-team-8: #63BFBF;
+
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --c-canvas:        #F4F2EC;
+  --c-surface:       #FFFFFF;
+  --c-sunken:        #EDEAE1;
+  --c-contrast:      #1A1917;
+
+  --c-text:          #1A1917;
+  --c-text-2:        #57534A;
+  --c-text-muted:    #8A857A;
+  --c-text-on-contrast: #F4F2EC;
+
+  --c-line-subtle:   #EDEAE1;
+  --c-line:          #E3DFD5;
+  --c-line-strong:   #CFC9BB;
+
+  --c-action:        #C0391E;
+  --c-action-hover:  #A32F17;
+  --c-action-on:     #FFFFFF;
+  --c-action-focus:  #F0CFC6;
+
+  --c-filled:        #4A7A16;
+  --c-empty:         #E8C9C0;
+
+  --c-success:       #3F6B12;  --c-success-bg: #E4F0D8;
+  --c-warning:       #8A5A00;  --c-warning-bg: #FBEFD2;
+  --c-danger:        #B3261E;  --c-danger-bg:  #F8E2DC;
+  --c-neutral:       #57534A;  --c-neutral-bg: #E6E2D8;
+  --c-info:          #2F5E8A;  --c-info-bg:    #EAF1F7;
+
+  --c-team-1: #2F5E8A; --c-team-2: #8A5A00; --c-team-3: #6D3FA0; --c-team-4: #1F7A4D;
+  --c-team-5: #B3591F; --c-team-6: #4A7A2F; --c-team-7: #8A3A5E; --c-team-8: #2F6E6E;
+
+  --shadow-overlay: 0 8px 24px rgba(26, 25, 23, 0.14);
+  color-scheme: light;
+}
+
+/* ── Tailwind theme — names, not values ───────────────────── */
+@theme {
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-sans:    "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono:    "IBM Plex Mono", ui-monospace, monospace;
+
+  --text-label:      0.625rem;  /* 10 */
+  --text-mono-sm:    0.6875rem; /* 11 */
+  --text-mono-lg:    1.375rem;  /* 22 — big figures (solver, coverage strip), B §3 mono.lg */
+  --text-body-sm:    0.8125rem; /* 13 */
+  --text-body-md:    0.875rem;  /* 14 — console default */
+  --text-body-lg:    1rem;      /* 16 — volunteer default, and every input */
+  --text-display-sm: 1.25rem;   /* 20 */
+  --text-display-md: 1.625rem;  /* 26 */
+  --text-display-lg: 2.125rem;  /* 34 */
+  --text-display-xl: 4.75rem;   /* 76 — hero only */
+
+  --color-canvas:        var(--c-canvas);
+  --color-surface:       var(--c-surface);
+  --color-sunken:        var(--c-sunken);
+  --color-contrast:      var(--c-contrast);
+  --color-ink:           var(--c-text);
+  --color-ink-secondary: var(--c-text-2);
+  --color-ink-muted:     var(--c-text-muted);
+  --color-ink-on-contrast: var(--c-text-on-contrast);
+  --color-line-subtle:   var(--c-line-subtle);
+  --color-line:          var(--c-line);
+  --color-line-strong:   var(--c-line-strong);
+  --color-action:        var(--c-action);
+  --color-action-hover:  var(--c-action-hover);
+  --color-action-on:     var(--c-action-on);
+  --color-action-focus:  var(--c-action-focus);
+  --color-filled:        var(--c-filled);
+  --color-empty:         var(--c-empty);
+  --color-success:       var(--c-success);
+  --color-success-bg:    var(--c-success-bg);
+  --color-warning:       var(--c-warning);
+  --color-warning-bg:    var(--c-warning-bg);
+  --color-danger:        var(--c-danger);
+  --color-danger-bg:     var(--c-danger-bg);
+  --color-neutral:       var(--c-neutral);
+  --color-neutral-bg:    var(--c-neutral-bg);
+  --color-info:          var(--c-info);
+  --color-info-bg:       var(--c-info-bg);
+
+  --spacing: 0.25rem;          /* p-2 = 8, p-4 = 16, p-6 = 24 … */
+
+  --radius-xs: 4px;   /* pills, chips, meter segments */
+  --radius-sm: 6px;   /* buttons, inputs, nav items */
+  --radius-md: 10px;  /* containers */
+  --radius-lg: 16px;  /* bottom sheets (top corners) */
+
+  --size-touch:       44px;
+  --size-control:     36px;
+  --size-row-dense:   44px;
+  --size-row-comfy:   56px;
+  --size-row-touch:   64px;
+  --size-rail:        232px;
+  --size-panel:       352px;
+  --size-header:      56px;
+  --size-tabbar:      64px;
+  --size-gutter-time: 104px;
+
+  /* ── Shape constants (B §7 "Shape language") — recurring forms named
+     there but not enumerated in D §2's literal token block. Added so
+     components never hardcode these instead of using a token. ── */
+  --size-bar:        3px;   /* team bar · selection inset marker · focus ring */
+  --size-meter-seg:  6px;   /* fill meter segment thickness */
+  --size-grabber-w:  40px;  /* bottom sheet grabber */
+  --size-grabber-h:  4px;
+}

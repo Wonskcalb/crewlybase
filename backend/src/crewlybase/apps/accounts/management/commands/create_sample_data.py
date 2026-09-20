@@ -488,6 +488,8 @@ class Command(BaseCommand):
             account.birth_date = datetime.date.fromisoformat(birth_date)
             # Deterministic mix so both locales appear in sample data.
             account.language = "fr" if idx % 2 else "en"
+            # Deterministic mix so all three theme preferences appear in sample data.
+            account.theme = ("DARK", "LIGHT", "SYSTEM")[idx % 3]
             account.save()
             crew.append(user)
 

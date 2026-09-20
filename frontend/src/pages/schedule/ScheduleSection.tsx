@@ -5,9 +5,14 @@ import type { Assignable, AutoAssignPlan, Festival, FestivalTeam, Shift } from '
 import ConfirmModal from '../../components/ConfirmModal'
 import ScheduleCalendar from './ScheduleCalendar'
 import ShiftPanel, { emptyForm, type ShiftForm } from './ShiftPanel'
+import ShiftRow from '../../components/ui/ShiftRow'
+import Button from '../../components/ui/Button'
+import Dialog from '../../components/ui/Dialog'
+import Chip from '../../components/ui/Chip'
+import { useToast } from '../../components/ui/Toast'
+import EmptyState from '../../components/ui/EmptyState'
+import SkeletonRows from '../../components/ui/SkeletonRows'
 import {
-  FILL_BADGE,
-  FILL_BORDER,
   fillLabel,
   type Fill,
   daysBetween,
@@ -55,19 +60,19 @@ function OpsWindowEditor({ festival, onChange }: {
     }
   }
 
-  const field = 'rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500'
+  const field = 'rounded-sm border border-line-strong px-3 py-2 text-sm focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus'
 
   if (!editing) {
     return (
-      <div className="bg-white border border-gray-200 rounded-xl p-4 flex items-center justify-between gap-3">
+      <div className="bg-surface border border-line rounded-sm p-4 flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-gray-500">{t('schedule.ops.title')}</p>
-          <p className="text-sm font-medium text-gray-900">
+          <p className="text-xs text-ink-secondary">{t('schedule.ops.title')}</p>
+          <p className="text-sm font-medium text-ink">
             {formatDay(festival.ops_start_date ?? festival.start_date)} → {formatDay(festival.ops_end_date ?? festival.end_date)}
           </p>
-          {!custom && <p className="text-xs text-gray-400 mt-0.5">{t('schedule.ops.sameAsFestival')}</p>}
+          {!custom && <p className="text-xs text-ink-muted mt-0.5">{t('schedule.ops.sameAsFestival')}</p>}
         </div>
-        <button onClick={() => setEditing(true)} className="text-sm text-indigo-600 hover:text-indigo-800 font-medium shrink-0">
+        <button onClick={() => setEditing(true)} className="text-sm text-action hover:text-ink font-medium shrink-0">
           {t('common.edit')}
         </button>
       </div>
@@ -75,54 +80,33 @@ function OpsWindowEditor({ festival, onChange }: {
   }
 
   return (
-    <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-3">
-      <p className="text-xs text-gray-500">{t('schedule.ops.editHint')}</p>
+    <div className="bg-surface border border-line rounded-sm p-4 space-y-3">
+      <p className="text-xs text-ink-secondary">{t('schedule.ops.editHint')}</p>
       <div className="flex flex-wrap gap-3">
         <label className="flex-1 min-w-32">
-          <span className="text-xs text-gray-500">{t('schedule.ops.from')}</span>
+          <span className="text-xs text-ink-secondary">{t('schedule.ops.from')}</span>
           <input type="date" value={start} onChange={e => setStart(e.target.value)} className={`${field} w-full`} />
         </label>
         <label className="flex-1 min-w-32">
-          <span className="text-xs text-gray-500">{t('schedule.ops.to')}</span>
+          <span className="text-xs text-ink-secondary">{t('schedule.ops.to')}</span>
           <input type="date" value={end} onChange={e => setEnd(e.target.value)} className={`${field} w-full`} />
         </label>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button onClick={() => save(start, end)} disabled={saving} className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
+        <button onClick={() => save(start, end)} disabled={saving} className="rounded-sm bg-action text-action-on px-4 py-2 text-sm font-medium hover:bg-action-hover transition-colors disabled:opacity-50">
           {saving ? '…' : t('common.save')}
         </button>
-        <button onClick={() => setEditing(false)} disabled={saving} className="rounded-xl border border-gray-300 text-gray-700 px-4 py-2 text-sm font-medium hover:bg-gray-50 transition-colors">
+        <button onClick={() => setEditing(false)} disabled={saving} className="rounded-sm border border-line-strong text-ink px-4 py-2 text-sm font-medium hover:bg-sunken transition-colors">
           {t('common.cancel')}
         </button>
         {custom && (
-          <button onClick={() => save(null, null)} disabled={saving} className="rounded-xl text-gray-500 px-3 py-2 text-sm hover:text-gray-700 transition-colors">
+          <button onClick={() => save(null, null)} disabled={saving} className="rounded-sm text-ink-secondary px-3 py-2 text-sm hover:text-ink transition-colors">
             {t('schedule.ops.reset')}
           </button>
         )}
       </div>
     </div>
-  )
-}
-
-// ── filter pills ──────────────────────────────────────────────────────────────
-
-function Pill({ active, onClick, children, tone = 'indigo' }: {
-  active: boolean
-  onClick: () => void
-  children: React.ReactNode
-  tone?: 'indigo' | Fill
-}) {
-  const activeClass = tone === 'indigo' ? 'bg-indigo-600 text-white' : FILL_BADGE[tone]
-  return (
-    <button
-      onClick={onClick}
-      className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-        active ? activeClass : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-      }`}
-    >
-      {children}
-    </button>
   )
 }
 
@@ -169,93 +153,73 @@ function AutoAssignPanel({ festivalId, onApplied }: {
     }
   }
 
-  if (!open) {
-    return (
-      <button
-        onClick={() => setOpen(true)}
-        className="rounded-xl bg-indigo-600 text-white px-4 py-2 text-sm font-medium hover:bg-indigo-700 transition-colors"
-      >
-        {t('schedule.auto.title')}
-      </button>
-    )
-  }
-
   return (
-    <div className="bg-white border border-indigo-200 rounded-xl p-4 space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-semibold text-gray-900">{t('schedule.auto.title')}</p>
-        <button onClick={() => { setOpen(false); setPlan(null); setError('') }} className="text-gray-400 hover:text-gray-600 text-xs">✕ {t('schedule.auto.close')}</button>
-      </div>
+    <>
+      <Button variant="primary" onClick={() => setOpen(true)}>{t('schedule.auto.title')}</Button>
+      <Dialog
+        open={open}
+        onClose={() => { setOpen(false); setPlan(null); setError('') }}
+        title={t('schedule.auto.title')}
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" className="flex-1" onClick={preview} disabled={previewing || applying}>
+              {previewing ? t('schedule.auto.computing') : plan ? t('schedule.auto.rePreview') : t('schedule.auto.preview')}
+            </Button>
+            {plan && (
+              <Button variant="primary" className="flex-1" onClick={apply} disabled={applying}>
+                {applying ? t('schedule.auto.applying') : t('schedule.auto.apply', { count: plan.filled })}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {error && <p className="text-body-sm text-danger mb-3">{error}</p>}
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+        {!plan && <p className="text-body-sm text-ink-secondary">{t('schedule.auto.intro')}</p>}
 
-      {!plan && (
-        <p className="text-xs text-gray-500">
-          {t('schedule.auto.intro')}
-        </p>
-      )}
-
-      {plan && (
-        <div className="space-y-2">
-          <div className="flex gap-4 text-sm">
-            <span><span className="font-semibold text-green-700">{plan.filled}</span> {t('schedule.auto.filled')}</span>
-            <span><span className="font-semibold text-red-600">{plan.unfilled}</span> {t('schedule.auto.unfilled')}</span>
-            <span className="text-gray-400">{t('schedule.auto.ofSeats', { count: plan.seats })}</span>
-          </div>
-
-          {plan.warnings.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200 rounded-lg p-2 space-y-0.5">
-              {plan.warnings.map((w, i) => (
-                <p key={i} className="text-xs text-amber-800">⚠ {w}</p>
-              ))}
-            </div>
-          )}
-
-          {plan.unfilled_seats.length > 0 && (
-            <details className="text-xs text-gray-600">
-              <summary className="cursor-pointer hover:text-gray-900 font-medium">
-                {t('schedule.auto.unfilledShifts', { count: plan.unfilled_seats.length })}
-              </summary>
-              <ul className="mt-1 space-y-0.5 pl-2">
-                {plan.unfilled_seats.map(u => (
-                  <li key={u.shift_id}>
-                    {t('schedule.auto.seatMissing', { id: u.shift_id, missing: u.seats_missing })}{' '}
-                    {Object.entries(u.blocked).map(([code, n]) => `${n}×${code}`).join(', ')}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-
-          {plan.repairs.length > 0 && (
-            <p className="text-xs text-gray-500">{t('schedule.auto.repairs', { count: plan.repairs.length })}</p>
-          )}
-
-          <p className="text-xs text-gray-400">
-            {t('schedule.auto.fairness', { mean: plan.fairness.mean_hours, p90: plan.fairness.p90_hours })}
-          </p>
-        </div>
-      )}
-
-      <div className="flex gap-2 flex-wrap">
-        <button
-          onClick={preview}
-          disabled={previewing || applying}
-          className="rounded-xl border border-indigo-300 text-indigo-700 px-3 py-1.5 text-sm font-medium hover:bg-indigo-50 transition-colors disabled:opacity-50"
-        >
-          {previewing ? t('schedule.auto.computing') : plan ? t('schedule.auto.rePreview') : t('schedule.auto.preview')}
-        </button>
         {plan && (
-          <button
-            onClick={apply}
-            disabled={applying}
-            className="rounded-xl bg-indigo-600 text-white px-3 py-1.5 text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50"
-          >
-            {applying ? t('schedule.auto.applying') : t('schedule.auto.apply', { count: plan.filled })}
-          </button>
+          <div className="space-y-3">
+            <div className="flex gap-5">
+              <span className="font-mono text-mono-lg font-semibold text-success">{plan.filled}<span className="ml-1.5 font-sans text-body-sm font-normal text-ink-secondary">{t('schedule.auto.filled')}</span></span>
+              <span className="font-mono text-mono-lg font-semibold text-danger">{plan.unfilled}<span className="ml-1.5 font-sans text-body-sm font-normal text-ink-secondary">{t('schedule.auto.unfilled')}</span></span>
+              <span className="font-mono text-mono-lg font-semibold text-ink">{plan.fairness.mean_hours}<span className="ml-1.5 font-sans text-body-sm font-normal text-ink-secondary">{t('schedule.auto.fairness', { mean: plan.fairness.mean_hours, p90: plan.fairness.p90_hours })}</span></span>
+            </div>
+            <p className="text-body-sm text-ink-muted">{t('schedule.auto.ofSeats', { count: plan.seats })}</p>
+
+            {plan.warnings.length > 0 && (
+              <div className="bg-warning-bg border border-warning/40 rounded-md p-3 space-y-1">
+                {plan.warnings.map((w, i) => (
+                  <p key={i} className="text-body-sm text-warning">⚠ {w}</p>
+                ))}
+              </div>
+            )}
+
+            {plan.unfilled_seats.length > 0 && (
+              <details className="text-body-sm text-ink-secondary">
+                <summary className="cursor-pointer hover:text-ink font-medium">
+                  {t('schedule.auto.unfilledShifts', { count: plan.unfilled_seats.length })}
+                </summary>
+                <ul className="mt-1 space-y-0.5 pl-2">
+                  {plan.unfilled_seats.map(u => (
+                    <li key={u.shift_id}>
+                      {t('schedule.auto.seatMissing', { id: u.shift_id, missing: u.seats_missing })}{' '}
+                      {Object.entries(u.blocked).map(([code, n]) => `${n}×${code}`).join(', ')}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+
+            {plan.repairs.length > 0 && (
+              <p className="text-body-sm text-ink-secondary">{t('schedule.auto.repairs', { count: plan.repairs.length })}</p>
+            )}
+
+            <p className="text-body-sm text-ink-muted">{t('schedule.auto.reversible')}</p>
+          </div>
         )}
-      </div>
-    </div>
+      </Dialog>
+    </>
   )
 }
 
@@ -263,13 +227,15 @@ function AutoAssignPanel({ festivalId, onApplied }: {
 
 type View = 'list' | 'day' | 'week'
 
-export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange }: {
+export default function ScheduleSection({ festival, teams, isAdmin, onFestivalChange, onUndo }: {
   festival: Festival
   teams: FestivalTeam[]
   isAdmin: boolean
   onFestivalChange: (f: Festival) => void
+  onUndo: () => Promise<void>
 }) {
   const { t } = useTranslation()
+  const toast = useToast()
   const [shifts, setShifts] = useState<Shift[]>([])
   const [assignable, setAssignable] = useState<Assignable[]>([])
   const [loading, setLoading] = useState(true)
@@ -289,11 +255,16 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
   const days = daysBetween(windowStart, windowEnd)
   const [focusDay, setFocusDay] = useState(days[0])
 
-  useEffect(() => {
+  const [loadError, setLoadError] = useState('')
+
+  function loadShifts() {
+    setLoading(true); setLoadError('')
     Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
       .then(([s, a]) => { setShifts(s); setAssignable(a) })
+      .catch(() => setLoadError(t('schedule.errLoad')))
       .finally(() => setLoading(false))
-  }, [festival.id])
+  }
+  useEffect(loadShifts, [festival.id])
 
   const selected = shifts.find(s => s.id === selectedId) ?? null
 
@@ -364,7 +335,8 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
     setCollapsed(next)
   }
 
-  if (loading) return <p className="text-sm text-gray-400">{t('schedule.loading')}</p>
+  if (loading) return <SkeletonRows />
+  if (loadError) return <EmptyState title={loadError} actions={<Button variant="secondary" onClick={loadShifts}>{t('common.retry')}</Button>} />
 
   return (
     <div className="flex gap-6 items-start">
@@ -381,76 +353,104 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
           />
         )}
 
-        <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-gray-700">
-            <span className="font-semibold text-gray-900">{totals.filled}/{totals.slots}</span> {t('schedule.slotsFilled')}
-            {totals.short > 0 && <span className="text-red-600"> · {t('schedule.short', { count: totals.short })}</span>}
-          </p>
-          <div className="flex items-center gap-2">
-            {isAdmin && (
-              <button
-                onClick={() => setClearConfirm(true)}
-                className="text-xs text-red-500 hover:text-red-700 transition-colors"
-              >
-                {t('schedule.clearAssignments')}
-              </button>
-            )}
-            <div className="flex gap-1 bg-gray-100 rounded-full p-0.5">
-              {(['list', 'day', 'week'] as View[]).map(v => (
-                <button
-                  key={v}
-                  onClick={() => setView(v)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                    view === v ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'
-                  }`}
-                >
-                  {t(`schedule.view.${v}`)}
+        {shifts.length === 0 ? (
+          <EmptyState
+            title={t('schedule.emptyTitle')}
+            reason={isAdmin ? t('schedule.emptyReason', { count: assignable.length }) : undefined}
+            actions={isAdmin ? <Button variant="primary" onClick={() => startCreate(days[0])}>{t('schedule.addShift')}</Button> : undefined}
+          />
+        ) : (
+        <>
+        <div className="bg-surface border border-line rounded-md px-4 py-3.5 flex flex-wrap items-center gap-6">
+          <div className="flex-grow min-w-[220px]">
+            <div className="flex items-baseline gap-2.5 flex-wrap">
+              <span className="font-mono text-mono-lg font-semibold text-ink">{totals.filled}/{totals.slots}</span>
+              <span className="text-body-sm text-ink-secondary">{t('schedule.slotsFilled')}</span>
+              {totals.short > 0 && <span className="text-body-sm font-semibold text-danger">· {t('schedule.short', { count: totals.short })}</span>}
+              {isAdmin && (
+                <button onClick={() => setClearConfirm(true)} className="text-body-sm text-ink-muted hover:text-danger transition-colors ml-auto">
+                  {t('schedule.clearAssignments')}
                 </button>
-              ))}
+              )}
             </div>
+            {/* One segment per day in the ops window — empty/partial/full by that day's fill ratio. */}
+            <div className="flex gap-0.5 mt-2.5">
+              {days.map(d => {
+                const dayShiftsAll = byDay.get(d) ?? []
+                const dCap = dayShiftsAll.reduce((n, s) => n + s.capacity, 0)
+                const dFilled = dayShiftsAll.reduce((n, s) => n + s.assignments.length, 0)
+                const tone = dCap === 0 ? 'bg-line' : dFilled >= dCap ? 'bg-success' : dFilled === 0 ? 'bg-danger' : 'bg-warning'
+                return <span key={d} className={`h-2 flex-1 rounded-xs ${tone}`} title={formatDay(d)} />
+              })}
+            </div>
+          </div>
+          <div className="flex border border-line-strong rounded-sm overflow-hidden shrink-0">
+            {(['list', 'day', 'week'] as View[]).map((v, i) => (
+              <button
+                key={v}
+                onClick={() => setView(v)}
+                className={`px-3.5 py-2 text-body-sm transition-colors focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus focus-visible:ring-inset ${i > 0 ? 'border-l border-line' : ''} ${
+                  view === v ? 'bg-contrast text-ink-on-contrast' : 'text-ink-secondary hover:bg-sunken'
+                }`}
+              >
+                {t(`schedule.view.${v}`)}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {teams.length > 0 && (
             <>
-              <Pill active={teamFilter === null} onClick={() => setTeamFilter(null)}>{t('schedule.allTeams')}</Pill>
-              {teams.map(t => (
-                <Pill key={t.id} active={teamFilter === t.id} onClick={() => setTeamFilter(t.id)}>{t.name}</Pill>
+              <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-1">{t('schedule.filterTeam')}</span>
+              <Chip selected={teamFilter === null} onClick={() => setTeamFilter(null)}>{t('schedule.allTeams')}</Chip>
+              {teams.map(tm => (
+                <Chip key={tm.id} selected={teamFilter === tm.id} onClick={() => setTeamFilter(tm.id)}>{tm.name}</Chip>
               ))}
+              <span className="w-px h-5 bg-line mx-1" />
             </>
           )}
-          <span className="w-px bg-gray-200 mx-1" />
-          <Pill active={fillFilter === null} onClick={() => setFillFilter(null)}>{t('schedule.anyFill')}</Pill>
+          <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-1">{t('schedule.filterFill')}</span>
+          <Chip selected={fillFilter === null} onClick={() => setFillFilter(null)}>{t('schedule.anyFill')}</Chip>
           {(['empty', 'partial', 'full'] as Fill[]).map(f => (
-            <Pill key={f} tone={f} active={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
+            <Chip key={f} selected={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
               {fillLabel(f)}
-            </Pill>
+            </Chip>
           ))}
         </div>
 
         {highlighted !== null && (
           <button
             onClick={() => setHighlighted(null)}
-            className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
+            className="text-xs text-action hover:text-ink transition-colors"
           >
             {t('schedule.clearHighlight')}
           </button>
         )}
 
         {view === 'day' && (
-          <div className="flex gap-1 overflow-x-auto pb-1">
-            {days.map(d => (
-              <button
-                key={d}
-                onClick={() => setFocusDay(d)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-colors ${
-                  focusDay === d ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                {formatDay(d)}
-              </button>
-            ))}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {days.map(d => {
+              const dayShiftsAll = byDay.get(d) ?? []
+              const dCap = dayShiftsAll.reduce((n, s) => n + s.capacity, 0)
+              const dFilled = dayShiftsAll.reduce((n, s) => n + s.assignments.length, 0)
+              const pct = dCap === 0 ? 0 : Math.round((dFilled / dCap) * 100)
+              const active = focusDay === d
+              return (
+                <button
+                  key={d}
+                  onClick={() => setFocusDay(d)}
+                  className={`w-[60px] shrink-0 rounded-sm px-2 py-1.5 text-mono-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus ${
+                    active ? 'bg-contrast text-ink-on-contrast' : 'bg-surface border border-line text-ink-secondary hover:bg-sunken'
+                  }`}
+                >
+                  {formatDay(d)}
+                  <span className={`mt-1 block h-0.5 rounded-full ${active ? 'bg-ink-on-contrast/30' : 'bg-line'}`}>
+                    <span className={`block h-full rounded-full ${pct >= 100 ? 'bg-success' : pct === 0 ? 'bg-danger' : 'bg-warning'}`} style={{ width: `${pct}%` }} />
+                  </span>
+                </button>
+              )
+            })}
           </div>
         )}
 
@@ -473,22 +473,22 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
               const outsidePublic = day < festival.start_date || day > festival.end_date
               const gaps = findGaps(dayShifts)
               return (
-                <div key={day} className="bg-white border border-gray-200 rounded-xl overflow-hidden">
+                <div key={day} className="bg-surface border border-line rounded-sm overflow-hidden">
                   <div className="flex items-center justify-between gap-2 px-4 py-3">
                     <button onClick={() => toggleDay(day)} className="flex items-center gap-2 text-left flex-1 min-w-0">
-                      <span className={`text-gray-400 text-xs transition-transform ${isOpen ? 'rotate-90' : ''}`}>▶</span>
-                      <span className="text-sm font-medium text-gray-900">{formatDay(day)}</span>
+                      <span className={`text-ink-muted text-xs transition-transform ${isOpen ? 'rotate-90' : ''}`}>▶</span>
+                      <span className="text-sm font-medium text-ink">{formatDay(day)}</span>
                       {outsidePublic && (
-                        <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">
+                        <span className="text-[10px] uppercase tracking-wide bg-warning-bg text-warning px-1.5 py-0.5 rounded-full shrink-0">
                           {t('schedule.offFestival')}
                         </span>
                       )}
-                      <span className="text-xs text-gray-400">{t('schedule.dayShifts', { count: dayShifts.length })}</span>
+                      <span className="text-xs text-ink-muted">{t('schedule.dayShifts', { count: dayShifts.length })}</span>
                     </button>
                     {isAdmin && (
                       <button
                         onClick={() => startCreate(day)}
-                        className="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 text-lg leading-none hover:bg-indigo-100 transition-colors shrink-0"
+                        className="w-8 h-8 rounded-full bg-action/10 text-action text-lg leading-none hover:bg-action/10 transition-colors shrink-0"
                         title={t('schedule.addShift')}
                       >
                         +
@@ -497,9 +497,9 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                   </div>
 
                   {isOpen && gaps.length > 0 && (
-                    <div className="border-t border-gray-100 bg-amber-50 px-4 py-2 space-y-0.5">
+                    <div className="border-t border-line-subtle bg-warning-bg px-4 py-2 space-y-0.5">
                       {gaps.map((g, i) => (
-                        <p key={i} className="text-xs text-amber-800">
+                        <p key={i} className="text-xs text-warning">
                           <span className="font-medium">{g.teamName}</span> {t('schedule.uncovered', { from: formatTime(g.start), to: formatTime(g.end) })}
                         </p>
                       ))}
@@ -507,33 +507,27 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
                   )}
 
                   {isOpen && dayShifts.length > 0 && (
-                    <ul className="border-t border-gray-100">
+                    <ul className="border-t border-line-subtle divide-y divide-line-subtle">
                       {dayShifts.map(s => {
-                        const fill = fillLevel(s)
                         const hasHighlighted =
                           highlighted !== null && s.assignments.some(a => a.application_id === highlighted)
+                        const teamIdx = teams.findIndex(tm => tm.id === s.team_id)
                         return (
-                          <li key={s.id}>
-                            <button
+                          <li
+                            key={s.id}
+                            className={hasHighlighted && s.id !== selectedId ? 'bg-info-bg' : ''}
+                          >
+                            <ShiftRow
+                              start={formatTime(s.start)}
+                              end={formatTime(s.end)}
+                              teamName={shiftLabel(s) + (s.location ? ` · ${s.location}` : '')}
+                              teamIndex={teamIdx === -1 ? 0 : teamIdx}
+                              filled={s.assignments.length}
+                              total={s.capacity}
+                              density="dense"
+                              selected={s.id === selectedId}
                               onClick={() => openShift(s)}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0 border-l-4 text-left transition-colors ${FILL_BORDER[fill]} ${
-                                s.id === selectedId ? 'bg-indigo-50' : hasHighlighted ? 'bg-indigo-50/40' : 'hover:bg-gray-50'
-                              }`}
-                            >
-                              <span className="text-sm text-gray-500 tabular-nums shrink-0">
-                                {formatTime(s.start)}–{formatTime(s.end)}
-                              </span>
-                              <span className="text-sm text-gray-900 truncate flex-1">
-                                {shiftLabel(s)}
-                                {s.location && <span className="text-gray-400"> · {s.location}</span>}
-                              </span>
-                              {s.team_name && (
-                                <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full shrink-0 hidden sm:inline">{s.team_name}</span>
-                              )}
-                              <span className={`text-xs font-semibold tabular-nums px-2 py-1 rounded-full shrink-0 ${FILL_BADGE[fill]}`}>
-                                {s.assignments.length}/{s.capacity}
-                              </span>
-                            </button>
+                            />
                           </li>
                         )
                       })}
@@ -543,6 +537,8 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
               )
             })}
           </div>
+        )}
+        </>
         )}
       </div>
 
@@ -574,6 +570,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
             await api.deleteShift(deleting.id)
             setShifts(shifts.filter(s => s.id !== deleting.id))
             if (selectedId === deleting.id) setSelectedId(null)
+            toast({ message: t('schedule.toastShiftDeleted'), tone: 'danger', actionLabel: t('festival.undo.undo'), onAction: onUndo })
             setDeleting(null)
           }}
           onCancel={() => setDeleting(null)}
@@ -589,6 +586,7 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
             await api.clearAssignments(festival.id)
             const [s, a] = await Promise.all([api.listShifts(festival.id), api.listAssignable(festival.id)])
             setShifts(s); setAssignable(a)
+            toast({ message: t('schedule.toastCleared'), tone: 'danger', actionLabel: t('festival.undo.undo'), onAction: onUndo })
             setClearConfirm(false)
           }}
           onCancel={() => setClearConfirm(false)}

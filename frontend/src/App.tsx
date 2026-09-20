@@ -8,6 +8,8 @@ import FestivalAdmin from './pages/FestivalAdmin'
 import Account from './pages/Account'
 import JoinAdmin from './pages/JoinAdmin'
 import DevBar from './components/DevBar'
+import ThemeProvider from './components/ThemeProvider'
+import { ToastProvider } from './components/ui/Toast'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   return isAuthenticated() ? <>{children}</> : <Navigate to="/login" replace />
@@ -15,29 +17,33 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      {import.meta.env.DEV && <><DevBar /><div className="h-7" /></>}
-      <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route
-          path="/dashboard"
-          element={<PrivateRoute><Dashboard /></PrivateRoute>}
-        />
-        <Route
-          path="/festivals/:id"
-          element={<PrivateRoute><FestivalAdmin /></PrivateRoute>}
-        />
-        <Route
-          path="/account"
-          element={<PrivateRoute><Account /></PrivateRoute>}
-        />
-        <Route
-          path="/join-admin"
-          element={<PrivateRoute><JoinAdmin /></PrivateRoute>}
-        />
-      </Routes>
-    </BrowserRouter>
+    <ThemeProvider>
+      <ToastProvider>
+        <BrowserRouter>
+          {import.meta.env.DEV && <><DevBar /><div className="h-7" /></>}
+          <Routes>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route
+              path="/dashboard"
+              element={<PrivateRoute><Dashboard /></PrivateRoute>}
+            />
+            <Route
+              path="/festivals/:id"
+              element={<PrivateRoute><FestivalAdmin /></PrivateRoute>}
+            />
+            <Route
+              path="/account"
+              element={<PrivateRoute><Account /></PrivateRoute>}
+            />
+            <Route
+              path="/join-admin"
+              element={<PrivateRoute><JoinAdmin /></PrivateRoute>}
+            />
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
+    </ThemeProvider>
   )
 }

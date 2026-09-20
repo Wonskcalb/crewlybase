@@ -4,6 +4,8 @@
     "signUp": "Sign up",
     "logOut": "Log out",
     "cancel": "Cancel",
+    "close": "Close",
+    "retry": "Retry",
     "confirm": "Confirm",
     "somethingWentWrong": "Something went wrong.",
     "loading": "…",
@@ -18,7 +20,49 @@
     "no": "No"
   },
   "landing": {
-    "tagline": "Manage festival volunteers — from applications to shifts."
+    "tagline": "Manage festival volunteers — from applications to shifts.",
+    "eyebrow": "Festival volunteer management",
+    "eyebrowShort": "Crew ops",
+    "headlineLine1": "The right crew",
+    "headlineLine2": "on the right shift.",
+    "sub": "Applications, review, teams and a schedule that fills itself — one place to run the people who run your festival.",
+    "nav": {
+      "how": "How it works",
+      "volunteers": "For volunteers"
+    },
+    "ctaOrganizer": "Create a festival",
+    "ctaVolunteer": "Volunteer for one",
+    "ctaAccount": "Create an account",
+    "ctaOrganizeMobile": "I organise a festival",
+    "legal": "Legal",
+    "contact": "Contact",
+    "joinWithCode": "Join with a code",
+    "proof": {
+      "seats": "seats",
+      "day": "Fri 12 Sep",
+      "autoAssign": "Auto-assign · preview",
+      "nothingWritten": "nothing written yet",
+      "reversible": "Every action in the console is reversible — undo is one keystroke away.",
+      "stat1": "seats scheduled in a click",
+      "stat2": "returning crew auto-accepted",
+      "stat3": "web & mobile app",
+      "yourShifts": "Your shifts · Sat 13 Sep",
+      "barTeam": "Respo bar",
+      "stageTeam": "Scène",
+      "offered": "Offered"
+    },
+    "steps": {
+      "org1Title": "Open registration",
+      "org1Body": "Build the application form, list your teams — Son, Lumière, Bar, Sécurité — and let the crew rank what they want to do.",
+      "org2Title": "Review with context",
+      "org2Body": "Every applicant carries their history: how many editions they have already done, what they answered, whether they were banned.",
+      "org3Title": "Fill the board",
+      "org3Body": "The solver proposes a fair plan under your rules — rest time, daily caps, fair share. You see it before anything is written.",
+      "vol1Title": "Pick your teams, in order",
+      "vol1Body": "Son, Lumière, Bar, Accueil — rank what you'd rather do.",
+      "vol2Title": "Come back, get in faster",
+      "vol2Body": "Crew with past editions can be accepted on the spot."
+    }
   },
   "login": {
     "title": "Log in",
@@ -82,6 +126,15 @@
       "title": "Language",
       "label": "Interface language",
       "updated": "Language updated."
+    },
+    "appearance": {
+      "title": "Appearance",
+      "label": "Theme",
+      "dark": "Dark",
+      "light": "Light",
+      "system": "System",
+      "note": "Applies to the web app and the mobile app, on every device you sign in on.",
+      "updated": "Appearance updated."
     }
   },
   "menu": {
@@ -100,6 +153,7 @@
   "mySchedule": {
     "shiftFallback": "Shift",
     "loading": "Loading your schedule…",
+    "errLoad": "Could not load your schedule.",
     "empty": "No shifts yet. Once a festival assigns you, they show up here.",
     "upForGrabs_one": "{{count}} shift up for grabs",
     "upForGrabs_other": "{{count}} shifts up for grabs",
@@ -107,6 +161,10 @@
     "takeIt": "Take it",
     "errTake": "Could not take this shift.",
     "errChange": "Could not change this shift.",
+    "errExport": "Could not export calendar.",
+    "toastTaken": "Shift taken.",
+    "toastOffered": "Shift offered for swap.",
+    "toastWithdrawnOffer": "Offer withdrawn.",
     "shiftsCount_one": "{{count}} shift",
     "shiftsCount_other": "{{count}} shifts",
     "festivalsCount_one": "{{count}} festival",
@@ -140,6 +198,7 @@
     "fullPickSwap": " — full, pick someone to swap",
     "swapWith": "Swap with {{name}}",
     "loading": "Loading schedule…",
+    "errLoad": "Could not load the schedule.",
     "slotsFilled": "slots filled",
     "short_one": "{{count}} shift short",
     "short_other": "{{count}} shifts short",
@@ -150,12 +209,18 @@
     "dayShifts_one": "{{count}} shift",
     "dayShifts_other": "{{count}} shifts",
     "addShift": "Add a shift",
+    "emptyTitle": "No shifts yet",
+    "emptyReason": "Add the shifts your teams need, then let auto-assign fill them. You have {{count}} accepted volunteers waiting.",
     "uncovered": "uncovered {{from}} → {{to}}",
     "deleteTitle": "Delete shift",
+    "toastShiftDeleted": "Shift deleted.",
+    "toastCleared": "Assignments cleared.",
     "deleteMsg": "Delete \"{{label}}\" on {{day}}?",
     "clearTitle": "Clear all assignments",
     "clearMsg": "This will remove every assignment from all visible shifts. The action is reversible via Undo.",
+    "filterTeam": "Team",
     "allTeams": "All teams",
+    "filterFill": "Fill",
     "anyFill": "Any fill",
     "view": { "list": "List", "day": "Day", "week": "Week" },
     "ops": {
@@ -184,6 +249,7 @@
       "repairs_one": "{{count}} repair via ejection chain",
       "repairs_other": "{{count}} repairs via ejection chain",
       "fairness": "Fairness: avg {{mean}}h · p90 {{p90}}h",
+      "reversible": "Nothing is written until you apply. Re-preview at any time.",
       "computing": "Computing…",
       "rePreview": "Re-preview",
       "preview": "Preview",
@@ -223,6 +289,8 @@
       "idle_one": "{{count}} accepted volunteer with no shift",
       "idle_other": "{{count}} accepted volunteers with no shift",
       "busiest": "Busiest",
+      "assign": "Assign",
+      "noOpenShift": "No shift with a free seat matches their teams.",
       "load": "{{day}} this day · {{total}} total",
       "backOverview": "Festival overview",
       "highlightTitle": "Highlight this volunteer's shifts",
@@ -288,7 +356,8 @@
       "submit": "Apply"
     },
     "discover": {
-      "empty": "No festivals open for applications right now."
+      "empty": "No festivals open for applications right now.",
+      "errLoad": "Could not load open festivals."
     },
     "applications": {
       "answers_one": "{{count}} answer",
@@ -298,7 +367,10 @@
       "withdrawing": "Withdrawing…",
       "withdraw": "Withdraw",
       "reapply": "Re-apply",
+      "toastApplied": "Application submitted.",
+      "toastWithdrawn": "Application withdrawn.",
       "empty": "No applications yet.",
+      "errLoad": "Could not load your applications.",
       "count_one": "{{count}} application",
       "count_other": "{{count}} applications",
       "sort": {
@@ -311,6 +383,7 @@
       "withdrawMsg": "Withdraw your application for {{name}}? You can re-apply later if registration is still open."
     },
     "organizer": {
+      "errLoad": "Could not load your festivals.",
       "coAdmin": "Co-admin",
       "manage": "Manage →",
       "addEdition": "+ Add edition",
@@ -397,6 +470,10 @@
       "accepted": "{{count}} accepted",
       "full": "Full",
       "left": "{{count}} left",
+      "toastAccepted": "{{name}} accepted.",
+      "toastRejected": "{{name}} rejected.",
+      "toastBanned": "{{name}} banned.",
+      "toastUnbanned": "{{name}} unbanned.",
       "unbanTitle": "Unban user",
       "unbanMsg": "Remove the ban on {{name}}? They will be able to join future editions of this festival series.",
       "unban": "Unban",
@@ -420,6 +497,7 @@
       "notOpen": "Applications will appear here once registration is open.",
       "page": "page {{page}} of {{total}}",
       "closeHint": "Close registration to accept or reject.",
+      "closeRegistration": "Close registration",
       "col": { "applicant": "Applicant", "teams": "Teams", "applied": "Applied", "status": "Status" },
       "range": "{{from}}–{{to}} of {{total}}",
       "prev": "← Prev",
@@ -429,6 +507,7 @@
       "errAdd": "Failed to add question",
       "deleteTitle": "Delete question",
       "deleteMsg": "Delete \"{{text}}\"? All existing answers will be lost.",
+      "toastDeleted": "Question deleted.",
       "replaceTitle": "Replace existing questions?",
       "replaceMsg": "This will replace all {{count}} existing question(s) with questions from the previous edition.",
       "replace": "Replace",
@@ -441,6 +520,8 @@
       "noQuestions": "No questions yet.",
       "addQuestion": "Add question",
       "questionText": "Question text",
+      "moveUp": "Move \"{{text}}\" up",
+      "moveDown": "Move \"{{text}}\" down",
       "required": "Required",
       "oneChoice": "One choice per line",
       "adding": "Adding…",
@@ -455,7 +536,10 @@
       }
     },
     "teams": {
+      "moveUp": "Move {{name}} up",
+      "moveDown": "Move {{name}} down",
       "errAdd": "Failed to add team",
+      "toastDeleted": "Team \"{{name}}\" deleted.",
       "deleteTitle": "Delete team",
       "deleteMsg": "Delete \"{{name}}\"? This cannot be undone.",
       "empty": "No teams yet. Add one below.",
@@ -503,7 +587,8 @@
       "redoTitle": "Redo: {{label}}",
       "nothingRedo": "Nothing to redo",
       "undo": "Undo",
-      "redo": "Redo"
+      "redo": "Redo",
+      "history": "History"
     },
     "vol": {
       "errLoad": "Could not load this volunteer.",
@@ -553,7 +638,8 @@
       "schedule": "Schedule",
       "rules": "Series rules",
       "messaging": "Messaging",
-      "soon": "soon"
+      "soon": "soon",
+      "more": "More"
     }
   }
 }

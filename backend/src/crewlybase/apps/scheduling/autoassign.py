@@ -13,6 +13,7 @@ import json
 from dataclasses import dataclass
 
 from django.utils import timezone as dj_tz
+from django.utils.translation import gettext as _t
 
 # ── Scoring weights ───────────────────────────────────────────────────────────
 # Module constants, not organizer-configurable rules. A weight that needs three
@@ -976,7 +977,10 @@ def _build_warnings(snapshot: Snapshot, state: SolverState) -> list[str]:
         c for c in live_candidates if state.total_count.get(c.application_id, 0) == 0
     ]
     if unassigned:
-        warnings.append(f"{len(unassigned)} volunteers have no assignment at all")
+        warnings.append(
+            _t("%(count)s volunteers have no assignment at all")
+            % {"count": len(unassigned)}
+        )
 
     # Understaffed teams (>30% unfilled)
     from collections import defaultdict
@@ -992,7 +996,10 @@ def _build_warnings(snapshot: Snapshot, state: SolverState) -> list[str]:
     for team_id, seats in team_seats.items():
         if seats > 0 and team_unfilled.get(team_id, 0) / seats > 0.3:
             pct = int(100 * team_unfilled[team_id] / seats)
-            warnings.append(f"Team id={team_id} is {pct}% understaffed")
+            warnings.append(
+                _t("Team id=%(team_id)s is %(pct)s%% understaffed")
+                % {"team_id": team_id, "pct": pct}
+            )
 
     # Over-restrictive requirements (uses pre-loaded snapshot data — no DB call)
     warned_teams: set[int] = set()
@@ -1005,8 +1012,14 @@ def _build_warnings(snapshot: Snapshot, state: SolverState) -> list[str]:
             )
             if qualified_count < len(live_candidates) * 0.1:
                 warnings.append(
-                    f"Team id={s.team_id} has requirements; only {qualified_count} "
-                    f"of {len(live_candidates)} volunteers qualify"
+                    _t(
+                        "Team id=%(team_id)s has requirements; only %(qualified)s of %(total)s volunteers qualify"
+                    )
+                    % {
+                        "team_id": s.team_id,
+                        "qualified": qualified_count,
+                        "total": len(live_candidates),
+                    }
                 )
             warned_teams.add(s.team_id)
 

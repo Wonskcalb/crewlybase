@@ -11,6 +11,7 @@ export type User = {
   birth_date: string | null
   location: string
   language: string
+  theme: string
 }
 
 export type Festival = {
@@ -366,7 +367,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       window.location.href = '/login'
     }
     const body = await res.json().catch(() => ({}))
-    throw { status: res.status, detail: body.detail ?? 'Something went wrong' }
+    throw { status: res.status, detail: body.detail ?? i18n.t('common.somethingWentWrong') }
   }
 
   // Every mutation in the app funnels through here, so this is the one place
@@ -388,7 +389,7 @@ export const api = {
 
   me: () => request<User>('/auth/me'),
 
-  updateMe: (data: { first_name: string; last_name: string; birth_date: string; location: string; language?: string }) =>
+  updateMe: (data: { first_name: string; last_name: string; birth_date: string; location: string; language?: string; theme?: string }) =>
     request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
 
   updateEmail: (data: { email: string; current_password: string }) =>
@@ -534,7 +535,7 @@ export const api = {
     const res = await fetch('/api/my-schedule/shifts.ics', {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
     })
-    if (!res.ok) throw { status: res.status, detail: 'Could not export calendar' }
+    if (!res.ok) throw { status: res.status, detail: i18n.t('mySchedule.errExport') }
     return URL.createObjectURL(await res.blob())
   },
 

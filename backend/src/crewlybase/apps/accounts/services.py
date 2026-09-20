@@ -117,10 +117,13 @@ def update_account(
     birth_date: date,
     location: str,
     language: str | None = None,
+    theme: str | None = None,
 ) -> User:
     _validate_age(birth_date)
     if language is not None and language not in dict(Account.LANGUAGE_CHOICES):
         raise ValidationError({"language": _("Unsupported language.")})
+    if theme is not None and theme not in dict(Account.THEME_CHOICES):
+        raise ValidationError({"theme": _("Unsupported theme.")})
     user.first_name = first_name
     user.last_name = last_name
     user.save(update_fields=["first_name", "last_name"])
@@ -130,6 +133,9 @@ def update_account(
     if language is not None:
         user.account.language = language
         fields.append("language")
+    if theme is not None:
+        user.account.theme = theme
+        fields.append("theme")
     user.account.save(update_fields=fields)
     return user
 

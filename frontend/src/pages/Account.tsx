@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { api, clearToken, getUser, setUser } from '../lib/api'
 import type { User } from '../lib/api'
 import { setLanguage } from '../i18n/setLanguage'
+import ThemeSelect from '../components/ui/ThemeSelect'
+import type { ThemePref } from '../lib/theme'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -16,11 +18,11 @@ function Field({
 }) {
   return (
     <div className={className}>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      <label className="block text-sm font-medium text-ink mb-1">{label}</label>
       <input
         name={name} type={type} defaultValue={defaultValue} required={required}
         placeholder={placeholder} autoComplete={autoComplete}
-        className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
       />
     </div>
   )
@@ -28,8 +30,8 @@ function Field({
 
 function SectionCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-white border border-gray-200 rounded-2xl p-6 space-y-4">
-      <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+    <div className="bg-surface border border-line rounded-md p-6 space-y-4">
+      <h2 className="text-base font-semibold text-ink">{title}</h2>
       {children}
     </div>
   )
@@ -39,15 +41,15 @@ function SaveButton({ loading, label }: { loading: boolean; label: string }) {
   const { t } = useTranslation()
   return (
     <button type="submit" disabled={loading}
-      className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 transition-colors disabled:opacity-50">
+      className="px-5 py-2.5 rounded-sm bg-action text-action-on text-sm font-medium hover:bg-action-hover transition-colors disabled:opacity-50">
       {loading ? t('account.saving') : label}
     </button>
   )
 }
 
 function Feedback({ error, success }: { error: string; success: string }) {
-  if (error) return <p className="text-sm text-red-600">{error}</p>
-  if (success) return <p className="text-sm text-green-600">{success}</p>
+  if (error) return <p className="text-sm text-danger">{error}</p>
+  if (success) return <p className="text-sm text-success">{success}</p>
   return null
 }
 
@@ -146,17 +148,61 @@ function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User)
 
   return (
     <SectionCard title={t('account.language.title')}>
-      <label className="block text-sm font-medium text-gray-700 mb-1">{t('account.language.label')}</label>
+      <label className="block text-sm font-medium text-ink mb-1">{t('account.language.label')}</label>
       <select
         value={user.language}
         onChange={handleChange}
         disabled={saving}
-        className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+        className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus disabled:opacity-50"
       >
         <option value="en">English</option>
         <option value="fr">Français</option>
       </select>
-      {success && <p className="text-sm text-green-600">{success}</p>}
+      {success && <p className="text-sm text-success">{success}</p>}
+    </SectionCard>
+  )
+}
+
+// ── Appearance section ─────────────────────────────────────────────────────────
+
+function AppearanceSection({ user, onUpdated }: { user: User; onUpdated: (u: User) => void }) {
+  const { t } = useTranslation()
+  const [saving, setSaving] = useState(false)
+  const [success, setSuccess] = useState('')
+
+  async function handleChange(theme: ThemePref) {
+    setSaving(true); setSuccess('')
+    try {
+      const updated = await api.updateMe({
+        first_name: user.first_name,
+        last_name: user.last_name,
+        birth_date: user.birth_date ?? '',
+        location: user.location,
+        theme,
+      })
+      setUser(updated)
+      onUpdated(updated)
+      setSuccess(t('account.appearance.updated'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <SectionCard title={t('account.appearance.title')}>
+      <label className="block text-sm font-medium text-ink mb-1">{t('account.appearance.label')}</label>
+      <ThemeSelect
+        value={user.theme as ThemePref}
+        onChange={handleChange}
+        disabled={saving}
+        labels={{
+          DARK: t('account.appearance.dark'),
+          LIGHT: t('account.appearance.light'),
+          SYSTEM: t('account.appearance.system'),
+        }}
+      />
+      <p className="text-xs text-ink-muted mt-2">{t('account.appearance.note')}</p>
+      {success && <p className="text-sm text-success mt-2">{success}</p>}
     </SectionCard>
   )
 }
@@ -192,7 +238,7 @@ function EmailSection({ user, onUpdated }: { user: User; onUpdated: (u: User) =>
 
   return (
     <SectionCard title={t('account.email.title')}>
-      <p className="text-sm text-gray-500">{t('account.email.current')} <span className="font-medium text-gray-800">{user.email}</span></p>
+      <p className="text-sm text-ink-secondary">{t('account.email.current')} <span className="font-medium text-ink">{user.email}</span></p>
       <form onSubmit={handleSubmit} className="space-y-4">
         <Field label={t('account.email.new')} name="email" type="email" required autoComplete="email" />
         <Field label={t('account.email.currentPassword')} name="current_password" type="password" required autoComplete="current-password" />
@@ -273,23 +319,24 @@ export default function Account() {
   if (!user) return null
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+    <div className="min-h-screen bg-canvas">
+      <header className="bg-surface border-b border-line px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Link to="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition-colors">
+          <Link to="/dashboard" className="text-sm text-ink-muted hover:text-ink transition-colors">
             ← {t('account.backToDashboard')}
           </Link>
-          <span className="text-gray-300">/</span>
-          <span className="text-sm font-semibold text-gray-900">{t('account.title')}</span>
+          <span className="text-ink-muted">/</span>
+          <span className="text-sm font-semibold text-ink">{t('account.title')}</span>
         </div>
-        <button onClick={handleLogout} className="text-sm text-gray-500 hover:text-gray-800 transition-colors">
+        <button onClick={handleLogout} className="text-sm text-ink-secondary hover:text-ink transition-colors">
           {t('common.logOut')}
         </button>
       </header>
 
       <main className="max-w-lg mx-auto px-4 py-8 space-y-5">
-        <ProfileSection  user={user} onUpdated={handleUpdated} />
-        <LanguageSection user={user} onUpdated={handleUpdated} />
+        <ProfileSection    user={user} onUpdated={handleUpdated} />
+        <AppearanceSection user={user} onUpdated={handleUpdated} />
+        <LanguageSection   user={user} onUpdated={handleUpdated} />
         <EmailSection    user={user} onUpdated={handleUpdated} />
         <PasswordSection />
       </main>

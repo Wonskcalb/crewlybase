@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Crewlybase\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-18 12:59+0000\n"
+"POT-Creation-Date: 2026-09-20 17:03+0000\n"
 "PO-Revision-Date: 2026-09-18 00:00+0000\n"
 "Last-Translator: Crewlybase\n"
 "Language-Team: French\n"
@@ -37,16 +37,20 @@ msgstr "Vous devez avoir au moins 18 ans."
 msgid "A user with this email already exists."
 msgstr "Un utilisateur avec cette adresse e-mail existe déjà."
 
-#: src/crewlybase/apps/accounts/services.py:123
+#: src/crewlybase/apps/accounts/services.py:124
 msgid "Unsupported language."
 msgstr "Langue non prise en charge."
 
-#: src/crewlybase/apps/accounts/services.py:139
-#: src/crewlybase/apps/accounts/services.py:150
+#: src/crewlybase/apps/accounts/services.py:126
+msgid "Unsupported theme."
+msgstr "Thème non pris en charge."
+
+#: src/crewlybase/apps/accounts/services.py:145
+#: src/crewlybase/apps/accounts/services.py:156
 msgid "Incorrect password."
 msgstr "Mot de passe incorrect."
 
-#: src/crewlybase/apps/accounts/services.py:141
+#: src/crewlybase/apps/accounts/services.py:147
 msgid "This email is already in use."
 msgstr "Cette adresse e-mail est déjà utilisée."
 

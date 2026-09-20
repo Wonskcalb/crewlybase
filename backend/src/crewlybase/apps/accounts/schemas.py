@@ -31,6 +31,7 @@ class UserOut(Schema):
     birth_date: date | None
     location: str
     language: str
+    theme: str
 
     @staticmethod
     def from_user(user):
@@ -43,6 +44,7 @@ class UserOut(Schema):
             birth_date=user.account.birth_date,
             location=user.account.location,
             language=user.account.language,
+            theme=user.account.theme,
         )
 
 
@@ -52,6 +54,7 @@ class AccountUpdateIn(Schema):
     birth_date: date
     location: str
     language: str | None = None
+    theme: str | None = None
 
 
 class EmailUpdateIn(Schema):

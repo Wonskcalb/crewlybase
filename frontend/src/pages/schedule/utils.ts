@@ -105,21 +105,21 @@ export function fillLevel(s: Shift): Fill {
 
 /** Saturated on purpose — the pale variants were unreadable at a glance. */
 export const FILL_BADGE: Record<Fill, string> = {
-  empty: 'bg-red-500 text-white',
-  partial: 'bg-amber-500 text-white',
-  full: 'bg-emerald-600 text-white',
+  empty: 'bg-danger text-action-on',
+  partial: 'bg-warning text-action-on',
+  full: 'bg-success text-action-on',
 }
 
 export const FILL_BORDER: Record<Fill, string> = {
-  empty: 'border-red-500',
-  partial: 'border-amber-500',
-  full: 'border-emerald-600',
+  empty: 'border-danger',
+  partial: 'border-warning',
+  full: 'border-success',
 }
 
 export const FILL_BLOCK: Record<Fill, string> = {
-  empty: 'bg-red-50 border-red-500',
-  partial: 'bg-amber-50 border-amber-500',
-  full: 'bg-emerald-50 border-emerald-600',
+  empty: 'bg-danger-bg border-danger',
+  partial: 'bg-warning-bg border-warning',
+  full: 'bg-success-bg border-success',
 }
 
 export function fillLabel(f: Fill): string {
