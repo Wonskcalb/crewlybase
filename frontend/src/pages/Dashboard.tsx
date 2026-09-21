@@ -744,12 +744,12 @@ function EditionRow({ edition, onTransitioned }: {
 
   return (
     <>
-      <div className="flex items-center gap-3 py-2.5 border-t border-line-subtle first:border-0">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 py-2.5 border-t border-line-subtle first:border-0">
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-ink truncate">{edition.name}</p>
-          <p className="text-xs text-ink-muted mt-0.5">{edition.location} · {fmt(edition.start_date)} – {fmt(edition.end_date)}</p>
+          <p className="text-xs text-ink-muted mt-0.5 truncate">{edition.location} · {fmt(edition.start_date)} – {fmt(edition.end_date)}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap sm:shrink-0">
           <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${STATUS_STYLES[edition.status] ?? 'bg-neutral-bg text-neutral'}`}>
             {statusLabel(edition.status)}
           </span>

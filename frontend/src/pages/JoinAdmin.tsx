@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { IonPage, IonHeader, IonToolbar, IonContent } from '@ionic/react'
 import { api } from '../lib/api'
 
 function formatCode(raw: string): string {
@@ -34,44 +35,54 @@ export default function JoinAdmin() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="bg-surface border-b border-line px-6 py-4 flex items-center gap-4">
-        <Link to="/dashboard" className="text-sm text-ink-muted hover:text-ink transition-colors">
-          ← {t('common.dashboard')}
-        </Link>
-        <span className="text-ink-muted">/</span>
-        <span className="text-sm font-semibold text-ink">{t('menu.joinFestival')}</span>
-      </header>
-
-      <main className="max-w-sm mx-auto px-4 py-16 space-y-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-ink">{t('join.title')}</h1>
-          <p className="text-sm text-ink-secondary">{t('join.subtitle')}</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-ink mb-1">{t('join.accessCode')}</label>
-            <input
-              type="text"
-              value={code}
-              onChange={e => setCode(formatCode(e.target.value))}
-              placeholder="XXXX-XXX-XXXX"
-              required
-              spellCheck={false}
-              className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm font-mono tracking-widest focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
-            />
+    <IonPage>
+      <IonHeader className="ion-no-border border-b border-line">
+        <IonToolbar className="px-6">
+          <div className="flex min-w-0 items-center gap-2 lg:gap-4">
+            <Link
+              to="/dashboard"
+              aria-label={t('common.dashboard')}
+              className="shrink-0 text-sm text-ink-muted hover:text-ink transition-colors"
+            >
+              ←<span className="hidden lg:inline"> {t('common.dashboard')}</span>
+            </Link>
+            <span className="hidden text-ink-muted lg:inline">/</span>
+            <span className="truncate text-sm font-semibold text-ink">{t('menu.joinFestival')}</span>
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
-          <button
-            type="submit"
-            disabled={loading || code.length < 12}
-            className="w-full rounded-sm bg-action text-action-on font-medium py-3 text-sm hover:bg-action-hover transition-colors disabled:opacity-50"
-          >
-            {loading ? t('join.joining') : t('join.submit')}
-          </button>
-        </form>
-      </main>
-    </div>
+        </IonToolbar>
+      </IonHeader>
+
+      <IonContent>
+        <main className="max-w-sm mx-auto px-4 py-16 space-y-6">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-bold text-ink">{t('join.title')}</h1>
+            <p className="text-sm text-ink-secondary">{t('join.subtitle')}</p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-ink mb-1">{t('join.accessCode')}</label>
+              <input
+                type="text"
+                value={code}
+                onChange={e => setCode(formatCode(e.target.value))}
+                placeholder="XXXX-XXX-XXXX"
+                required
+                spellCheck={false}
+                className="w-full rounded-sm border border-line-strong px-4 py-3 text-sm font-mono tracking-widest focus:outline-none focus:ring-[length:var(--size-bar)] focus:ring-action-focus"
+              />
+            </div>
+            {error && <p className="text-sm text-danger">{error}</p>}
+            <button
+              type="submit"
+              disabled={loading || code.length < 12}
+              className="w-full rounded-sm bg-action text-action-on font-medium py-3 text-sm hover:bg-action-hover transition-colors disabled:opacity-50"
+            >
+              {loading ? t('join.joining') : t('join.submit')}
+            </button>
+          </form>
+        </main>
+      </IonContent>
+    </IonPage>
   )
 }

@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { IonApp } from '@ionic/react'
 import { isAuthenticated } from './lib/api'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
@@ -17,6 +18,7 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
+    <IonApp>
     <ThemeProvider>
       <ToastProvider>
         <BrowserRouter>
@@ -45,5 +47,6 @@ export default function App() {
         </BrowserRouter>
       </ToastProvider>
     </ThemeProvider>
+    </IonApp>
   )
 }

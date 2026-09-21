@@ -38,7 +38,7 @@ export default function DevBar() {
   return (
     <div
       style={{ fontFamily: 'monospace' }}
-      className="fixed top-0 left-0 right-0 z-50 flex items-center gap-3 bg-warning px-3 py-1 text-xs text-action-on shadow"
+      className="fixed top-0 left-0 right-0 z-50 flex items-center gap-3 bg-warning px-3 py-1 pt-[calc(0.25rem+env(safe-area-inset-top))] text-xs text-action-on shadow"
     >
       <span className="font-bold">DEV</span>
       <span className="opacity-60">|</span>

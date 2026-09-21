@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { IonPage, IonHeader, IonToolbar, IonContent } from '@ionic/react'
 import { api, clearToken, getUser, setUser } from '../lib/api'
 import type { User } from '../lib/api'
 import { setLanguage } from '../i18n/setLanguage'
@@ -318,27 +319,39 @@ export default function Account() {
   if (!user) return null
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <header className="bg-surface border-b border-line px-6 py-4 flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link to="/dashboard" className="text-sm text-ink-muted hover:text-ink transition-colors">
-            ← {t('account.backToDashboard')}
-          </Link>
-          <span className="text-ink-muted">/</span>
-          <span className="text-sm font-semibold text-ink">{t('account.title')}</span>
-        </div>
-        <button onClick={handleLogout} className="text-sm text-ink-secondary hover:text-ink transition-colors">
-          {t('common.logOut')}
-        </button>
-      </header>
+    <IonPage>
+      <IonHeader className="ion-no-border border-b border-line">
+        <IonToolbar className="px-6">
+          <div className="flex items-center justify-between gap-4">
+            {/* Same split as ConsoleShell: the back label is arrow-only on a
+                phone, otherwise it pushes the page title out of the toolbar. */}
+            <div className="flex min-w-0 items-center gap-2 lg:gap-4">
+              <Link
+                to="/dashboard"
+                aria-label={t('account.backToDashboard')}
+                className="shrink-0 text-sm text-ink-muted hover:text-ink transition-colors"
+              >
+                ←<span className="hidden lg:inline"> {t('account.backToDashboard')}</span>
+              </Link>
+              <span className="hidden text-ink-muted lg:inline">/</span>
+              <span className="truncate text-sm font-semibold text-ink">{t('account.title')}</span>
+            </div>
+            <button onClick={handleLogout} className="shrink-0 text-sm text-ink-secondary hover:text-ink transition-colors">
+              {t('common.logOut')}
+            </button>
+          </div>
+        </IonToolbar>
+      </IonHeader>
 
-      <main className="max-w-lg mx-auto px-4 py-8 space-y-5">
-        <ProfileSection    user={user} onUpdated={handleUpdated} />
-        <AppearanceSection user={user} onUpdated={handleUpdated} />
-        <LanguageSection   user={user} onUpdated={handleUpdated} />
-        <EmailSection    user={user} onUpdated={handleUpdated} />
-        <PasswordSection />
-      </main>
-    </div>
+      <IonContent>
+        <main className="max-w-lg mx-auto px-4 py-8 space-y-5">
+          <ProfileSection    user={user} onUpdated={handleUpdated} />
+          <AppearanceSection user={user} onUpdated={handleUpdated} />
+          <LanguageSection   user={user} onUpdated={handleUpdated} />
+          <EmailSection    user={user} onUpdated={handleUpdated} />
+          <PasswordSection />
+        </main>
+      </IonContent>
+    </IonPage>
   )
 }

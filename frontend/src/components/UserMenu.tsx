@@ -28,15 +28,16 @@ export default function UserMenu() {
 
   return (
     <div className="relative" ref={ref}>
+      {/* Initials bubble only — the name ate the whole toolbar on a phone. The
+          full name stays reachable as the accessible label. */}
       <button
         onClick={() => setOpen(o => !o)}
-        className="flex items-center gap-2 rounded-sm px-3 py-1.5 hover:bg-sunken transition-colors"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`${user.first_name} ${user.last_name}`}
+        className="flex size-(--size-touch) items-center justify-center rounded-full bg-action/10 text-sm font-semibold text-action transition-colors hover:bg-action/20"
       >
-        <span className="w-7 h-7 rounded-full bg-action/10 text-action text-xs font-semibold flex items-center justify-center">
-          {user.first_name[0]}{user.last_name[0]}
-        </span>
-        <span className="text-sm font-medium text-ink">{user.first_name} {user.last_name}</span>
-        <span className="text-ink-muted text-xs">{open ? '▲' : '▼'}</span>
+        {user.first_name[0]}{user.last_name[0]}
       </button>
       {open && (
         <div className="absolute right-0 mt-1 w-44 bg-surface border border-line rounded-sm shadow-lg py-1 z-50">

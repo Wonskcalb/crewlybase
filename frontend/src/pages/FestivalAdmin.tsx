@@ -21,6 +21,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import i18n from '../i18n'
 import { api, getUser, onMutation } from '../lib/api'
 import { priorEditionsLabel } from './schedule/utils'
+import { statsChartOutline, documentTextOutline, calendarOutline, peopleOutline } from 'ionicons/icons'
 import ConfirmModal from '../components/ConfirmModal'
 import PanelShell from '../components/PanelShell'
 import ConsoleShell from '../components/ConsoleShell'
@@ -85,11 +86,13 @@ type Section = 'overview' | 'applications' | 'volunteers' | 'bans' | 'teams' | '
 
 // Order matches D §7 step 5's build sequence and the touch tab bar's
 // "Overview · Applications · Schedule · Volunteers" primary four.
-const NAV_ITEMS: { id: string; label: string; future?: boolean; organizerOnly?: boolean }[] = [
-  { id: 'overview',     label: 'Overview' },
-  { id: 'applications', label: 'Applications' },
-  { id: 'schedule',     label: 'Schedule' },
-  { id: 'volunteers',   label: 'Volunteers' },
+// `icon` is only needed by the ids in PRIMARY_TOUCH_IDS below — the rest never
+// reach the touch tab bar, they live under More as plain text.
+const NAV_ITEMS: { id: string; label: string; icon?: string; future?: boolean; organizerOnly?: boolean }[] = [
+  { id: 'overview',     label: 'Overview',         icon: statsChartOutline },
+  { id: 'applications', label: 'Applications',     icon: documentTextOutline },
+  { id: 'schedule',     label: 'Schedule',         icon: calendarOutline },
+  { id: 'volunteers',   label: 'Volunteers',       icon: peopleOutline },
   { id: 'teams',        label: 'Teams' },
   { id: 'form',         label: 'Application form' },
   { id: 'bans',         label: 'Bans' },
@@ -565,7 +568,7 @@ function OverviewSection({
             </div>
           </form>
         ) : (
-          <div className="grid grid-cols-2 gap-x-8 gap-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
             <InfoRow label={t('dashboard.fields.name')}       value={festival.name} />
             <InfoRow label={t('dashboard.fields.location')}   value={festival.location} />
             <InfoRow label={t('festival.overview.start')}      value={fmtFull(festival.start_date)} />
@@ -910,27 +913,27 @@ function ReviewBoard({
                       </div>
                       {/* Actions: their own row, grouped — never crammed inline with the data on touch. */}
                       <div className="flex gap-2 flex-wrap mt-2.5 pt-2.5 border-t border-line-subtle sm:mt-2 sm:border-t-0 sm:pt-0 sm:justify-end">
-                        <Button variant="secondary" size="lg" className="sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => setDetailApp(app)}>
+                        <Button variant="secondary" size="lg" className="w-full sm:w-auto sm:!h-7 sm:!px-2.5 sm:text-xs sm:flex-none" onClick={() => setDetailApp(app)}>
                           {t('festival.review.view')}
                         </Button>
                         {isOrganizer && (
-                          <div className="flex flex-1 sm:flex-none rounded-sm border border-line-strong overflow-hidden divide-x divide-line-strong">
+                          <div className="flex w-full sm:w-auto sm:flex-none rounded-sm border border-line-strong overflow-hidden divide-x divide-line-strong">
                             {app.status === 'PENDING' && !app.is_banned && (
                               <>
-                                <Button variant="primary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs sm:bg-success sm:hover:bg-success flex-1 sm:flex-none" onClick={() => handleReview(app, 'ACCEPTED')}>
+                                <Button variant="primary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs sm:bg-success sm:hover:bg-success min-w-0 flex-1 sm:flex-none" onClick={() => handleReview(app, 'ACCEPTED')}>
                                   {t('festival.review.accept')}
                                 </Button>
-                                <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs !text-danger flex-1 sm:flex-none" onClick={() => handleReview(app, 'REJECTED')}>
+                                <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs !text-danger min-w-0 flex-1 sm:flex-none" onClick={() => handleReview(app, 'REJECTED')}>
                                   {t('festival.review.reject')}
                                 </Button>
                               </>
                             )}
                             {app.is_banned ? (
-                              <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => handleUnban(app)}>
+                              <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs min-w-0 flex-1 sm:flex-none" onClick={() => handleUnban(app)}>
                                 {t('festival.review.unban')}
                               </Button>
                             ) : (
-                              <Button variant="danger" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}>
+                              <Button variant="danger" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs min-w-0 flex-1 sm:flex-none" onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}>
                                 {t('festival.review.ban')}
                               </Button>
                             )}
@@ -2626,7 +2629,7 @@ function BansSection({ festivalId, bans, onUnbanned }: {
   return (
     <div className="space-y-4">
       <p className="text-sm text-ink-secondary">{t('festival.bans.count', { count: bans.length })}</p>
-      <div className="border border-line rounded-sm overflow-hidden">
+      <div className="hidden lg:block border border-line rounded-sm overflow-hidden">
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-sunken border-b border-line">
@@ -2653,6 +2656,19 @@ function BansSection({ festivalId, bans, onUnbanned }: {
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="lg:hidden flex flex-col gap-2">
+        {bans.map(ban => (
+          <div key={ban.id} className="rounded-md border border-line bg-surface p-3">
+            <p className="font-medium text-ink">{ban.first_name} {ban.last_name}</p>
+            <p className="text-xs text-ink-secondary mt-0.5">{ban.reason}</p>
+            <p className="text-xs text-ink-muted mt-0.5">{fmt(ban.created_at)}</p>
+            <Button variant="secondary" size="lg" className="w-full mt-2.5" onClick={() => handleUnban(ban)}>
+              {t('festival.review.unban')}
+            </Button>
+          </div>
+        ))}
       </div>
 
       {confirm && (
@@ -2768,13 +2784,14 @@ export default function FestivalAdmin() {
   const navItems: ConsoleNavItem[] = NAV_ITEMS.filter(item => !item.organizerOnly || isOrganizer).map(item => ({
     id: item.id,
     label: t(`festival.nav.${item.id}`) + (item.future ? ` (${t('festival.nav.soon')})` : ''),
+    icon: item.icon,
     future: item.future,
     badge: item.id === 'applications' && apps.length > 0
-      ? <span className="text-mono-sm bg-neutral-bg text-neutral px-1.5 py-0.5 rounded-full">{apps.length}</span>
+      ? { count: apps.length }
       : item.id === 'teams'
-      ? <span className="text-mono-sm bg-neutral-bg text-neutral px-1.5 py-0.5 rounded-full">{festivalTeams.length}</span>
+      ? { count: festivalTeams.length }
       : item.id === 'bans' && bans.length > 0
-      ? <span className="text-mono-sm bg-danger-bg text-danger px-1.5 py-0.5 rounded-full">{bans.length}</span>
+      ? { count: bans.length, tone: 'danger' as const }
       : undefined,
   }))
 

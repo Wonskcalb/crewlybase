@@ -16,7 +16,7 @@ const VARIANT = {
 
 const SIZE = {
   md: 'h-(--size-control) px-4 text-body-sm',
-  lg: 'h-12 px-4 text-body-md',
+  lg: 'h-(--size-touch) px-4 text-body-md',
 } as const
 
 export default function Button({

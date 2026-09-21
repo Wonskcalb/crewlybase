@@ -1,4 +1,23 @@
+/* Ionic's global resets (plain `button`, `a`, etc.) must lose to our own
+   Tailwind-styled buttons everywhere — not just inside Ionic components.
+   CSS cascade layers: unlayered rules always beat layered ones regardless
+   of import order, so Ionic has to go in a named layer declared *before*
+   Tailwind's (whose own layers — theme/base/components/utilities — get
+   established the moment the tailwindcss import below is parsed). Ionic's
+   web components read their own Shadow DOM CSS regardless, so this only
+   affects the light-DOM resets bleeding into the rest of the app. */
+@import "@ionic/react/css/core.css" layer(ionic);
+@import "@ionic/react/css/normalize.css" layer(ionic);
+@import "@ionic/react/css/structure.css" layer(ionic);
+@import "@ionic/react/css/typography.css" layer(ionic);
+
 @import "tailwindcss";
+
+/* Guard against any accidental horizontal overflow panning the page
+   sideways in the Capacitor WKWebView (no browser chrome to reveal it). */
+html, body {
+  overflow-x: hidden;
+}
 
 /* ── Theme values ─────────────────────────────────────────── */
 :root {                                   /* dark — the default */
@@ -71,6 +90,46 @@
 
   --shadow-overlay: 0 8px 24px rgba(26, 25, 23, 0.14);
   color-scheme: light;
+}
+
+/* ── Ionic theming — map onto our own tokens, not Ionic's palette ──
+   Keeps native iOS chrome (IonHeader/IonTabBar/IonContent scrolling,
+   safe-area handling) while looking like the rest of the site. ── */
+:root {
+  --ion-font-family: "IBM Plex Sans", system-ui, sans-serif;
+  --ion-background-color: var(--c-canvas);
+  --ion-text-color: var(--c-text);
+  --ion-border-color: var(--c-line);
+  --ion-toolbar-background: color-mix(in srgb, var(--c-surface) 72%, transparent);
+  --ion-toolbar-color: var(--c-text);
+  --ion-toolbar-border-color: var(--c-line);
+  --ion-item-background: var(--c-surface);
+  --ion-tab-bar-background: color-mix(in srgb, var(--c-surface) 72%, transparent);
+  --ion-tab-bar-border-color: var(--c-line);
+  --ion-tab-bar-color: var(--c-text-muted);
+  --ion-tab-bar-color-selected: var(--c-text);
+  --ion-color-primary: var(--c-action);
+  --ion-color-primary-shade: var(--c-action-hover);
+  --ion-color-primary-contrast: var(--c-action-on);
+}
+
+/* Liquid-glass approximation. Was suspected of a WebKit backdrop-filter +
+   safe-area-inset bug; that turned out to be a pinch-zoom of the whole web
+   view (now locked in scripts/write-mobile-config.js), so this is innocent. */
+ion-header, ion-tab-bar {
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Ionic's tab badge offsets assume an icon *and* a label; our tab bars are
+   icon-only, so its `top: 10px / 50% + 6px` drops the badge onto the glyph.
+   Document-level rules beat the shadow DOM's ::slotted() ones. */
+ion-tab-button ion-badge {
+  top: 2px;
+  inset-inline-start: calc(50% + 8px);
+  padding-inline: 4px;
+  font-size: 10px;
+  line-height: 14px;
 }
 
 /* ── Tailwind theme — names, not values ───────────────────── */

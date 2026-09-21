@@ -1,14 +1,43 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { IonPage, IonHeader, IonToolbar, IonContent, IonTabBar, IonTabButton, IonIcon, IonBadge } from '@ionic/react'
+import { ellipsisHorizontal } from 'ionicons/icons'
 import UserMenu from './UserMenu'
 import Dialog from './ui/Dialog'
 
 export type ConsoleNavItem = {
   id: string
   label: string
-  badge?: React.ReactNode
+  /** An ionicons import — only the touch tab bar uses it, the rail stays textual. */
+  icon?: string
+  /** Counter shown in the rail, the More sheet, and on the tab icon. */
+  badge?: { count: number; tone?: 'neutral' | 'danger' }
   future?: boolean
+}
+
+const BADGE_TONE = {
+  neutral: 'bg-neutral-bg text-neutral',
+  danger: 'bg-danger-bg text-danger',
+} as const
+
+/** IonBadge's own `--background`/`--color` are set by Ionic's unlayered component
+ *  CSS, which beats Tailwind's `@layer utilities` — so these have to be inline. */
+const BADGE_VARS = {
+  neutral: { '--background': 'var(--c-neutral-bg)', '--color': 'var(--c-neutral)' },
+  danger: { '--background': 'var(--c-danger-bg)', '--color': 'var(--c-danger)' },
+} as const
+
+function tone(item: ConsoleNavItem) {
+  return item.badge?.tone ?? 'neutral'
+}
+
+/** Rail / sheet counter — the tab bar uses IonBadge instead, which Ionic pins to the icon. */
+function Badge({ item }: { item: ConsoleNavItem }) {
+  if (!item.badge) return null
+  return (
+    <span className={`rounded-full px-1.5 py-0.5 text-mono-sm ${BADGE_TONE[tone(item)]}`}>{item.badge.count}</span>
+  )
 }
 
 type Props = {
@@ -48,76 +77,92 @@ export default function ConsoleShell({
   }
 
   return (
-    <div className="flex h-screen flex-col bg-canvas">
+    <IonPage>
       {/* ── Header ── */}
-      <header className="flex h-(--size-header) shrink-0 items-center justify-between gap-4 border-b border-line bg-surface px-6">
-        <div className="flex min-w-0 items-center gap-2 text-body-sm">
-          <Link to={backHref} className="hidden shrink-0 rounded-sm text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus lg:inline">
-            {backLabel}
-          </Link>
-          <span className="hidden text-ink-muted lg:inline">/</span>
-          <Link to={backHref} className="shrink-0 rounded-sm text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus lg:hidden" aria-label={backLabel}>
-            ←
-          </Link>
-          <span className="hidden min-w-0 lg:inline">{switcher}</span>
-          <span className="hidden text-ink-muted lg:inline">/</span>
-          <h1 className="shrink-0 truncate font-semibold text-ink">{sectionLabel}</h1>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          {undoRedo ? <span className="hidden lg:flex">{undoRedo}</span> : null}
-          <UserMenu />
-        </div>
-      </header>
+      <IonHeader className="ion-no-border border-b border-line">
+        {/* IonToolbar's shadow-DOM grid stacks unslotted children instead of
+            rowing them — a single wrapper div sidesteps that entirely. */}
+        <IonToolbar className="px-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-2 text-body-sm">
+              <Link to={backHref} className="hidden shrink-0 rounded-sm text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus lg:inline">
+                {backLabel}
+              </Link>
+              <span className="hidden text-ink-muted lg:inline">/</span>
+              <Link to={backHref} className="shrink-0 rounded-sm text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus lg:hidden" aria-label={backLabel}>
+                ←
+              </Link>
+              <span className="hidden min-w-0 lg:inline">{switcher}</span>
+              <span className="hidden text-ink-muted lg:inline">/</span>
+              <h1 className="shrink-0 truncate font-semibold text-ink">{sectionLabel}</h1>
+            </div>
+            <div className="flex shrink-0 items-center gap-3">
+              {undoRedo ? <span className="hidden lg:flex">{undoRedo}</span> : null}
+              <UserMenu />
+            </div>
+          </div>
+        </IonToolbar>
+      </IonHeader>
 
-      <div className="flex flex-1 overflow-hidden">
-        {/* ── Rail (pointer) ── */}
-        <aside className="hidden w-(--size-rail) shrink-0 flex-col border-r border-line bg-surface py-4 lg:flex">
-          <nav className="flex flex-col gap-0.5 px-2">
-            {navItems.map(item => (
-              <button
-                key={item.id}
-                onClick={() => !item.future && onSectionChange(item.id)}
-                disabled={item.future}
-                className={`flex items-center justify-between rounded-sm px-3 py-2 text-left text-body-sm transition-colors focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus ${
-                  item.future
-                    ? 'cursor-not-allowed text-ink-muted'
-                    : section === item.id
-                    ? 'bg-canvas font-medium text-ink shadow-[inset_var(--size-bar)_0_0_0_var(--c-action)]'
-                    : 'text-ink-secondary hover:bg-canvas'
-                }`}
-              >
-                <span>{item.label}</span>
-                {item.badge}
-              </button>
-            ))}
-          </nav>
-        </aside>
+      {/* IonContent must stay a direct child of IonPage — Ionic detects the
+          header's height off that adjacency to offset scroll content. The
+          desktop rail lives inside it instead (sticky), rather than as an
+          outer flex sibling, so that adjacency doesn't break. */}
+      <IonContent>
+        <div className="flex min-h-full">
+          <aside className="hidden w-(--size-rail) shrink-0 flex-col self-start sticky top-0 border-r border-line bg-surface py-4 lg:flex">
+            <nav className="flex flex-col gap-0.5 px-2">
+              {navItems.map(item => (
+                <button
+                  key={item.id}
+                  onClick={() => !item.future && onSectionChange(item.id)}
+                  disabled={item.future}
+                  className={`flex items-center justify-between rounded-sm px-3 py-2 text-left text-body-sm transition-colors focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus ${
+                    item.future
+                      ? 'cursor-not-allowed text-ink-muted'
+                      : section === item.id
+                      ? 'bg-canvas font-medium text-ink shadow-[inset_var(--size-bar)_0_0_0_var(--c-action)]'
+                      : 'text-ink-secondary hover:bg-canvas'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <Badge item={item} />
+                </button>
+              ))}
+            </nav>
+          </aside>
 
-        <main className="flex-1 overflow-y-auto p-8 pb-24 lg:pb-8">{children}</main>
-      </div>
+          <main className="min-w-0 flex-1 p-8">{children}</main>
+        </div>
+      </IonContent>
 
       {/* ── Tab bar (touch) ── */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex h-(--size-tabbar) border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <IonTabBar slot="bottom" className="ion-no-border border-t border-line lg:hidden">
         {primary.map(item => (
-          <button
+          <IonTabButton
             key={item.id}
+            tab={item.id}
+            selected={section === item.id}
             onClick={() => selectSection(item.id)}
-            className={`flex flex-1 flex-col items-center justify-center gap-1 text-mono-sm focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus focus-visible:ring-inset ${
-              section === item.id ? 'font-semibold text-ink shadow-[inset_0_var(--size-bar)_0_0_var(--c-action)]' : 'text-ink-muted'
-            }`}
+            aria-label={item.label}
+            className={section === item.id ? 'shadow-[inset_0_var(--size-bar)_0_0_var(--c-action)]' : ''}
           >
-            {item.label}
-          </button>
+            <IonIcon icon={item.icon} aria-hidden />
+            {item.badge ? (
+              <IonBadge style={BADGE_VARS[tone(item)] as React.CSSProperties}>{item.badge.count}</IonBadge>
+            ) : null}
+          </IonTabButton>
         ))}
-        <button
+        <IonTabButton
+          tab="more"
+          selected={overflowItems.some(i => i.id === section)}
           onClick={() => setMoreOpen(true)}
-          className={`flex flex-1 flex-col items-center justify-center gap-1 text-mono-sm focus-visible:outline-none focus-visible:ring-(length:--size-bar) focus-visible:ring-action-focus focus-visible:ring-inset ${
-            overflowItems.some(i => i.id === section) ? 'font-semibold text-ink shadow-[inset_0_var(--size-bar)_0_0_var(--c-action)]' : 'text-ink-muted'
-          }`}
+          aria-label={t('festival.nav.more')}
+          className={overflowItems.some(i => i.id === section) ? 'shadow-[inset_0_var(--size-bar)_0_0_var(--c-action)]' : ''}
         >
-          {t('festival.nav.more')}
-        </button>
-      </nav>
+          <IonIcon icon={ellipsisHorizontal} aria-hidden />
+        </IonTabButton>
+      </IonTabBar>
 
       <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title={t('festival.nav.more')} size="lg">
         <div className="flex flex-col gap-1">
@@ -131,7 +176,7 @@ export default function ConsoleShell({
               }`}
             >
               <span>{item.label}</span>
-              {item.badge}
+              <Badge item={item} />
             </button>
           ))}
         </div>
@@ -142,6 +187,6 @@ export default function ConsoleShell({
           </div>
         ) : null}
       </Dialog>
-    </div>
+    </IonPage>
   )
 }
