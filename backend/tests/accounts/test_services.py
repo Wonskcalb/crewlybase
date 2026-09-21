@@ -322,3 +322,23 @@ def test_update_account_rejects_unknown_theme(db):
         )
     user.account.refresh_from_db()
     assert user.account.theme == "DARK"
+
+
+@pytest.mark.django_db
+def test_update_account_theme_only_does_not_require_profile_fields(db):
+    """
+    Given an existing user with no birth_date or location set
+    When update_account is called with only theme="LIGHT"
+    Then it succeeds and leaves birth_date/location untouched
+    """
+    user = UserFactory()
+    user.account.birth_date = None
+    user.account.location = ""
+    user.account.save(update_fields=["birth_date", "location"])
+
+    update_account(user, theme="LIGHT")
+
+    user.account.refresh_from_db()
+    assert user.account.theme == "LIGHT"
+    assert user.account.birth_date is None
+    assert user.account.location == ""

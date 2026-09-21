@@ -134,13 +134,7 @@ function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User)
     setLanguage(language) // flips the UI immediately (and Accept-Language for the call below)
     setSaving(true); setSuccess(''); setError('')
     try {
-      const updated = await api.updateMe({
-        first_name: user.first_name,
-        last_name: user.last_name,
-        birth_date: user.birth_date ?? '',
-        location: user.location,
-        language,
-      })
+      const updated = await api.updateMe({ language })
       setUser(updated)
       onUpdated(updated)
       setSuccess(t('account.language.updated'))
@@ -181,13 +175,7 @@ function AppearanceSection({ user, onUpdated }: { user: User; onUpdated: (u: Use
     const previous = user.theme as ThemePref
     setSaving(true); setSuccess(''); setError('')
     try {
-      const updated = await api.updateMe({
-        first_name: user.first_name,
-        last_name: user.last_name,
-        birth_date: user.birth_date ?? '',
-        location: user.location,
-        theme,
-      })
+      const updated = await api.updateMe({ theme })
       setUser(updated)
       onUpdated(updated)
       setSuccess(t('account.appearance.updated'))

@@ -1,6 +1,6 @@
 import i18n from '../i18n'
 
-const BASE = '/api'
+const BASE = import.meta.env.VITE_API_URL ?? '/api'
 
 export type User = {
   id: number
@@ -389,7 +389,7 @@ export const api = {
 
   me: () => request<User>('/auth/me'),
 
-  updateMe: (data: { first_name: string; last_name: string; birth_date: string; location: string; language?: string; theme?: string }) =>
+  updateMe: (data: { first_name?: string; last_name?: string; birth_date?: string; location?: string; language?: string; theme?: string }) =>
     request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(data) }),
 
   updateEmail: (data: { email: string; current_password: string }) =>
@@ -532,7 +532,7 @@ export const api = {
 
   myShiftsIcs: async () => {
     // Auth lives in a header, so the file has to be fetched and re-exposed as a blob.
-    const res = await fetch('/api/my-schedule/shifts.ics', {
+    const res = await fetch(`${BASE}/my-schedule/shifts.ics`, {
       headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
     })
     if (!res.ok) throw { status: res.status, detail: i18n.t('mySchedule.errExport') }

@@ -112,31 +112,46 @@ def revoke_token(user: User) -> None:
 
 def update_account(
     user: User,
-    first_name: str,
-    last_name: str,
-    birth_date: date,
-    location: str,
+    first_name: str | None = None,
+    last_name: str | None = None,
+    birth_date: date | None = None,
+    location: str | None = None,
     language: str | None = None,
     theme: str | None = None,
 ) -> User:
-    _validate_age(birth_date)
+    if birth_date is not None:
+        _validate_age(birth_date)
     if language is not None and language not in dict(Account.LANGUAGE_CHOICES):
         raise ValidationError({"language": _("Unsupported language.")})
     if theme is not None and theme not in dict(Account.THEME_CHOICES):
         raise ValidationError({"theme": _("Unsupported theme.")})
-    user.first_name = first_name
-    user.last_name = last_name
-    user.save(update_fields=["first_name", "last_name"])
-    user.account.birth_date = birth_date
-    user.account.location = location
-    fields = ["birth_date", "location"]
+
+    user_fields = []
+    if first_name is not None:
+        user.first_name = first_name
+        user_fields.append("first_name")
+    if last_name is not None:
+        user.last_name = last_name
+        user_fields.append("last_name")
+    if user_fields:
+        user.save(update_fields=user_fields)
+
+    account_fields = []
+    if birth_date is not None:
+        user.account.birth_date = birth_date
+        account_fields.append("birth_date")
+    if location is not None:
+        user.account.location = location
+        account_fields.append("location")
     if language is not None:
         user.account.language = language
-        fields.append("language")
+        account_fields.append("language")
     if theme is not None:
         user.account.theme = theme
-        fields.append("theme")
-    user.account.save(update_fields=fields)
+        account_fields.append("theme")
+    if account_fields:
+        user.account.save(update_fields=account_fields)
+
     return user
 
 

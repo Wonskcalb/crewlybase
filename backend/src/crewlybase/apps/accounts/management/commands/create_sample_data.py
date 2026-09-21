@@ -433,7 +433,15 @@ def _try_assign(organizer, shift, application, per_day: dict, cap: int) -> bool:
     return True
 
 
-def _make_user(email, first, last, is_organizer=False, is_superuser=False):
+def _make_user(
+    email,
+    first,
+    last,
+    is_organizer=False,
+    is_superuser=False,
+    location="Paris, France",
+    birth_date=datetime.date(1990, 1, 1),
+):
     user, created = User.objects.get_or_create(
         username=email,
         defaults={
@@ -447,10 +455,15 @@ def _make_user(email, first, last, is_organizer=False, is_superuser=False):
     if created:
         user.set_password(PASSWORD)
         user.save()
-    Account.objects.get_or_create(
+    account, _ = Account.objects.get_or_create(
         user=user,
         defaults={"is_organizer": is_organizer or is_superuser},
     )
+    # Always backfill, not just on creation — older dev DBs seeded before this
+    # field existed would otherwise keep a null birth_date/blank location.
+    account.location = location
+    account.birth_date = birth_date
+    account.save(update_fields=["location", "birth_date"])
     Token.objects.get_or_create(user=user)
     return user
 

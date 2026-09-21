@@ -49,10 +49,10 @@ class UserOut(Schema):
 
 
 class AccountUpdateIn(Schema):
-    first_name: str
-    last_name: str
-    birth_date: date
-    location: str
+    first_name: str | None = None
+    last_name: str | None = None
+    birth_date: date | None = None
+    location: str | None = None
     language: str | None = None
     theme: str | None = None
 
