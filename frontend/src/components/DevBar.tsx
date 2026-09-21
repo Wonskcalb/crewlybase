@@ -14,6 +14,13 @@ export default function DevBar() {
     api.devUsers().then(setUsers).catch(() => {})
   }, [])
 
+  // Drives `html.has-devbar ion-app { top: var(--devbar-h) }` in index.css —
+  // the app starts below the bar instead of behind it.
+  useEffect(() => {
+    document.documentElement.classList.add('has-devbar')
+    return () => document.documentElement.classList.remove('has-devbar')
+  }, [])
+
   useEffect(() => {
     function onClickOutside(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
@@ -38,7 +45,7 @@ export default function DevBar() {
   return (
     <div
       style={{ fontFamily: 'monospace' }}
-      className="fixed top-0 left-0 right-0 z-50 flex items-center gap-3 bg-warning px-3 py-1 pt-[calc(0.25rem+env(safe-area-inset-top))] text-xs text-action-on shadow"
+      className="fixed inset-x-0 top-0 z-50 flex h-(--devbar-h) items-center gap-3 bg-warning px-3 pt-[env(safe-area-inset-top)] text-xs text-action-on shadow"
     >
       <span className="font-bold">DEV</span>
       <span className="opacity-60">|</span>

@@ -132,6 +132,17 @@ ion-tab-button ion-badge {
   line-height: 14px;
 }
 
+/* Dev impersonation bar. It is `position: fixed`, and every page is an
+   absolutely positioned `.ion-page`, so no normal-flow spacer can push the
+   app below it — `ion-app` itself has to start lower. The height lives here
+   so the bar and the offset cannot drift apart. */
+:root {
+  --devbar-h: calc(1.5rem + env(safe-area-inset-top));
+}
+html.has-devbar ion-app {
+  top: var(--devbar-h);
+}
+
 /* ── Tailwind theme — names, not values ───────────────────── */
 @theme {
   --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;

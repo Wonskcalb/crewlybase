@@ -18,11 +18,14 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
+    <>
+    {/* Outside IonApp on purpose: ion-app has `contain: layout`, which would
+        make it the containing block for the bar's own `position: fixed`. */}
+    {import.meta.env.DEV && <DevBar />}
     <IonApp>
     <ThemeProvider>
       <ToastProvider>
         <BrowserRouter>
-          {import.meta.env.DEV && <><DevBar /><div className="h-7" /></>}
           <Routes>
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
@@ -48,5 +51,6 @@ export default function App() {
       </ToastProvider>
     </ThemeProvider>
     </IonApp>
+    </>
   )
 }
