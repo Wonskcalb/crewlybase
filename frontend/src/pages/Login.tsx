@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { api, setToken, setUser } from '../lib/api'
 import { setLanguage } from '../i18n/setLanguage'
+import { apply } from '../lib/theme'
+import type { ThemePref } from '../lib/theme'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -24,8 +26,9 @@ export default function Login() {
       setToken(token)
       const user = await api.me()
       setUser(user)
-      // Adopt the server-side preference (matters on a fresh device with no localStorage).
+      // Adopt the server-side preferences (matters on a fresh device with no localStorage).
       if (user.language) setLanguage(user.language)
+      if (user.theme) apply(user.theme as ThemePref)
       navigate('/dashboard')
     } catch (err: any) {
       setError(err.detail ?? t('login.failed'))

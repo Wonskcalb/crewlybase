@@ -630,17 +630,17 @@ function ApplicationDetailModal({ festivalId, app, isAdmin, onClose, onReview, o
   const name = `${app.applicant.first_name} ${app.applicant.last_name}`
 
   const footer = isAdmin && (
-    <>
+    <div className="flex flex-1 rounded-sm border border-line-strong overflow-hidden divide-x divide-line-strong">
       {app.status === 'PENDING' && !app.is_banned && onReview && (
         <>
-          <Button variant="primary" className="flex-1" onClick={() => onReview('ACCEPTED')}>{t('festival.review.accept')}</Button>
-          <Button variant="secondary" className="flex-1" onClick={() => onReview('REJECTED')}>{t('festival.review.reject')}</Button>
+          <Button variant="primary" className="!rounded-none !border-0 flex-1" onClick={() => onReview('ACCEPTED')}>{t('festival.review.accept')}</Button>
+          <Button variant="secondary" className="!rounded-none !border-0 flex-1" onClick={() => onReview('REJECTED')}>{t('festival.review.reject')}</Button>
         </>
       )}
       {app.is_banned
-        ? onUnban && <Button variant="secondary" onClick={onUnban}>{t('festival.review.unban')}</Button>
-        : onBan && <Button variant="danger" onClick={onBan}>{t('festival.review.ban')}</Button>}
-    </>
+        ? onUnban && <Button variant="secondary" className="!rounded-none !border-0 flex-1" onClick={onUnban}>{t('festival.review.unban')}</Button>
+        : onBan && <Button variant="danger" className="!rounded-none !border-0 flex-1" onClick={onBan}>{t('festival.review.ban')}</Button>}
+    </div>
   )
 
   return (
@@ -914,27 +914,27 @@ function ReviewBoard({
                           {t('festival.review.view')}
                         </Button>
                         {isOrganizer && (
-                          <>
+                          <div className="flex flex-1 sm:flex-none rounded-sm border border-line-strong overflow-hidden divide-x divide-line-strong">
                             {app.status === 'PENDING' && !app.is_banned && (
                               <>
-                                <Button variant="primary" size="lg" className="sm:!h-7 sm:!px-2.5 sm:text-xs sm:bg-success sm:hover:bg-success flex-1 sm:flex-none" onClick={() => handleReview(app, 'ACCEPTED')}>
+                                <Button variant="primary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs sm:bg-success sm:hover:bg-success flex-1 sm:flex-none" onClick={() => handleReview(app, 'ACCEPTED')}>
                                   {t('festival.review.accept')}
                                 </Button>
-                                <Button variant="secondary" size="lg" className="sm:!h-7 sm:!px-2.5 sm:text-xs !text-danger !border-danger/50 flex-1 sm:flex-none" onClick={() => handleReview(app, 'REJECTED')}>
+                                <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs !text-danger flex-1 sm:flex-none" onClick={() => handleReview(app, 'REJECTED')}>
                                   {t('festival.review.reject')}
                                 </Button>
                               </>
                             )}
                             {app.is_banned ? (
-                              <Button variant="secondary" size="lg" className="sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => handleUnban(app)}>
+                              <Button variant="secondary" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => handleUnban(app)}>
                                 {t('festival.review.unban')}
                               </Button>
                             ) : (
-                              <Button variant="danger" size="lg" className="sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}>
+                              <Button variant="danger" size="lg" className="!rounded-none !border-0 sm:!h-7 sm:!px-2.5 sm:text-xs flex-1 sm:flex-none" onClick={() => setBanTarget({ appId: app.id, userId: app.applicant_id, name: `${app.applicant.first_name} ${app.applicant.last_name}` })}>
                                 {t('festival.review.ban')}
                               </Button>
                             )}
-                          </>
+                          </div>
                         )}
                       </div>
                     </div>

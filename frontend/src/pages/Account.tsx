@@ -6,6 +6,7 @@ import { api, clearToken, getUser, setUser } from '../lib/api'
 import type { User } from '../lib/api'
 import { setLanguage } from '../i18n/setLanguage'
 import ThemeSelect from '../components/ui/ThemeSelect'
+import { apply } from '../lib/theme'
 import type { ThemePref } from '../lib/theme'
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -125,11 +126,13 @@ function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User)
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
+  const [error, setError] = useState('')
 
   async function handleChange(e: React.ChangeEvent<HTMLSelectElement>) {
     const language = e.target.value
+    const previous = user.language
     setLanguage(language) // flips the UI immediately (and Accept-Language for the call below)
-    setSaving(true); setSuccess('')
+    setSaving(true); setSuccess(''); setError('')
     try {
       const updated = await api.updateMe({
         first_name: user.first_name,
@@ -141,6 +144,9 @@ function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User)
       setUser(updated)
       onUpdated(updated)
       setSuccess(t('account.language.updated'))
+    } catch {
+      setLanguage(previous) // save failed server-side — don't leave the UI on an unsaved value
+      setError(t('common.somethingWentWrong'))
     } finally {
       setSaving(false)
     }
@@ -158,7 +164,7 @@ function LanguageSection({ user, onUpdated }: { user: User; onUpdated: (u: User)
         <option value="en">English</option>
         <option value="fr">Français</option>
       </select>
-      {success && <p className="text-sm text-success">{success}</p>}
+      <Feedback error={error} success={success} />
     </SectionCard>
   )
 }
@@ -169,9 +175,11 @@ function AppearanceSection({ user, onUpdated }: { user: User; onUpdated: (u: Use
   const { t } = useTranslation()
   const [saving, setSaving] = useState(false)
   const [success, setSuccess] = useState('')
+  const [error, setError] = useState('')
 
   async function handleChange(theme: ThemePref) {
-    setSaving(true); setSuccess('')
+    const previous = user.theme as ThemePref
+    setSaving(true); setSuccess(''); setError('')
     try {
       const updated = await api.updateMe({
         first_name: user.first_name,
@@ -183,6 +191,9 @@ function AppearanceSection({ user, onUpdated }: { user: User; onUpdated: (u: Use
       setUser(updated)
       onUpdated(updated)
       setSuccess(t('account.appearance.updated'))
+    } catch {
+      apply(previous) // save failed server-side — don't leave the UI on an unsaved value
+      setError(t('common.somethingWentWrong'))
     } finally {
       setSaving(false)
     }
@@ -202,7 +213,7 @@ function AppearanceSection({ user, onUpdated }: { user: User; onUpdated: (u: Use
         }}
       />
       <p className="text-xs text-ink-muted mt-2">{t('account.appearance.note')}</p>
-      {success && <p className="text-sm text-success mt-2">{success}</p>}
+      <Feedback error={error} success={success} />
     </SectionCard>
   )
 }
