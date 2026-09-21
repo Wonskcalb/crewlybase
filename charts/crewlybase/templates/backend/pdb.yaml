@@ -1,0 +1,11 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "crewlybase.fullname" . }}-backend
+  labels:
+    {{- include "crewlybase.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.backend.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "crewlybase.backend.selectorLabels" . | nindent 6 }}

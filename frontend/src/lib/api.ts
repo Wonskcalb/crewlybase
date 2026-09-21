@@ -1,6 +1,15 @@
 import i18n from '../i18n'
 
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
+declare global {
+  interface Window {
+    __ENV__?: { API_URL?: string }
+  }
+}
+
+// Read at runtime (window.__ENV__, injected by docker-entrypoint.d/20-runtime-config.sh
+// from the container's API_URL env var), not at build time — keeps the image
+// environment-agnostic. Falls back to '/api' for local dev (vite proxy / same-origin).
+const BASE = (typeof window !== 'undefined' ? window.__ENV__?.API_URL : undefined) ?? '/api'
 
 export type User = {
   id: number

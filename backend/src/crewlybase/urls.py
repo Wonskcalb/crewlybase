@@ -1,5 +1,8 @@
 from django.conf import settings
 from django.contrib import admin
+from django.db import connection
+from django.db.utils import OperationalError
+from django.http import JsonResponse
 from django.urls import path
 from ninja import NinjaAPI
 
@@ -23,7 +26,20 @@ if settings.DEBUG:
 
     api.add_router("/dev", dev_router)
 
+
+def health(request):
+    # No auth: kubelet probes can't carry credentials. A real DB round-trip
+    # (not just a 200) is what makes this "alive" rather than "process up".
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+    except OperationalError:
+        return JsonResponse({"status": "error"}, status=503)
+    return JsonResponse({"status": "ok"})
+
+
 urlpatterns = [
+    path("health/", health),
     path("admin/", admin.site.urls),
     path("api/", api.urls),
 ]

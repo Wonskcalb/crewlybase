@@ -93,6 +93,37 @@ jobs:
       - run: uv sync --dev
       - run: uv run pytest --tb=short -q
 
+  chart-lint:
+    name: Helm lint
+    needs: changes
+    if: needs.changes.outputs.charts == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+      - run: helm dependency update charts/crewlybase
+      - run: helm lint charts/crewlybase
+      - run: helm template charts/crewlybase > /dev/null
+
+  chart-publish:
+    name: Publish Helm chart
+    needs: [changes, chart-lint]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && needs.changes.outputs.charts == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: azure/setup-helm@v4
+      - name: downcase Username  # fuck you Github
+        run: |
+          echo "OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "${GITHUB_ENV}"
+      - run: helm registry login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
+      - run: helm dependency update charts/crewlybase
+      - run: helm package charts/crewlybase --destination /tmp
+      - run: helm push /tmp/crewlybase-*.tgz oci://ghcr.io/${{ env.OWNER }}/charts
+
   deploy:
     name: Build & Deploy
     runs-on: ubuntu-latest

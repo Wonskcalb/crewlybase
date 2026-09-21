@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "crewlybase.fullname" . }}-backend
+  labels:
+    {{- include "crewlybase.labels" . | nindent 4 }}
+    {{- include "crewlybase.backend.selectorLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.backend.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "crewlybase.backend.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "crewlybase.labels" . | nindent 8 }}
+        {{- include "crewlybase.backend.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+        - name: backend
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              {{- include "crewlybase.backend.entrypoint" "python src/manage.py collectstatic --noinput && exec gunicorn crewlybase.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile -" | nindent 14 }}
+          env:
+            {{- include "crewlybase.backend.env" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.backend.port }}
+          readinessProbe:
+            httpGet:
+              path: /health/
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.backend.resources | nindent 12 }}

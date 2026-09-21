@@ -37,6 +37,8 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    environment:
+      API_URL: https://api.crewlybase.famelart.fr/api
     labels:
       traefik.enable: true
       traefik.docker.network: traefik

@@ -1,0 +1,80 @@
+backend:
+  image:
+    repository: ghcr.io/wonskcalb/crewlybase-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  pdb:
+    minAvailable: 1
+  env:
+    djangoConfiguration: Prod
+    allowedHosts:
+      - api.crewlybase.famelart.fr
+    corsAllowedOrigins:
+      - https://crewlybase.famelart.fr
+      - capacitor://localhost
+      - https://localhost
+    csrfTrustedOrigins:
+      - https://crewlybase.famelart.fr
+      - capacitor://localhost
+      - https://localhost
+  # SECRET_KEY / ALTCHA_HMAC_KEY: leave blank here, override via --set or a
+  # separate values file kept out of git (or point secret.existingSecret at
+  # one managed by sealed-secrets / external-secrets instead).
+  secrets:
+    existingSecret: ""
+    secretKey: ""
+    altchaHmacKey: ""
+
+frontend:
+  image:
+    repository: ghcr.io/wonskcalb/crewlybase-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicaCount: 2
+  port: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  pdb:
+    minAvailable: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  api:
+    host: api.crewlybase.famelart.fr
+    tlsSecretName: crewlybase-api-tls
+  web:
+    host: crewlybase.famelart.fr
+    tlsSecretName: crewlybase-web-tls
+
+migrateJob:
+  backoffLimit: 2
+
+# Bitnami postgresql subchart. Bundled here per request — for a real prod
+# cluster, consider pointing at a managed/operator-run instance instead
+# (postgresql.enabled: false + backend.database.existingSecret) so the
+# database's lifecycle isn't tied to this chart's release/uninstall.
+postgresql:
+  enabled: true
+  auth:
+    username: crewlybase
+    database: crewlybase
+    # empty -> Bitnami chart auto-generates and stores in its own Secret.
+    password: ""
+  primary:
+    persistence:
+      size: 8Gi

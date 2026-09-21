@@ -1,0 +1,12 @@
+Crewlybase deployed.
+
+Frontend: https://{{ .Values.ingress.web.host }}
+Backend:  https://{{ .Values.ingress.api.host }}
+
+DB migrations run automatically as an Argo CD PreSync hook Job
+({{ include "crewlybase.fullname" . }}-migrate-<revision>) before each sync
+rolls out the backend Deployment.
+
+Remember to set backend.secrets.secretKey / backend.secrets.altchaHmacKey
+(or backend.secrets.existingSecret) before going to production — they are
+blank by default and Django will fail to boot without them.

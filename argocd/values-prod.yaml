@@ -1,0 +1,7 @@
+# Prod overlay for the crewlybase chart, applied on top of the chart's own
+# values.yaml (see argocd/application.yaml). Never put plaintext secrets
+# here — point at a Secret created out-of-band (sealed-secrets,
+# external-secrets, or applied manually) instead.
+backend:
+  secrets:
+    existingSecret: crewlybase-backend-secrets

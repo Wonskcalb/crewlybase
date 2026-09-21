@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crewlybase
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  # Two sources: the published chart (OCI) + this git repo, just for the
+  # values overlay below (ref: values). Bump targetRevision when
+  # chart-publish (ci.yml) pushes a new Chart.yaml version.
+  sources:
+    - repoURL: oci://ghcr.io/wonskcalb/charts
+      chart: crewlybase
+      targetRevision: 0.1.0
+      helm:
+        valueFiles:
+          - $values/argocd/values-prod.yaml
+    - repoURL: https://github.com/wonskcalb/crewlybase.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crewlybase
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
