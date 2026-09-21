@@ -399,24 +399,25 @@ export default function ScheduleSection({ festival, teams, isAdmin, onFestivalCh
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="space-y-1.5">
           {teams.length > 0 && (
-            <>
-              <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-1">{t('schedule.filterTeam')}</span>
-              <Chip selected={teamFilter === null} onClick={() => setTeamFilter(null)}>{t('schedule.allTeams')}</Chip>
+            <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap">
+              <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-0.5 shrink-0">{t('schedule.filterTeam')}</span>
+              <Chip size="sm" selected={teamFilter === null} onClick={() => setTeamFilter(null)}>{t('schedule.allTeams')}</Chip>
               {teams.map(tm => (
-                <Chip key={tm.id} selected={teamFilter === tm.id} onClick={() => setTeamFilter(tm.id)}>{tm.name}</Chip>
+                <Chip key={tm.id} size="sm" selected={teamFilter === tm.id} onClick={() => setTeamFilter(tm.id)}>{tm.name}</Chip>
               ))}
-              <span className="w-px h-5 bg-line mx-1" />
-            </>
+            </div>
           )}
-          <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-1">{t('schedule.filterFill')}</span>
-          <Chip selected={fillFilter === null} onClick={() => setFillFilter(null)}>{t('schedule.anyFill')}</Chip>
-          {(['empty', 'partial', 'full'] as Fill[]).map(f => (
-            <Chip key={f} selected={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
-              {fillLabel(f)}
-            </Chip>
-          ))}
+          <div className="flex items-center gap-1.5 overflow-x-auto flex-nowrap">
+            <span className="font-mono text-label uppercase tracking-[0.12em] text-ink-muted mr-0.5 shrink-0">{t('schedule.filterFill')}</span>
+            <Chip size="sm" selected={fillFilter === null} onClick={() => setFillFilter(null)}>{t('schedule.anyFill')}</Chip>
+            {(['empty', 'partial', 'full'] as Fill[]).map(f => (
+              <Chip key={f} size="sm" selected={fillFilter === f} onClick={() => setFillFilter(fillFilter === f ? null : f)}>
+                {fillLabel(f)}
+              </Chip>
+            ))}
+          </div>
         </div>
 
         {highlighted !== null && (
