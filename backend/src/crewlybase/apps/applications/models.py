@@ -26,6 +26,8 @@ class Application(models.Model):
     applied_at = models.DateTimeField(auto_now_add=True)
     # Admin-only cap: "at most N shifts for this volunteer". Null = series rule governs.
     max_shifts = models.PositiveIntegerField(null=True, blank=True)
+    # Volunteer opt-out for announcement emails.
+    notify_by_email = models.BooleanField(default=True)
 
     class Meta:
         constraints = [
