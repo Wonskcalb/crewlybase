@@ -22,6 +22,7 @@ class Base(Configuration):
         "crewlybase.apps.applications",
         "crewlybase.apps.scheduling",
         "crewlybase.apps.journal",
+        "crewlybase.apps.messaging",
     ]
 
     MIDDLEWARE = [

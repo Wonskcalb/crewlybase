@@ -56,6 +56,8 @@ EXEMPT = {
     "accounts.solvedcaptcha": "transient anti-replay record, not a user action",
     "festivals.festivalseries": "no endpoint mutates a series row itself",
     "journal.journalentry": "the stack cannot undo itself",
+    "messaging.announcement": "an email already sent cannot be unsent",
+    "messaging.announcementread": "read receipts belong to the volunteer",
 }
 
 _WATCHED = TRACKED | TRACKED_UPDATES
